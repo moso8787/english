@@ -1496,7 +1496,7 @@
   }
 
   function startQuiz(qs, isAI){
-    cur.qs = qs; cur.i = 0; cur.score = 0; cur.wrong = []; cur.ai = !!isAI; cur.res = []; cur.token = Date.now(); cur.waiting = null; cur.gain = 0; cur.appeals = 0; cur.payScore = 0; cur.fresh = {};
+    cur.qs = qs; cur.i = 0; cur.score = 0; cur.wrong = []; cur.ai = !!isAI; cur.res = []; cur.token = Date.now(); cur.waiting = null; cur.gain = 0; cur.appeals = 0; cur.payScore = 0; cur.pend = {};
     show("quiz"); renderQ();
   }
 
@@ -1782,23 +1782,37 @@
     if (newSc >= 1){ r.w = Math.max(0, r.w - 1); if (!r.w && !r.r) delete box[qKey(q)]; }
     store.set("subWrongLog", wrongLog); syncSoon();
   }
-  // 錯過的題目不再給點（2026-11-29 家長）：這個小朋友在任何單元錯過這一題（申訴成功的不算），以後答對也不加點
-  function everWrong(q){
-    var box = wrongLog[nameKey(kidName())] || {}, id = qKey(q);
-    return Object.keys(box).some(function(u){ var r = box[u][id]; return r && r.w > 0; });
-  }
+  // 做過（答對過）的題目不再給點（2026-11-29 家長）：每一題這個小朋友只有「第一次答對」那次給點；以前錯過的，之後第一次答對還是給點
+  // subPaidQ[名字小寫][題目 key] = 已經給過點的分數（0.5 或 1）；部分給分的題目，之後拿滿分再補差額
+  var paidQ = store.get("subPaidQ", {});
   function seenAdd(q){   // 出過幾次：之後出題先挑比較少看過的
     if (cur.ai || !cur.unit) return;
-    var k = nameKey(kidName()), id = qKey(q); seenLog[k] = seenLog[k] || {}; seenLog[k][id] = (seenLog[k][id] || 0) + 1; store.set("subSeen", seenLog);
+    var k = nameKey(kidName()), id = qKey(q); seenLog[k] = seenLog[k] || {}; seenLog[k][id] = (seenLog[k][id] || 0) + 1; store.set("subSeen", seenLog); syncSoon();
   }
+  function payQ(q, sc){
+    if (!cur.unit) return;
+    if (cur.ai){ cur.payScore = (cur.payScore || 0) + sc; return; }   // AI 出的新題：照得分算（考完一起給）
+    var k = nameKey(kidName()), id = qKey(q), P = paidQ[k] = paidQ[k] || {}, prev = Math.max(P[id] || 0, (cur.pend || {})[id] || 0), add = Math.max(0, Math.min(1, sc) - prev);
+    if (sc > 0 && add <= 0){ if (isMapLevel()) noPayToast(); return; }
+    if (add <= 0) return;
+    if (isMapLevel()){   // 地圖關卡：答對馬上給
+      P[id] = Math.min(1, sc); store.set("subPaidQ", paidQ); syncSoon();
+      var amt = r1(add * qRate(cur.unit.subject)); if (amt <= 0) return;
+      cur.gain = r1((cur.gain || 0) + amt);
+      send({action:"earn", name: kidName(), amt: amt, why: cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」第 " + (cur.qs.indexOf(q) + 1) + " 題答對 " + (SUBJ_EMOJI[cur.unit.subject] || "📚"), ref: "subq:" + k + ":" + cur.unit.subject + ":" + id + ":" + Math.round(Math.min(1, sc) * 100)});
+      var t = document.createElement("div"); t.textContent = "+" + amt + " 點";
+      t.style.cssText = "position:fixed;top:14px;right:14px;z-index:99;background:#ff8a3d;color:#fff;font-weight:700;font-size:22px;padding:6px 16px;border-radius:20px;box-shadow:0 3px 10px #0003;animation:pop .4s";
+      document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 1600);
+    } else {   // 不是地圖關卡：考完一起給（每個單元每天第一次），給了才記成「拿過點」
+      cur.pend = cur.pend || {}; cur.pend[id] = Math.min(1, sc); cur.payScore = (cur.payScore || 0) + add;
+    }
+  }
+  function commitPend(){ var k = nameKey(kidName()), P = paidQ[k] = paidQ[k] || {}; Object.keys(cur.pend || {}).forEach(function(id){ P[id] = Math.max(P[id] || 0, cur.pend[id]); }); store.set("subPaidQ", paidQ); syncSoon(); }
   function record(q, sc, extra){
-    var fresh = cur.ai || !everWrong(q);
     try{ wrongLogAdd(q, sc, extra); }catch(_){}
     try{ seenAdd(q); }catch(_){}
     cur.score += sc;
-    if (fresh){ cur.payScore = (cur.payScore || 0) + sc; cur.fresh[qKey(q)] = 1; }
-    else if (sc > 0 && isMapLevel()) noPayToast();
-    payRunning(q);
+    payQ(q, sc);
     if (sc < 1) cur.wrong.push(Object.assign({q: q, sc: sc}, extra || {}));
     // 錯題本：沒拿滿分加入、拿滿分移除（AI 題目不記）
     if (!cur.ai){
@@ -1809,27 +1823,10 @@
       wrongBook[wbKey()] = list; store.set("subWrong", wrongBook); syncSoon();
     }
   }
-  // 地圖關卡：每答對一題馬上給點（2026-11-28）。一樣是每個單元每天只有第一次那一輪給點；中途離開，已經拿到的點數還是算
-  function payRunning(q){
-    if (!cur.unit || cur.ai || !isMapLevel()) return;
-    var key = refBase() + ":q", rate = qRate(cur.unit.subject);
-    if (cur.qTok !== cur.token){
-      if (earned[key] || (earned[key + ":tok"] && earned[key + ":tok"] !== cur.token)) return;   // 今天這關已經有一輪拿過點
-      cur.qTok = cur.token; cur.qPaid = 0; cur.qN = 0; earned[key + ":tok"] = cur.token; store.set("subEarned", earned);
-    }
-    var amt = r1((cur.payScore || 0) * rate);
-    if (amt <= cur.qPaid) return;
-    var add = r1(amt - cur.qPaid); cur.qPaid = amt; cur.qN = (cur.qN || 0) + 1; cur.gain = r1((cur.gain || 0) + add);
-    earned[key] = amt; store.set("subEarned", earned);
-    send({action:"earn", name: kidName(), amt: add, why: cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」第 " + (cur.qs.indexOf(q) + 1) + " 題答對 " + (SUBJ_EMOJI[cur.unit.subject] || "📚"), ref: key + ":" + cur.qN});
-    var t = document.createElement("div"); t.textContent = "+" + add + " 點";
-    t.style.cssText = "position:fixed;top:14px;right:14px;z-index:99;background:#ff8a3d;color:#fff;font-weight:700;font-size:22px;padding:6px 16px;border-radius:20px;box-shadow:0 3px 10px #0003;animation:pop .4s";
-    document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 1600);
-  }
   function noPayToast(){
-    var t = document.createElement("div"); t.textContent = "這題以前錯過，答對了很棒，但不加點 😉";
+    var t = document.createElement("div"); t.textContent = "這題以前答對過，這次不加點喔";
     t.style.cssText = "position:fixed;top:14px;right:14px;z-index:99;background:#6b7a90;color:#fff;font-weight:700;font-size:17px;padding:6px 14px;border-radius:20px;box-shadow:0 3px 10px #0003";
-    document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2200);
+    document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 1800);
   }
   function showNext(){
     if ($("qHintBox")) $("qHintBox").classList.add("hide");
@@ -2178,14 +2175,14 @@
     var gain = [], base = refBase(), emo = SUBJ_EMOJI[cur.unit.subject] || "📚",
         why = cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」" + (isMath ? "得分 " : "答對 ") + s + "/" + n;
     // 每題給點：每個單元每天只有「第一次考完」給點（點數 = 得分 × 每題點數）；申訴成功分數變高時補差額
-    var key = base + ":q", amt = r1(Math.round((cur.payScore || 0) * 10) / 10 * qRate(cur.unit.subject)), mine = cur.qTok === cur.token;   // 錯過的題目不算點
+    var key = base + ":q", amt = r1(Math.round((cur.payScore || 0) * 10) / 10 * qRate(cur.unit.subject)), mine = cur.qTok === cur.token;   // 以前答對過的題目不算點
     if (!earned[key] && amt > 0 && !mine){
-      earned[key] = amt; cur.qTok = cur.token; cur.qPaid = amt; cur.gain += amt;
+      earned[key] = amt; cur.qTok = cur.token; cur.qPaid = amt; cur.gain += amt; commitPend();
       send({action:"earn", name: kidName(), amt: amt, why: why + " " + emo + "（每題 " + qRate(cur.unit.subject) + " 點）", ref: key});
       store.set("subEarned", earned);
     } else if (mine && amt > cur.qPaid){
       var add = r1(amt - cur.qPaid); cur.fixN = (cur.fixN || 0) + 1;
-      earned[key] = amt; cur.qPaid = amt; cur.gain = r1(cur.gain + add);
+      earned[key] = amt; cur.qPaid = amt; cur.gain = r1(cur.gain + add); commitPend();
       send({action:"earn", name: kidName(), amt: add, why: why + " 申訴成功補點", ref: key + ":fix" + cur.fixN});
       store.set("subEarned", earned);
     }
@@ -2448,7 +2445,7 @@
             e.r = Object.assign({}, e.r, {readable:true, method: res.method || e.r.method, errorStep: res.errorStep || "", feedback: ""});
             var nsc = scoreOf(e);
             if (nsc > old){
-              e.sc = nsc; cur.score += nsc - old; w.sc = nsc; if (cur.fresh && cur.fresh[qKey(e.q)]) cur.payScore = (cur.payScore || 0) + nsc - old;
+              e.sc = nsc; cur.score += nsc - old; w.sc = nsc; payQ(e.q, nsc);   // 申訴成功：這題還沒拿過的分數補給
               fixStat(e.q, old, nsc); try{ if (!cur.ai) wrongLogFix(e.q, nsc); }catch(_){}
               if (nsc >= 1 && !cur.ai){ var l = wrongBook[wbKey()] || [], at = l.indexOf(e.q.q); if (at >= 0){ l.splice(at, 1); store.set("subWrong", wrongBook); } }
               e.reply = "✅ 申訴成功！" + e.reply;
@@ -2805,7 +2802,7 @@
   // ── 學科紀錄雲端同步（sub-sync.js）──
   function syncSoon(ms){ if (window.SubSync) SubSync.soon(ms); }
   addEventListener("subsync", function(){   // 收到別台的紀錄：記憶體裡的也換成新的
-    wrongBook = store.get("subWrong", {}); stats = store.get("mathStats", {}); wrongLog = store.get("subWrongLog", {});
+    wrongBook = store.get("subWrong", {}); stats = store.get("mathStats", {}); wrongLog = store.get("subWrongLog", {}); paidQ = store.get("subPaidQ", {}); seenLog = store.get("subSeen", {});
     starRules = Object.assign({pts:[0,0,0,1,1,1], chest:5, unitBox:"green", reviewBox:"blue"}, store.get("subStarRules", {}));
     rules = Object.assign({pass:8, qPt:{math:0.1, chi:0.1, sci:0.1, soc:0.1, eng:0.1}, donePt:2, donePtRed:1, donePtNone:1}, store.get("subRules", {}));
     if (!$("home").classList.contains("hide")) renderHome();
