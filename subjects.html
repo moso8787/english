@@ -1456,7 +1456,8 @@
       picked = shuffle(pool.filter(function(q){ return score(q) > 0; })).sort(function(a, b){ return score(b) - score(a); }).slice(0, N);
       cur.wrongFocusN = picked.length;
     } else cur.wrongFocusN = 0;
-    var rest = shuffle(pool.filter(function(q){ return picked.indexOf(q) < 0; }));
+    var seenK = seenLog[nameKey(kidName())] || {}, seenN = function(q){ return seenK[qKey(q)] || 0; };
+    var rest = shuffle(pool.filter(function(q){ return picked.indexOf(q) < 0; })).sort(function(a, b){ return seenN(a) - seenN(b); });   // 比較少看過的題目先出
     // 題型按比例出（2026-11-28）：這個單元有的題型每種都會出到，選擇／看圖／是非／計算多一點，畫圖、造句這種要 AI 改的少一點
     var need = N - picked.length, isM = u.subject === "math";
     var KW = isM ? KIND_W : Object.assign({}, KIND_W, {w: 1}), KM = isM ? KIND_MAX : Object.assign({}, KIND_MAX, {w: 1});   // 不是數學：計算題最多 1 題
@@ -1482,7 +1483,7 @@
   var KIND_MAX = {draw: 2, sent: 2, match: 2, listen: 3};
   function qKind(q){ return q.type === "mc" ? (q.say ? "listen" : q.fig ? "fig" : "mc") : q.type === "w" && q.fig ? "fig" : q.type; }
   function spreadPick(arr, n){   // 從 arr 挑 n 題，各個小主題輪流挑，不要都擠在同一個主題
-    var byT = {}, out = []; shuffle(arr).forEach(function(q){ (byT[q.t] = byT[q.t] || []).push(q); });
+    var byT = {}, out = []; arr.forEach(function(q){ (byT[q.t] = byT[q.t] || []).push(q); });   // arr 已經照「看過的次數」排好（少的在前）
     var ts = shuffle(Object.keys(byT)), k = 0;
     while (out.length < n && ts.some(function(t){ return byT[t].length; })){ var a = byT[ts[k++ % ts.length]]; if (a.length) out.push(a.shift()); }
     return out;
@@ -1495,7 +1496,7 @@
   }
 
   function startQuiz(qs, isAI){
-    cur.qs = qs; cur.i = 0; cur.score = 0; cur.wrong = []; cur.ai = !!isAI; cur.res = []; cur.token = Date.now(); cur.waiting = null; cur.gain = 0; cur.appeals = 0;
+    cur.qs = qs; cur.i = 0; cur.score = 0; cur.wrong = []; cur.ai = !!isAI; cur.res = []; cur.token = Date.now(); cur.waiting = null; cur.gain = 0; cur.appeals = 0; cur.payScore = 0; cur.fresh = {};
     show("quiz"); renderQ();
   }
 
@@ -1781,9 +1782,22 @@
     if (newSc >= 1){ r.w = Math.max(0, r.w - 1); if (!r.w && !r.r) delete box[qKey(q)]; }
     store.set("subWrongLog", wrongLog); syncSoon();
   }
+  // 錯過的題目不再給點（2026-11-29 家長）：這個小朋友在任何單元錯過這一題（申訴成功的不算），以後答對也不加點
+  function everWrong(q){
+    var box = wrongLog[nameKey(kidName())] || {}, id = qKey(q);
+    return Object.keys(box).some(function(u){ var r = box[u][id]; return r && r.w > 0; });
+  }
+  function seenAdd(q){   // 出過幾次：之後出題先挑比較少看過的
+    if (cur.ai || !cur.unit) return;
+    var k = nameKey(kidName()), id = qKey(q); seenLog[k] = seenLog[k] || {}; seenLog[k][id] = (seenLog[k][id] || 0) + 1; store.set("subSeen", seenLog);
+  }
   function record(q, sc, extra){
+    var fresh = cur.ai || !everWrong(q);
     try{ wrongLogAdd(q, sc, extra); }catch(_){}
+    try{ seenAdd(q); }catch(_){}
     cur.score += sc;
+    if (fresh){ cur.payScore = (cur.payScore || 0) + sc; cur.fresh[qKey(q)] = 1; }
+    else if (sc > 0 && isMapLevel()) noPayToast();
     payRunning(q);
     if (sc < 1) cur.wrong.push(Object.assign({q: q, sc: sc}, extra || {}));
     // 錯題本：沒拿滿分加入、拿滿分移除（AI 題目不記）
@@ -1803,7 +1817,7 @@
       if (earned[key] || (earned[key + ":tok"] && earned[key + ":tok"] !== cur.token)) return;   // 今天這關已經有一輪拿過點
       cur.qTok = cur.token; cur.qPaid = 0; cur.qN = 0; earned[key + ":tok"] = cur.token; store.set("subEarned", earned);
     }
-    var amt = r1(cur.score * rate);
+    var amt = r1((cur.payScore || 0) * rate);
     if (amt <= cur.qPaid) return;
     var add = r1(amt - cur.qPaid); cur.qPaid = amt; cur.qN = (cur.qN || 0) + 1; cur.gain = r1((cur.gain || 0) + add);
     earned[key] = amt; store.set("subEarned", earned);
@@ -1811,6 +1825,11 @@
     var t = document.createElement("div"); t.textContent = "+" + add + " 點";
     t.style.cssText = "position:fixed;top:14px;right:14px;z-index:99;background:#ff8a3d;color:#fff;font-weight:700;font-size:22px;padding:6px 16px;border-radius:20px;box-shadow:0 3px 10px #0003;animation:pop .4s";
     document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 1600);
+  }
+  function noPayToast(){
+    var t = document.createElement("div"); t.textContent = "這題以前錯過，答對了很棒，但不加點 😉";
+    t.style.cssText = "position:fixed;top:14px;right:14px;z-index:99;background:#6b7a90;color:#fff;font-weight:700;font-size:17px;padding:6px 14px;border-radius:20px;box-shadow:0 3px 10px #0003";
+    document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2200);
   }
   function showNext(){
     if ($("qHintBox")) $("qHintBox").classList.add("hide");
@@ -2121,6 +2140,7 @@
 
   // ── 結果與點數 ──
   var earned = store.get("subEarned", {});
+  var seenLog = store.get("subSeen", {});
   function refBase(){ return "sub:" + cur.unit.subject + ":" + cur.unit.id + ":" + today() + ":" + kidName(); }
   function earnedToday(){ var b = refBase(); return earned[b + ":q"] || 0; }
 
@@ -2158,7 +2178,7 @@
     var gain = [], base = refBase(), emo = SUBJ_EMOJI[cur.unit.subject] || "📚",
         why = cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」" + (isMath ? "得分 " : "答對 ") + s + "/" + n;
     // 每題給點：每個單元每天只有「第一次考完」給點（點數 = 得分 × 每題點數）；申訴成功分數變高時補差額
-    var key = base + ":q", amt = r1(s * qRate(cur.unit.subject)), mine = cur.qTok === cur.token;
+    var key = base + ":q", amt = r1(Math.round((cur.payScore || 0) * 10) / 10 * qRate(cur.unit.subject)), mine = cur.qTok === cur.token;   // 錯過的題目不算點
     if (!earned[key] && amt > 0 && !mine){
       earned[key] = amt; cur.qTok = cur.token; cur.qPaid = amt; cur.gain += amt;
       send({action:"earn", name: kidName(), amt: amt, why: why + " " + emo + "（每題 " + qRate(cur.unit.subject) + " 點）", ref: key});
@@ -2428,7 +2448,7 @@
             e.r = Object.assign({}, e.r, {readable:true, method: res.method || e.r.method, errorStep: res.errorStep || "", feedback: ""});
             var nsc = scoreOf(e);
             if (nsc > old){
-              e.sc = nsc; cur.score += nsc - old; w.sc = nsc;
+              e.sc = nsc; cur.score += nsc - old; w.sc = nsc; if (cur.fresh && cur.fresh[qKey(e.q)]) cur.payScore = (cur.payScore || 0) + nsc - old;
               fixStat(e.q, old, nsc); try{ if (!cur.ai) wrongLogFix(e.q, nsc); }catch(_){}
               if (nsc >= 1 && !cur.ai){ var l = wrongBook[wbKey()] || [], at = l.indexOf(e.q.q); if (at >= 0){ l.splice(at, 1); store.set("subWrong", wrongBook); } }
               e.reply = "✅ 申訴成功！" + e.reply;
