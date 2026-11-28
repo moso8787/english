@@ -196,5 +196,23 @@
     var c = store.get("subReadersCloud", {});
     return Object.keys(c).map(function(id){ return c[id]; }).filter(function(r){ return r && r.id && r.name; });
   }
-  window.SubSync = {run: run, soon: soon, on: on, state: state, readers: readers, _merge: merge};
+  // 🔥 今日挑戰科目（2026-11-29 家長）：過去 7 天（不含今天）做最少次的學科，當天點數乘上倍數（家長區可改，預設 1.5）
+  // 只看到昨天為止的紀錄，所以一整天不會變；兩台裝置同步後算出來一樣
+  var DAILY_SUBJ = [["chi", "c", "國語"], ["math", "m", "數學"], ["sci", "n", "自然"], ["soc", "s", "社會"]];
+  function dk(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function daily(name, grade){
+    var m = store.get("subMap", {}) || {}, nm = String(name || "").trim().toLowerCase(), key = Object.keys(m).filter(function(k){ return k.toLowerCase() === nm; })[0], rec = (key && m[key]) || {};
+    var g = grade === 4 ? "4a" : "6a", now = new Date(); now.setHours(0, 0, 0, 0);
+    var today = dk(now), from = new Date(now); from.setDate(from.getDate() - 7); var f = dk(from);
+    var cnt = DAILY_SUBJ.map(function(S){
+      var n = 0;
+      Object.keys(rec).forEach(function(uid){ if (uid.indexOf(S[1] + g + "-") === 0) (rec[uid].hist || []).forEach(function(h){ if (h && h.d >= f && h.d < today) n++; }); });
+      return {subj: S[0], zh: S[2], n: n};
+    });
+    var min = Math.min.apply(null, cnt.map(function(c){ return c.n; })), ties = cnt.filter(function(c){ return c.n === min; });
+    var pick = ties[Math.floor(now.getTime() / 864e5 + (nm.length || 0)) % ties.length];
+    var x = +((store.get("subRules", {}) || {}).dailyX); if (!(x >= 1 && x <= 5)) x = 1.5;
+    return {subj: pick.subj, zh: pick.zh, x: x, counts: cnt, d: today};
+  }
+  window.SubSync = {run: run, soon: soon, on: on, state: state, readers: readers, _merge: merge, daily: daily};
 })();

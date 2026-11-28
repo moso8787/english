@@ -7788,11 +7788,11 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     setTimeout(() => { try{ taskNudge(); }catch(_){} }, 2500);
   }
   // ── 🗓️ 每週・每月任務 ──
-  const TASK_KINDS = [["ck","📅 簽到","天"],["read","📖 課本跟讀：整課唸完","課"],["vocab","🔤 單字小考：整回考完","回"],["chat","💬 對話練習：講到老師講評","次"],["hw","📝 檢查作業","份"],["chore","🧹 做家事（爸媽確認過的）","次"],["quiz","🏅 小測驗過關（不同科目）","科"]];
+  const TASK_KINDS = [["ck","📅 簽到","天"],["read","📖 課本跟讀：整課唸完","課"],["vocab","🔤 單字小考：整回考完","回"],["chat","💬 對話練習：講到老師講評","次"],["hw","📝 檢查作業","份"],["chore","🧹 做家事（爸媽確認過的）","次"],["quiz","🏅 小測驗過關（不同科目）","科"],["qmath","📐 數學小測驗過關","次"]];
   const TASK_DEF = {
-    dy: {ck: [0, 1], read: [0, 1], vocab: [0, 1], chat: [0, 1], hw: [0, 1], chore: [1, 1], quiz: [3, 2], all: 0, box: "none"},
-    wk: {ck: [5, 3], read: [3, 5], vocab: [2, 3], chat: [2, 3], hw: [0, 2], chore: [3, 3], quiz: [0, 5], all: 5, box: "blue"},
-    mo: {ck: [20, 10], read: [12, 15], vocab: [8, 10], chat: [8, 10], hw: [0, 5], chore: [12, 10], quiz: [0, 15], all: 10, box: "purple"}
+    dy: {ck: [0, 1], read: [0, 1], vocab: [0, 1], chat: [0, 1], hw: [0, 1], chore: [1, 1], quiz: [3, 2], qmath: [1, 1], all: 0, box: "none"},
+    wk: {ck: [5, 3], read: [3, 5], vocab: [2, 3], chat: [2, 3], hw: [0, 2], chore: [3, 3], quiz: [0, 5], qmath: [0, 3], all: 5, box: "blue"},
+    mo: {ck: [20, 10], read: [12, 15], vocab: [8, 10], chat: [8, 10], hw: [0, 5], chore: [12, 10], quiz: [0, 15], qmath: [0, 10], all: 10, box: "purple"}
   };
   const TASK_PER = {dy: ["每日任務", "今天"], wk: ["每週任務", "本週"], mo: ["每月任務", "本月"]};
   const TASK_PERS = ["dy", "wk", "mo"], TASK_ICON = {dy: "☀️ ", wk: "🗓️ ", mo: "📆 "};
@@ -7831,6 +7831,11 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     else if (k === "chore") choreCache.forEach(c => { if (c.st === "ok" && nameKey(c.name) === nameKey(readerName(rid)) && inR(c.t)) set.add(c.id); });
     else if (k === "hw") hwHist.forEach(h => { if (h && (h.who || curReader) === rid && inR(h.at || h.id)) set.add(String(h.id || h.at)); });
     else if (k === "quiz") return quizSubjects(rid, R).size;
+    else if (k === "qmath"){   // 📐 數學小測驗過關（2026-11-29 家長：每日任務一定要有數學）：數學單元拿到 4 顆星以上的次數
+      const a = dayKey(R.t0), b = dayKey(R.t1), m = (store.get("subMap", {}) || {})[nameKey(readerName(rid))] || {}; let n = 0;
+      Object.keys(m).forEach(uid => { if (/^m/.test(uid)) (m[uid].hist || []).forEach(h => { if (h && h.d >= a && h.d < b && (+h.st || 0) >= 4) n++; }); });
+      return n;
+    }
     return set.size;
   }
   const taskRef = (per, rid, R, k) => per + ":" + nameKey(readerName(rid)) + ":" + R.key + ":" + k;

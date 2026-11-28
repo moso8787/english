@@ -25,6 +25,9 @@ button.kid.on{border-color:#ffdb56;background:rgba(255,255,255,.28)}
 .acct .meta{font-size:13px;font-weight:500;opacity:.85;display:flex;justify-content:space-between;gap:8px}
 .acct .kst{font-size:14px;font-weight:700;line-height:1.5;white-space:nowrap;padding:2px 10px;border-left:1px solid rgba(255,255,255,.25);border-right:1px solid rgba(255,255,255,.25)}
 @media (max-width:560px){.acct{flex-wrap:wrap}.acct .kst{order:5;flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 12px;border:0;border-top:1px solid rgba(255,255,255,.25);padding:6px 0 0}}
+.dbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 0}
+.dbar .dch{background:rgba(255,138,61,.18);border:2px solid #ff8a3d;color:#fff;border-radius:14px;padding:6px 12px;font-weight:800;font-size:16px}
+.dbar .bz{background:#ff8a3d;color:#fff;border:0;border-radius:14px;padding:8px 14px;font-weight:800;font-size:16px;cursor:pointer}
 .acct .kst .ok{color:#8ce99a}.acct .kst .no{color:#ffc078}.acct .kst b{color:#fff}
 .acct .pts{font-size:20px;font-weight:800;color:#ffdb56;white-space:nowrap;text-align:right;line-height:1.2}
 .acct .pts small{display:block;margin:0;font-size:12px;color:rgba(255,255,255,.7)}
@@ -407,10 +410,17 @@ function renderAcct(){
     '<div class="info"><div class="nm">' + esc(kid.name) + '</div><span class="lvt" style="color:' + a.color + '">Lv' + a.L + " " + a.icon + " " + esc(a.name) + "</span>" +
     '<div class="xp"><i style="width:' + Math.round(a.pct * 100) + '%"></i></div><div class="meta"><span>經驗值 ' + a.xp + "</span><span>" + (a.max ? "已經滿級 🌈" : "再 " + a.toNext + " 升級") + "</span></div></div>" +
     kidStatHTML(kid) + '<div class="pts">💰 ' + a.bal + '<small>點數' + (a.cloud ? "・☁️ 雲端" : "・這台") + "</small></div></div>";
+  // 🔥 今日挑戰科目（做最少的那一科點數加倍）、⚡ 60 秒口算挑戰（2026-11-29）
+  try{
+    var dI = window.SubSync && SubSync.daily ? SubSync.daily(kid.name, kidGrade()) : null;
+    h += '<div class="dbar">' + (dI ? '<span class="dch">🔥 今日挑戰：' + dI.zh + "　點數 ×" + dI.x + "</span>" : "") +
+      '<button class="bz" id="bzBtn">⚡ 60 秒口算挑戰</button></div>';
+  }catch(_){}
   if (kids.length > 1){
     h += '<div class="others">' + kids.filter(function(r){ return r.id !== kid.id; }).map(function(r){ return '<button class="sw" data-id="' + esc(r.id) + '" title="切換到 ' + esc(r.name) + '">' + avatarHTML(r, 38, acctOf(r)) + '<span>換 ' + esc(r.name) + "</span></button>"; }).join("") + "</div>";
   }
   box.innerHTML = h;
+  var bzb = $("bzBtn"); if (bzb) bzb.onclick = function(){ location.href = QUIZ_PAGE + "?kid=" + encodeURIComponent(kid.id) + "&blitz=1&back=" + encodeURIComponent(location.pathname.split("/").pop() || "math-map.html"); };
   Array.prototype.forEach.call(box.querySelectorAll(".others button"), function(b){ b.onclick = function(){ kid = kids.filter(function(r){ return r.id === b.getAttribute("data-id"); })[0] || kid; store.set("subMapKid", kid.id); store.set("reader", kid.id); refresh(); toast("👋 換成 " + kid.name + "（英文口說練習和學科測驗也會換成 " + kid.name + "）", 3000); }; });
 }
 
@@ -795,6 +805,7 @@ var cur = 0, hover = -1, z = 1, ox = 0, oy = 0, drag = null, flipping = false;
 function toast(t, ms){ var el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(function(){ el.classList.remove("show"); }, ms || 2800); }
 
 // 進來、切換小朋友、考完回來時：讀成績，有新的講評就提示
+function mathQ(){ var v = +((store.get("subRules", {}) || {}).mapQMath); return v >= 5 && v <= 20 ? Math.round(v) : 10; }
 function kidGrade(){ return +gradeOf(kid) || 6; }
 function gradeLevels(){
   var g = kidGrade();
@@ -991,7 +1002,7 @@ function ui(){
   else {
     var hn = passN(lv.uid);
     h += '<div class="hearts10">' + heartRow(lv.uid) + '</div><div class="stars"><span class="cnt">' + (hn >= 10 ? "✅ 集滿 10 顆心，過關！" : "❤️ " + hn + " / 10 顆心" + (hn === 4 || hn === 9 ? "　🎯 下一次以錯過的題目為主" : "")) + (b ? "　最佳 " + b + " 顆星" : "") + "</span></div>" +
-      '<div class="rule">每次 20 題。拿到 4 顆星以上得 1 顆心：答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心；沒到 4 顆星不給心。集滿 5 顆心開綠寶箱、10 顆心開藍寶箱並過關。第 5、第 10 顆心那一次，題目以前面錯過的為主。集滿以後再考拿到黃心，會把紅心升級成黃心。</div>';
+      '<div class="rule">每次 ' + (lv.uid && /^m/.test(lv.uid) ? mathQ() : 20) + ' 題。拿到 4 顆星以上得 1 顆心：答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心；沒到 4 顆星不給心。集滿 5 顆心開綠寶箱、10 顆心開藍寶箱並過關。第 5、第 10 顆心那一次，題目以前面錯過的為主。集滿以後再考拿到黃心，會把紅心升級成黃心。</div>';
   }
   if (r){
     h += '<div class="teacher">' + teacherHTML(r) + "</div>";
