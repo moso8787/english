@@ -3438,7 +3438,7 @@ ${c.context || ""}
     {"t": "小孩在商場走失", "ai": "商場保全 Mall security", "me": "家長 Parent", "c": "緊急狀況"},
     {"t": "食物中毒看醫生", "ai": "醫生 Doctor", "me": "病人 Patient", "c": "緊急狀況"},
     {"t": "信用卡在國外被鎖", "ai": "銀行客服 Bank support", "me": "持卡人 Cardholder", "c": "緊急狀況"},
-    // ── 小朋友課本對話（2026-11-28）：照何嘉仁 Tree House 課本單元＋學校英語，程度照年級；bk＝哪本書哪個單元，pat＝課本句型 ──
+    // ── 小朋友課本對話（2026-11-28）：照何嘉仁 Tree House 課本單元（Howard 5、Yuna 9），程度照年級；bk＝哪本書哪個單元，pat＝課本句型 ──
     {"t": "Howard｜Weather：下雨天要不要出去玩", "ai": "朋友 Friend (Becky)", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u1"}, "pat": "Is it going to rain? / Let's stay inside. / Can we go outside? / turn on the TV"},
     {"t": "Howard｜Weather：颱風天在家", "ai": "媽媽 Mom", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u1"}, "pat": "There's a typhoon. / close the window / turn off the computer / What can we do inside?"},
     {"t": "Howard｜Inside the House：幫忙搬書桌", "ai": "妹妹 Susie", "me": "哥哥 Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u2"}, "pat": "Can you move my desk? / Put it by the bed. / Is it better by the closet? / Not now."},
@@ -3457,26 +3457,26 @@ ${c.context || ""}
     {"t": "Howard｜Around the Campfire：營火旁講故事", "ai": "朋友 Friend", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u8"}, "pat": "Did you hear that voice? / It disappeared! / Turn around! / I remember..."},
     {"t": "Howard｜Getting There：爬山跟不上朋友", "ai": "朋友 Paul", "me": "Howard（扮 Susie）", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u9"}, "pat": "Wait for me! / It's too high. / Grab my hand. / I have an idea."},
     {"t": "Howard｜Getting There：問路找捷徑", "ai": "路人 Hiker", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u9"}, "pat": "Is there a shortcut? / Cross the river. / How far is it? / Thank you, that's helpful."},
-    {"t": "Yuna｜Time for School：開學第一天認識新同學", "ai": "新同學 New classmate", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "What's your name? / Where are you from? / What's your favorite subject? / Let's be friends."},
-    {"t": "Yuna｜Time for School：上學快遲到了", "ai": "媽媽 Mom", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "What time is it? / I'm late! / Where's my backpack? / I have to go now."},
-    {"t": "Yuna｜At the Clinic：去診所看醫生", "ai": "醫生 Doctor", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u2"}, "pat": "What's wrong? / I have a headache / a fever / a sore throat. / How long...? / Take this medicine."},
-    {"t": "Yuna｜At the Clinic：打電話跟老師請病假", "ai": "老師 Teacher", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u2"}, "pat": "I'm sick today. / I can't go to school. / I have a cold. / I'll see a doctor."},
-    {"t": "Yuna｜In Music Class：音樂課選樂器", "ai": "音樂老師 Music teacher", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u3"}, "pat": "Can you play the piano / violin / drums? / I want to... / How about...?"},
-    {"t": "Yuna｜In Music Class：練習學校表演", "ai": "同學 Classmate", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u3"}, "pat": "Let's practice together. / You sing and I play... / We need to... / Great job!"},
-    {"t": "Yuna｜Our Solar System：聊太陽系的行星", "ai": "同學 Classmate", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u4"}, "pat": "Which planet is the biggest? / Mars is... / It's closer to the sun. / Did you know...?"},
-    {"t": "Yuna｜Our Solar System：在天文館問問題", "ai": "天文館導覽員 Guide", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u4"}, "pat": "How far is... ? / How many moons does... have? / That's amazing! / Can I ask a question?"},
-    {"t": "Yuna｜Stars：晚上一起看星星", "ai": "爸爸 Dad", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u5"}, "pat": "Look at that star! / It's so bright. / What's that constellation? / Can I use the telescope?"},
-    {"t": "Yuna｜Humans and Space：訪問太空人", "ai": "太空人 Astronaut", "me": "Yuna（小記者）", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u6"}, "pat": "What do you eat in space? / How do you sleep? / Was it scary? / I want to be..."},
-    {"t": "Yuna｜Humans and Space：長大想當太空人", "ai": "同學 Classmate", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u6"}, "pat": "What do you want to be? / I want to be an astronaut because... / You need to study hard."},
-    {"t": "Yuna｜Lantern Festival：元宵節逛燈會", "ai": "外國朋友 Foreign friend", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "hol"}, "pat": "This is the Lantern Festival. / We eat tangyuan. / We guess lantern riddles. / Let's go see the lanterns."},
-    {"t": "Yuna｜學校英語 Starter：請客人吃東西", "ai": "客人 Guest", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "s1"}, "pat": "Would you like some...? / Yes, please. / No, thank you. / Whose... is this? / It's mine."},
-    {"t": "Yuna｜學校英語 Unit 1～2：交換學生問你從哪裡來、怎麼上學", "ai": "交換學生 Exchange student", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "s2"}, "pat": "Where are you from? / I'm from Taiwan. / How do you go to school? / I go to school by bus / on foot."},
-    {"t": "Yuna｜學校英語 Unit 3～4：聊空閒時間和作息", "ai": "朋友 Friend", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "s3"}, "pat": "What do you do in your free time? / I usually... / What time do you get up? / I get up at seven."}
+    {"t": "Yuna｜Performances：準備學校的表演", "ai": "同學 Classmate", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "Let's put on a play. / I can design costumes. / We need to prepare for the show. / Break a leg!"},
+    {"t": "Yuna｜Performances：表演後接受小記者採訪", "ai": "小記者 Reporter", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "How did you prepare for the show? / I was nervous. / Can I take a group photo? / Give them a big hand."},
+    {"t": "Yuna｜Behavior：同學一直捉弄別人", "ai": "老師 Teacher", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u2"}, "pat": "He keeps picking on me. / He did it on purpose. / I didn't do it. It was by accident. / Please listen to both sides of the story."},
+    {"t": "Yuna｜Behavior：跟朋友吵架後和好", "ai": "好朋友 Best friend", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u2"}, "pat": "I'm sorry I blamed you. / I didn't mean to... / Let's get along. / I care about you."},
+    {"t": "Yuna｜Helping Others：在公車上讓座給老人", "ai": "老奶奶 Grandma", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u3"}, "pat": "Please take my seat. / Can I help you? / Respect your elders. / You're welcome."},
+    {"t": "Yuna｜Helping Others：去當志工捐舊衣服", "ai": "志工隊長 Volunteer leader", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u3"}, "pat": "I want to volunteer to help. / Where can I donate old clothing? / Should I fold the blankets? / I'll show up on time."},
+    {"t": "Yuna｜Helping Others：網路安全：陌生人要你的 e-mail", "ai": "網友 Stranger online", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u3"}, "pat": "Don't give out your e-mail address. / I don't know you. / I'll tell my parents. / That might be a computer virus."},
+    {"t": "Yuna｜Adventures：計畫一趟探險旅行", "ai": "朋友 Friend", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u4"}, "pat": "Let's go on an adventure! / We can explore the jungle. / Is it cheap or expensive? / Can you read a map?"},
+    {"t": "Yuna｜Adventures：在熱帶小島的旅館", "ai": "旅館櫃台 Hotel clerk", "me": "Yuna（旅客）", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u4"}, "pat": "I'm a hotel guest. / Is there an old village near here? / How do I get to the beach? / Thank you for your help."},
+    {"t": "Yuna｜Pirates!：當海盜船上的新船員", "ai": "海盜船長 Pirate captain", "me": "Yuna（新船員）", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u5"}, "pat": "Aye, captain! / Where should we bury the treasure? / Don't be greedy. / Let's put up the flag."},
+    {"t": "Yuna｜Pirates!：找到藏寶圖", "ai": "朋友 Friend", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u5"}, "pat": "Look! A treasure map! / We should search for the treasure. / Be patient. / Let's share the gold coins."},
+    {"t": "Yuna｜The Island：流落荒島要怎麼辦", "ai": "同伴 Survivor", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u6"}, "pat": "We need fresh water. / Let's have a meeting. / Let's vote for a leader. / I give you my word."},
+    {"t": "Yuna｜The Island：在海邊看日落", "ai": "媽媽 Mom", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u6"}, "pat": "Look at the sunset! / Let's enjoy hiking along the coast. / I want to relax on the beach. / Nature is beautiful."},
+    {"t": "Yuna｜Thanksgiving：跟外國朋友聊感恩節", "ai": "美國朋友 American friend", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "hol"}, "pat": "What do you do on Thanksgiving? / We eat turkey and stuffing. / I want to bake a pumpkin pie. / What are you thankful for?"},
+    {"t": "Yuna｜Thanksgiving：感恩節晚餐上", "ai": "朋友的媽媽 Friend's mom", "me": "Yuna（客人）", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "hol"}, "pat": "Could you pass the mashed potatoes, please? / This pumpkin pie is delicious. / Thank you for inviting me. / Let's play a board game."}
   ];
   // 小朋友的對話：程度說明、課本內容（從內建課本 BOOK_SEED 抓那個單元的單字和對話句子）
   const KID_CATS = {
     "Howard的英文對話": "國小四年級，在補習班學何嘉仁 Tree House 5（大約 A1 程度）。每句話要很短（10 個英文字以內），只用簡單常用的字和課本的單字、句型，講慢一點、一次只問一個問題",
-    "Yuna的英文對話": "國小六年級，在補習班學何嘉仁 Tree House 8、學校學六年級英語（大約 A1～A2 程度）。每句話要短（12 個英文字以內），用簡單常用的字，盡量用到課本的單字和句型"
+    "Yuna的英文對話": "國小六年級，在補習班學何嘉仁 Tree House 9（大約 A1～A2 程度）。每句話要短（12 個英文字以內），用簡單常用的字，盡量用到課本的單字和句型"
   };
   TOPIC_CATS.push(...Object.keys(KID_CATS));
   function kidCtx(topic){

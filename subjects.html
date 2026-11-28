@@ -587,7 +587,7 @@
 
   // ── 學校英語段考複習（翰林 Here We Go 7）：依 115 學年度課程計畫的單元、句型和拼讀出題 ──
   var ENG6A = [
-    {id:"e6a-1", title:"學校英語 期中複習：Starter～Unit 2", desc:"Would you like...? / Whose...?、Unit 1 Where Are You From?、Unit 2 How Do You Go to School?、拼讀 ir / ur / ar / or / -er / -or",
+    {id:"e6a-1", hidden:true, title:"學校英語 期中複習：Starter～Unit 2", desc:"Would you like...? / Whose...?、Unit 1 Where Are You From?、Unit 2 How Do You Go to School?、拼讀 ir / ur / ar / or / -er / -or",
      topicName:{starter:"Starter：Would you like / Whose", from:"Unit 1 國家 Where are you from?", go:"Unit 2 交通 How do you go to school?", ph1:"拼讀 ir / ur / ar / or / -er / -or"},
      bank:[
       M("starter", "Would you like some beef sandwiches? 想要的話，要怎麼回答？", ["Yes, please.","No, I don't.","Yes, I am.","It's my sandwich."], 0, "Would you like...?（你想要……嗎？）想要就說 Yes, please.，不要就說 No, thanks.。"),
@@ -612,7 +612,7 @@
       M("ph1", "corn、fork、horse 都有哪個字母組合？", ["or","ar","ur","ir"], 0, "三個字都有 or。"),
       T("ph1", "teacher 的 -er 和 doctor 的 -or 在字尾時發音一樣。", true, "字尾的 -er、-or 都唸成輕輕的 /ɚ/。")
      ]},
-    {id:"e6a-2", title:"學校英語 期末複習：Unit 3～4、Culture", desc:"Unit 3 What Do You Do in Your Free Time?、Unit 4 What Time Do You Get Up?、拼讀 oi / oy / ou / ow、世界各地的新年",
+    {id:"e6a-2", hidden:true, title:"學校英語 期末複習：Unit 3～4、Culture", desc:"Unit 3 What Do You Do in Your Free Time?、Unit 4 What Time Do You Get Up?、拼讀 oi / oy / ou / ow、世界各地的新年",
      topicName:{week:"Unit 3 空閒活動 What do you do in your free time?", time:"Unit 4 作息 What time do you get up?", ph2:"拼讀 oi / oy / ou / ow", ny:"Culture 世界各地的新年"},
      bank:[
       M("week", "What do you do on weekends? — I ___ jogging on weekends.", ["go","play","ride","watch"], 0, "go jogging 去慢跑。"),
@@ -642,7 +642,7 @@
     xbAdd(c.id, c);
     c.bank.forEach(function(q){ q.uid = c.id; q.ot = q.t; });
     UNITS.push({id:c.id, grade:6, subject:"eng", subjName:"英語", book:"翰林 Here We Go 7", n:10,
-      title:c.title, desc:c.desc, topicName:c.topicName, scopes:autoScopes(c.topicName), bank:c.bank});
+      title:c.title, desc:c.desc, topicName:c.topicName, scopes:autoScopes(c.topicName), bank:c.bank, hidden: !!c.hidden});   // 2026-11-29 家長：Yuna 沒有學校英語的資料，先藏起來
   });
   SUBJ_EMOJI.eng = "🔤";
 
