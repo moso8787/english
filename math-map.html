@@ -1135,14 +1135,26 @@ function renderWorld(g, w, t, opt){
       });
     }
   });
+  function drawHeart(g, cx, cy, r, kind){
+    g.save(); g.translate(cx, cy); g.beginPath();
+    g.moveTo(0, r * .95);
+    g.bezierCurveTo(-r * 1.6, -r * .1, -r * .9, -r * 1.35, 0, -r * .45);
+    g.bezierCurveTo(r * .9, -r * 1.35, r * 1.6, -r * .1, 0, r * .95);
+    g.closePath();
+    g.lineJoin = "round"; g.lineWidth = 2.2; g.strokeStyle = kind ? "#5a1a00" : "rgba(90,70,40,.75)";
+    g.fillStyle = kind === "y" ? "#ffc81e" : kind ? "#ff4d6d" : "rgba(255,255,255,.85)";
+    g.fill(); g.stroke();
+    if (kind){ g.beginPath(); g.fillStyle = "rgba(255,255,255,.55)"; g.arc(-r * .45, -r * .45, r * .22, 0, Math.PI * 2); g.fill(); }   // 亮點
+    g.restore();
+  }
   function drawLabel(o){
     var lv = o.lv, sel = o.sel;
     g.save(); g.translate(o.x, o.y); g.textAlign = "center"; g.textBaseline = "middle";
     {
       if (lv.uid && lv.uid.indexOf("eng:") !== 0 && !lv.heartMax){   // 學科關卡：顯示幾顆心
-        var Hh = heartsU(lv.uid), ny = Hh.filter(function(x){ return x === "y"; }).length, txt = "♥ " + Hh.length + "/10";
-        g.font = "bold 17px system-ui"; g.lineJoin = "round"; g.lineWidth = 4; g.strokeStyle = "#5a3a00"; g.strokeText(txt, 0, -42);
-        g.fillStyle = !Hh.length ? "#c9c2b4" : ny === Hh.length ? "#ffc81e" : "#ff5c7a"; g.fillText(txt, 0, -42);
+        // 10 顆愛心一顆一顆畫出來（2026-11-29）：上排 1～5（綠寶箱）、下排 6～10（藍寶箱）；黃＝90% 以上、紅＝4 星以上、白＝還沒拿到
+        var Hh = heartsU(lv.uid);
+        for (var hi = 0; hi < HEART_N; hi++) drawHeart(g, (hi % 5 - 2) * 15, hi < 5 ? -60 : -44, 7, Hh[hi]);
       } else drawStars(g, o.b, -42, lv.heartMax, !!lv.heartMax);
       g.font = "bold 18px system-ui"; var w1 = g.measureText(lv.tag).width;
       g.font = "bold 20px system-ui"; var nm = lv.name; if (g.measureText(nm).width > 150){ while (nm.length > 1 && g.measureText(nm + "…").width > 150) nm = nm.slice(0, -1); nm += "…"; } var w2 = g.measureText(nm).width;
