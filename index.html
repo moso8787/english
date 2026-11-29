@@ -1405,6 +1405,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
   </section>
 </div>
 
+<script src="ai-bot.js"></script>
 <script src="chest-bag.js"></script>
 <script>
 (() => {
@@ -2222,7 +2223,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
       if (!$("gkey").value.trim()){ btn.textContent = "需要先貼上 Gemini 金鑰"; return; }
       if (!box){ box = el("div","tonebox"); holder.appendChild(box); }
       box.hidden = false; box.innerHTML = "";
-      const ld = el("div","loading"); ld.append(el("span","dot"), el("span",null,"AI 正在聽你的錄音…")); box.appendChild(ld);
+      const ld = el("div","loading"); ld.append(thinkDot(), el("span",null,"AI 正在聽你的錄音…")); box.appendChild(ld);
       btn.disabled = true;
       try{
         const blob = await takeP;
@@ -2250,6 +2251,7 @@ ${c.context || ""}
         const score = Math.max(0, Math.min(100, Math.round(Number(r.score) || 0)));
         const lv = LEVELS.find(l => score >= l.min);
         const head = el("div","thead");
+        if (window.AIBot) head.append(AIBot.el(AIBot.mood(score / 100), 52));   // 🤖 唸得好開心、不好沮喪
         head.append(el("span","tlabel","🎭 你的語氣聽起來："), el("span","temo " + lv.cls, asText(r.emotion) || "—"), el("span","mini-badge " + lv.cls, lv.face + " 語調自然度 " + score));
         box.appendChild(head);
         if (r.emotion_note) box.appendChild(el("div","muted", asText(r.emotion_note)));
@@ -2674,7 +2676,9 @@ ${c.context || ""}
     });
     box.appendChild(ul);
   }
-  function loadingIn(box, msg){ box.innerHTML = ""; const d = el("div","loading"); d.append(el("span","dot"), el("span",null,msg)); box.appendChild(d); }
+  // 🤖 AI 在想的時候：AI 老師思考動畫（ai-bot.js），沒載到就用原本的小圓點
+  function thinkDot(){ return window.AIBot ? AIBot.el("think", 44) : el("span","dot"); }
+  function loadingIn(box, msg){ box.innerHTML = ""; const d = el("div","loading"); d.append(thinkDot(), el("span",null,msg)); box.appendChild(d); }
 
   // 同一句已經請 AI 分析過，重唸時只給基本提示，要按按鈕才再呼叫 AI（省額度）
   const aiDone = new Set();
@@ -3045,7 +3049,7 @@ ${c.context || ""}
     if (kid && kidWordStore[ck]) wordCache.set(ck, kidWordStore[ck]);
     if (wordCache.has(ck)){ render(wordCache.get(ck)); return; }
     if (!$("gkey").value.trim()){ body.appendChild(el("div","muted","需要先在設定貼上 Gemini 金鑰才能解釋。")); return; }
-    const ld = el("div","loading"); ld.append(el("span","dot"), el("span",null,"查詢中…")); body.appendChild(ld);
+    const ld = el("div","loading"); ld.append(thinkDot(), el("span",null,"查詢中…")); body.appendChild(ld);
     try{
       const r = kid ? await gemini(`你是國小英文老師，用繁體中文（台灣用語）幫小學生解釋英文單字，要簡單好懂。
 單字：「${word}」
@@ -3663,7 +3667,7 @@ ${existing.map(x => x.t).join("、")}
     $("chatStartNote").textContent = "";
     const key = briefKey(); briefBusy = true;
     const box = $("brief"); box.hidden = false; box.innerHTML = "";
-    const ld = el("div","loading"); ld.append(el("span","dot"), el("span",null,"正在準備情境說明…")); box.appendChild(ld);
+    const ld = el("div","loading"); ld.append(thinkDot(), el("span",null,"正在準備情境說明…")); box.appendChild(ld);
     try{
       const r = await gemini(`你在幫台灣的英文學習者準備英文口說角色扮演練習。
 情境：${topic}
@@ -3974,7 +3978,7 @@ ${historyText()}
     const loading = el("div","msg ai"); const ld = el("div","loading");
     const ltxt = el("span",null,"對方正在想…"); const cancel = el("button","s","取消");
     cancel.onclick = () => { userAbort && userAbort(); };
-    ld.append(el("span","dot"), ltxt, cancel);
+    ld.append(thinkDot(), ltxt, cancel);
     loading.appendChild(ld); $("chatLog").appendChild(loading); scrollChat();
     const t0 = Date.now(); let curModel = "";
     const tick = setInterval(() => {
@@ -4118,7 +4122,7 @@ ${task}
     const send = async () => {
       const q = inp.value.trim(); if (!q || go.disabled) return;
       go.disabled = true; inp.disabled = true;
-      const ld = el("div","loading"); ld.append(el("span","dot"), el("span",null,"老師回答中…")); qaBox.appendChild(ld);
+      const ld = el("div","loading"); ld.append(thinkDot(), el("span",null,"老師回答中…")); qaBox.appendChild(ld);
       try{
         const prev = qaArr.map(x => "問：" + x.q + "\n答：" + x.answer).join("\n") || "（沒有）";
         const ans = await gemini(`你是英文老師，用繁體中文回答台灣學生的問題，簡潔清楚（150 字內）。需要時舉 1～2 個英文例句並附中文翻譯；不需要就給空陣列。
@@ -4168,7 +4172,7 @@ ${prev}
     };
     const ck = replyTo ? "reply|" + replyTo + "|" + text : text;
     if (explainCache.has(ck)){ render(explainCache.get(ck)); return; }
-    const ld = el("div","loading"); ld.append(el("span","dot"), el("span",null,"查詢說明中…")); box.appendChild(ld);
+    const ld = el("div","loading"); ld.append(thinkDot(), el("span",null,"查詢說明中…")); box.appendChild(ld);
     if (btn) btn.disabled = true;
     try{
       const r = replyTo ? await gemini(`請用繁體中文，幫台灣的英文學習者解說一句「建議的回話」。
@@ -4767,7 +4771,7 @@ AI 給的回饋：學生原句照字面的意思「${asText(fb.literal)}」（${
     });
     box.appendChild(bars);
     const sum = el("div","summary"); box.appendChild(sum);
-    const ld = el("div","loading"); ld.append(el("span","dot"), el("span",null,"AI 正在寫這次對話的總評…")); sum.appendChild(ld);
+    const ld = el("div","loading"); ld.append(thinkDot(), el("span",null,"AI 正在寫這次對話的總評…")); sum.appendChild(ld);
     const acts = el("div","btns");
     const again = el("button","b primary","🔁 同一個情境再練一次"); again.onclick = () => { brief = myChat.brief; startChat(); };
     const other = el("button","b","換主題"); other.onclick = () => { chat = null; $("chatCard").hidden = true; $("chatSetup").hidden = false; };

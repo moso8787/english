@@ -336,6 +336,7 @@
   </div>
 </div>
 
+<script src="ai-bot.js"></script>
 <script src="sub-sync.js"></script>
 <script src="subj-bank.js"></script>
 <script src="subj-fig.js"></script>
@@ -1719,11 +1720,14 @@
     $("workArea").appendChild(go);
     go.onclick = function(){
       var img = pad.exportFull(); if (!img){ go.textContent = "⚠️ 先畫（寫）在上面的格子裡"; return; }
-      go.remove(); $("qExp").innerHTML = '<div class="exp"><b>🧑‍🏫 AI 老師正在看你' + (q.sayZh ? "寫的字" : "畫的圖") + "…</b></div>";
+      go.remove(); $("qExp").innerHTML = '<div class="exp">' + botLine("think", 56, "<b>AI 老師正在看你" + (q.sayZh ? "寫的字" : "畫的圖") + "…</b>") + "</div>";
       var tok = cur.token, idx = cur.i;
       gradeDraw(q, img).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; $("workArea").classList.add("hide"); finishText(q, r.sc, r.seen || "（畫圖）", r.comment); });
     };
   }
+  // 🤖 AI 老師表情（ai-bot.js）：沒載到就用文字
+  function bot(st, sz){ return window.AIBot ? AIBot.html(st, sz) : (st === "think" ? "⏳" : ""); }
+  function botLine(st, sz, msg){ return '<div class="abline">' + bot(st, sz) + "<div>" + msg + "</div></div>"; }
   function sayZh(txt){
     if (/^en:/.test(txt)) return sayIt(txt.slice(3));   // 英語聽寫
     try{ var sy = window.speechSynthesis; if (!sy) return; sy.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "zh-TW"; u.rate = 0.75;
@@ -1809,7 +1813,7 @@
         finishText(q, ok ? 1 : 0, v, ok ? note : "正確答案：" + q.acc.join(" 或 "));
         return;
       }
-      $("qExp").innerHTML = '<div class="exp"><b>🧑‍🏫 AI 老師正在看你的句子…</b></div>';
+      $("qExp").innerHTML = '<div class="exp">' + botLine("think", 56, "<b>AI 老師正在看你的句子…</b>") + "</div>";
       var tok = cur.token, idx = cur.i;
       gradeSentence(q, v).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; finishText(q, r.sc, v, r.comment + (r.better ? "<br>💡 可以這樣寫：" + esc(r.better) : ""), r.ai); });
     };
@@ -1831,8 +1835,9 @@
     }).catch(local);
   }
   function finishText(q, sc, v, msg, ai){
-    var ok = sc >= 1;
-    $("qExp").innerHTML = '<div class="exp ' + (ok ? "ok" : "no") + '"><b>' + (ok ? "✅ 答對了！" : sc > 0 ? "👍 得 " + sc + " 分，差一點點" : "😅 再想想") + "</b>" + (msg ? "<br>" + msg : "") + "<br>" + fmt(q.exp || "") + "</div>";
+    var ok = sc >= 1, wasAI = !!$("qExp").querySelector(".aibot");   // AI 老師剛看過：換成開心／沮喪的表情
+    var body = "<b>" + (ok ? "✅ 答對了！" : sc > 0 ? "👍 得 " + sc + " 分，差一點點" : "😅 再想想") + "</b>" + (msg ? "<br>" + msg : "");
+    $("qExp").innerHTML = '<div class="exp ' + (ok ? "ok" : "no") + '">' + (wasAI ? botLine(ok ? "happy" : sc > 0 ? "idle" : "sad", 56, body) : body) + "<br>" + fmt(q.exp || "") + "</div>";
     cur.res[cur.i] = {done: true, sc: sc, pick: v};
     logStat(q, sc, ok ? "none" : "", "quiz");
     record(q, sc, {pick: v});
@@ -2147,13 +2152,15 @@
     if (cur.waiting) cur.waiting();
   }
   // 過程的評語（作答中和結果頁共用）
-  function aiHTML(e){
+  function aiHTML(e, quiet){   // quiet：結果頁的題目回顧不放表情（太多個會卡）
     var r = e.r, h = "";
-    if (!e.done) return "<p>🤖 AI 老師在背景看你的算式，可以先做下一題，最後會告訴你結果。</p>";
+    if (!e.done) return botLine("think", 48, "AI 老師在背景看你的算式，可以先做下一題，最後會告訴你結果。");
     if (r){
+      h += '<div class="abline">' + (quiet ? "" : bot(e.sc >= 1 ? "happy" : e.sc > 0 ? "idle" : "sad", 48)) + "<div>";
       h += "<p><b>" + (r.readable === false ? "🔍 字有點看不清楚" : (!e.chk.ok && r.method === "right") ? "🟡 過程對，但答案格填錯了" : (METHOD_TXT[r.method] || "")) + "</b>　本題 " + e.sc + " 分</p>";
       if (r.errorStep) h += "<p>👉 " + esc(r.errorStep) + "</p>";
       if (r.feedback) h += "<p>💬 " + esc(r.feedback) + "</p>";
+      h += "</div></div>";
     } else h += "<p>本題 " + e.sc + " 分（" + esc(e.err || "AI 暫時沒辦法看算式") + "，這題只看答案）</p>";
     return h;
   }
@@ -2246,7 +2253,7 @@
     var pend = cur.res.filter(function(e){ return e && !e.done; });
     if (pend.length){
       show("result");
-      $("rEmoji").textContent = "⏳"; $("rPoints").innerHTML = ""; $("rReview").innerHTML = "";
+      $("rEmoji").innerHTML = bot("think", 110) || "⏳"; $("rPoints").innerHTML = ""; $("rReview").innerHTML = "";
       $("rScore").textContent = "AI 老師還在看 " + pend.length + " 題的算式，等一下下…";
       if (!cur.waiting){
         var tok = cur.token;
@@ -2271,7 +2278,8 @@
   function renderScore(){
     var n = cur.qs.length, s = Math.round(cur.score * 10) / 10, need = needScore(n), isMath = cur.unit.subject === "math";
     $("qBar").style.width = "100%";
-    $("rEmoji").textContent = s >= n ? "🏆" : s >= need ? "🎉" : s >= n / 2 ? "💪" : "📖";
+    var emo0 = s >= n ? "🏆" : s >= need ? "🎉" : s >= n / 2 ? "💪" : "📖";   // 🤖 AI 老師：及格開心、一半以下沮喪
+    $("rEmoji").innerHTML = window.AIBot ? '<span class="abline" style="justify-content:center">' + bot(s >= need ? "happy" : s >= n / 2 ? "idle" : "sad", 110) + '<span>' + emo0 + "</span></span>" : emo0;
     $("rScore").textContent = (isMath ? "得分 " + s + " / " + n : "答對 " + s + " / " + n + " 題") + "　⏱ 用了 " + fmtSec(cur.sec);
     var gain = [], base = refBase(), emo = SUBJ_EMOJI[cur.unit.subject] || "📚",
         why = cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」" + (isMath ? "得分 " : "答對 ") + s + "/" + n;
@@ -2343,7 +2351,7 @@
     var n = cur.qs.length, s = Math.round(cur.score * 10) / 10, tok = cur.token, box = $("rTeacher");
     cur.review = null; cur.levelSaved = false;
     box.classList.remove("hide");
-    box.innerHTML = '<h2>🧑‍🏫 AI 老師講評</h2><div class="muted">AI 老師正在看你這次的表現，幫你打星星…</div>';
+    box.innerHTML = '<h2>🧑‍🏫 AI 老師講評</h2>' + botLine("think", 72, '<span class="muted">AI 老師正在看你這次的表現，幫你打星星…</span>');
     teacherReview(s, n).catch(function(){ return localReview(s, n); }).then(function(rv){
       if (tok !== cur.token) return;
       cur.review = rv; saveLevel(rv, s, n); renderTeacher();
@@ -2393,7 +2401,7 @@
   }
   function renderTeacher(){
     var rv = cur.review, box = $("rTeacher"); if (!rv) return;
-    var h = '<h2>🧑‍🏫 AI 老師講評</h2><div class="tstars pop">' + "★".repeat(rv.stars) + '<span class="off">' + "★".repeat(5 - rv.stars) + "</span></div>";
+    var h = '<h2>🧑‍🏫 AI 老師講評</h2><div class="abline" style="justify-content:center">' + bot(rv.stars >= 4 ? "happy" : rv.stars <= 2 ? "sad" : "idle", 72) + '<div class="tstars pop">' + "★".repeat(rv.stars) + '<span class="off">' + "★".repeat(5 - rv.stars) + "</span></div></div>";
     var pn = rv.hearts != null ? rv.hearts : rv.passN || 0;
     h += '<div class="center" style="font-weight:700">' + (rv.heart === "y" ? '得到 1 顆 <span style="color:#e0a800;font-size:1.3em">♥</span> 黃心（答對 90% 以上）！' : rv.heart === "r" ? '得到 1 顆 <span style="color:#ff4d6d;font-size:1.3em">♥</span> 紅心！答對 90% 以上可以拿黃心喔' : rv.heart === "up" ? "已經集滿 10 顆心，這次把 1 顆紅心升級成黃心 ✨" : rv.stars >= 4 ? "已經集滿 10 顆心了 👍" : "要 4 顆星以上才有愛心，再加油！") +
       "<br>❤️ " + pn + " / 10 顆心" + (pn >= 10 ? "　✅ 過關！" : pn === 4 || pn === 9 ? "　🎯 下一次以錯過的題目為主" : "") + "</div>";
@@ -2588,7 +2596,7 @@
     }
     var e = w.e;
     d.innerHTML = "<b>" + fmt(q.q) + "</b><div>你的答案：" + fmt(w.pick || "") + (e && e.chk.ok ? " ✅" : " ❌") + '</div><div style="color:var(--ok)">正確：' + fmt(q.ans) + " " + esc(q.u || "") + "</div>" +
-      (e ? '<div class="exp ' + (e.sc >= 1 ? "ok" : e.sc > 0 ? "mid" : "no") + '">' + aiHTML(e) + (e.reply ? "<p>🧑‍🏫 " + esc(e.reply) + "</p>" : "") + "</div>" : "") +
+      (e ? '<div class="exp ' + (e.sc >= 1 ? "ok" : e.sc > 0 ? "mid" : "no") + '">' + aiHTML(e, 1) + (e.reply ? "<p>🧑‍🏫 " + esc(e.reply) + "</p>" : "") + "</div>" : "") +
       '<div class="muted">📘 ' + fmt(q.sol || "") + "</div>";
     if (e && e.img && e.r && e.sc < 1){
       if (!e.appealed) d.appendChild(aiAppealBox(e, w, d));
