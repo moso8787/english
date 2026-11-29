@@ -1730,6 +1730,10 @@
     row.appendChild(undo); row.appendChild(go);
     box.appendChild(line); box.appendChild(bank); box.appendChild(row); draw();
   }
+  // 常見同音／異體字（2026-11-29 家長：自然考「國曆」打成「國歷」被判錯）。國語以外的科目，只差這種字算對，但會提醒寫法
+  var SAME_SOUND = ["曆歷", "象像", "汙污", "週周", "遊游", "註注", "裡裏", "群羣", "線綫", "錄録", "嘆歎", "迴回", "溫温", "鹽塩", "為爲", "峰峯", "床牀", "秘祕", "跡蹟迹", "采彩", "煙菸", "鐘鍾", "汽氣", "坐座", "蒐搜", "粧妝", "嚐嘗", "麵麪", "強彊", "灶竈"];
+  function soundKey(x){ return Array.prototype.map.call(normTxt(x), function(c){ for (var i = 0; i < SAME_SOUND.length; i++) if (SAME_SOUND[i].indexOf(c) >= 0) return SAME_SOUND[i].charAt(0); return c; }).join(""); }
+  function soundDiff(a, b){ a = normTxt(a); b = normTxt(b); var out = []; for (var i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) out.push("「" + a[i] + "」寫成「" + b[i] + "」"); return out.join("、"); }
   function normTxt(x){ return String(x || "").replace(/[\s，。、！？；：「」『』（）()《》〈〉,.!?;:'"…—-]/g, "").replace(/臺/g, "台"); }
   function correctTxt(q){ return q.type === "tf" ? (q.ans ? "⭕ 對" : "❌ 錯") : q.type === "fill" ? q.acc.join(" 或 ") : q.type === "sent" ? "（造句）" + q.ans : q.type === "draw" ? (q.ans ? "參考：" + q.ans : q.rubric) : q.type === "multi" || q.type === "order" || q.type === "match" ? q.ans : q.o ? q.o[q.ans] : q.ans; }
   function renderTextQ(q, box){
@@ -1743,8 +1747,12 @@
       var v = inp.value.trim(); if (!v){ inp.focus(); return; }
       inp.disabled = true; $("txtGo").disabled = true;
       if (!sent){
-        var ok = q.acc.some(function(a){ return normTxt(a) === normTxt(v); });
-        finishText(q, ok ? 1 : 0, v, ok ? "" : "正確答案：" + q.acc.join(" 或 "));
+        var ok = q.acc.some(function(a){ return normTxt(a) === normTxt(v); }), note = "";
+        if (!ok && cur.unit && cur.unit.subject !== "chi"){   // 不是國語：只差同音字也算對
+          var hit = q.acc.filter(function(a){ return soundKey(a) === soundKey(v); })[0];
+          if (hit){ ok = true; note = "✏️ 不過" + soundDiff(hit, v) + "了，要注意寫法喔（正確：" + hit + "）"; }
+        }
+        finishText(q, ok ? 1 : 0, v, ok ? note : "正確答案：" + q.acc.join(" 或 "));
         return;
       }
       $("qExp").innerHTML = '<div class="exp"><b>🧑‍🏫 AI 老師正在看你的句子…</b></div>';
