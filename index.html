@@ -1206,6 +1206,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
           <div class="row"><label>單字小考：答對一個新字</label><input type="number" id="ptR_word" min="0" step="0.1" style="max-width:80px"><span>點（唸和寫分開算，每個字一次）</span></div>
           <div class="row"><label>單字小考：全部答對</label><input type="number" id="ptR_allword" min="0" step="0.1" style="max-width:80px"><span>點（每本、每種考法一次）</span></div>
           <div class="row"><label>🔒 同一課／同一份單字卡，每天最多練</label><input type="number" id="ptR_dayMax" min="0" step="1" style="max-width:70px"><span>次（單字的唸和寫分開算；0＝不限制）</span></div>
+          <div class="row"><label>⏰ 使用時間</label><label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="ptR_utOn">開啟</label><input type="time" id="ptR_utFrom" style="max-width:120px"><span>～</span><input type="time" id="ptR_utTo" style="max-width:120px"><span class="muted">時間外英文 App、學習大冒險、學科測驗都打不開，LINE 小朋友互送點數也不行；家長扣點、加點不受限制。家長輸入密碼可以臨時解鎖 1 小時。</span></div>
           <div class="row"><label>作業小幫手：檢查一份作業</label><input type="number" id="ptR_hw" min="0" step="0.1" style="max-width:80px"><span>點（同一份作業一天一次）</span></div>
           <div class="row"><label>對話練習：每說一句</label><input type="number" id="ptR_chatLine" min="0" step="0.1" style="max-width:80px"><span>點（一場對話最多算 20 句）</span></div>
           <div class="row"><label>對話練習：完成一場（目標都達成）</label><input type="number" id="ptR_chatDone" min="0" step="0.1" style="max-width:80px"><span>點（總分 90 以上再加一半）</span></div>
@@ -1406,6 +1407,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
 </div>
 
 <script src="ai-bot.js"></script>
+<script src="use-time.js"></script>
 <script src="chest-bag.js"></script>
 <script>
 (() => {
@@ -1428,7 +1430,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "11/29 第 61 版";
+  const APP_VER = "11/29 第 62 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -8232,7 +8234,14 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     if (await ptHash(p) === saved) return true;
     alert("密碼不對"); return false;
   }
-  function ptShowParent(){ try{ lockRefresh(); }catch(_){} $("ptParent").hidden = !ptUnlocked; $("ptLockBtn").hidden = ptUnlocked; ["star","ls3","ls4","ls5","word","allword","hw","chatLine","chatDone","dayMax"].forEach(k => $("ptR_" + k).value = +ptRules[k] || 0); $("ptR_ck").value = ptRules.ck || CK_DEF; $("ptR_chestDay").value = chestDay(); tierSelects(); chestInfo(); taskCfgRender(); $("choreCfg").value = choreDefs().map(d => d.ic + " " + d.name + ", " + d.pts + ", " + (d.per === "wk" ? "每週" : "每天") + ", " + d.max).join("\n"); choreAdminRender(); $("ptR_ckHint").textContent = "點，用逗號分開。現在一輪 " + ckList().length + " 天" + (chestDay() ? "（跟寶箱天數一樣，最後一格開寶箱）" : "") + "，數字不夠會從頭重複"; ["lvA","lvB","lvC","lvK","lvD"].forEach(k => $("ptR_" + k).value = ptRules[k]); $("ptR_notify").value = ptRules.notify || "each"; $("ptR_nhour").value = String(ptRules.notifyHour || 20); $("ptR_nhour").hidden = $("ptR_notify").value !== "daily"; lvTableRender(); lvChestCfgRender(); }
+  // ⏰ 使用時間（use-time.js 讀 ptRules.useTime）
+  function utRender(){ const u = Object.assign({}, (window.UseTime && UseTime.DEF) || {on: true, from: "09:00", to: "22:30"}, ptRules.useTime || {}); $("ptR_utOn").checked = !!u.on; $("ptR_utFrom").value = u.from; $("ptR_utTo").value = u.to; }
+  ["ptR_utOn","ptR_utFrom","ptR_utTo"].forEach(id => $(id).onchange = () => {
+    const f = $("ptR_utFrom").value || "09:00", t = $("ptR_utTo").value || "22:30";
+    ptRules.useTime = {on: $("ptR_utOn").checked, from: f, to: t}; ptRulesSave();
+    $("ptNote").textContent = ptRules.useTime.on ? "✅ 使用時間：每天 " + f + "～" + t : "✅ 使用時間限制已關閉"; try{ UseTime.check(); }catch(_){}
+  });
+  function ptShowParent(){ try{ lockRefresh(); }catch(_){} try{ utRender(); }catch(_){} $("ptParent").hidden = !ptUnlocked; $("ptLockBtn").hidden = ptUnlocked; ["star","ls3","ls4","ls5","word","allword","hw","chatLine","chatDone","dayMax"].forEach(k => $("ptR_" + k).value = +ptRules[k] || 0); $("ptR_ck").value = ptRules.ck || CK_DEF; $("ptR_chestDay").value = chestDay(); tierSelects(); chestInfo(); taskCfgRender(); $("choreCfg").value = choreDefs().map(d => d.ic + " " + d.name + ", " + d.pts + ", " + (d.per === "wk" ? "每週" : "每天") + ", " + d.max).join("\n"); choreAdminRender(); $("ptR_ckHint").textContent = "點，用逗號分開。現在一輪 " + ckList().length + " 天" + (chestDay() ? "（跟寶箱天數一樣，最後一格開寶箱）" : "") + "，數字不夠會從頭重複"; ["lvA","lvB","lvC","lvK","lvD"].forEach(k => $("ptR_" + k).value = ptRules[k]); $("ptR_notify").value = ptRules.notify || "each"; $("ptR_nhour").value = String(ptRules.notifyHour || 20); $("ptR_nhour").hidden = $("ptR_notify").value !== "daily"; lvTableRender(); lvChestCfgRender(); }
   (function(){ const h = $("ptR_nhour"); for (let i = 12; i <= 23; i++){ const o = el("option", null, "每天 " + i + ":00 傳"); o.value = String(i); h.appendChild(o); } })();
   $("ptR_notify").onchange = () => { ptRules.notify = $("ptR_notify").value; if (!ptRules.notifyHour) ptRules.notifyHour = 20; $("ptR_nhour").hidden = ptRules.notify !== "daily"; ptRulesSave(); $("ptNote").textContent = ptRules.notify === "daily" ? "✅ 改成每天 " + ptRules.notifyHour + ":00 傳一則總結（Apps Script 要先執行一次 setupDaily）" : ptRules.notify === "off" ? "✅ 不主動通知了，在 LINE 打「點數」或「總結」查詢" : "✅ 每次練完都通知"; };
   $("ptR_nhour").onchange = () => { ptRules.notifyHour = +$("ptR_nhour").value; ptRulesSave(); $("ptNote").textContent = "✅ 每天 " + ptRules.notifyHour + ":00 傳總結"; };
