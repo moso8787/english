@@ -410,14 +410,26 @@ function kidStatDetail(){
   var r = kid, nm = nameKey(r.name), now = new Date(), today = dKey(now), all = store.get("kidStat", {}) || {}, s = all[findKey(all, nm)] || null;
   var mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   var fresh = {dy: s && s.dyKey === today, wk: s && s.wkKey === dKey(mon), mo: s && s.moKey === today.slice(0, 7)};
+  // 每一項：還沒解開的放上面，寫清楚還差多少、可以做什麼；已完成的放下面
+  var HOW = {ck: "完整做完一次練習就會簽到", read: "到英文口說練習把一課跟讀全部唸完", vocab: "到英文口說練習把一回單字小考考完", chat: "到英文口說練習對話，講到老師講評",
+    hw: "用作業小幫手檢查一份作業", chore: "做家事，請爸媽確認", quiz: "到學習大冒險或英文 App 過關（4 顆星以上）", qmath: "到數學島過一關（4 顆星以上）"};
   var sec = function(k, title){
     var D = s && s.det && s.det[k]; if (!D || !D.i.length) return "";
-    var h = '<h4 style="margin:14px 0 6px;font-size:20px">' + title + (D.left ? '<span style="font-size:14px;color:#8a7a66">　還剩 ' + D.left + " 天</span>" : "") + "</h4>";
-    D.i.forEach(function(x){
-      var have = fresh[k] ? x[1] : 0, ok = have >= x[2], pct = Math.min(100, Math.round(have / Math.max(1, x[2]) * 100));
-      h += '<div style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:16px"><span style="flex:1;text-align:left">' + (x[5] && fresh[k] ? "✅ " : ok ? "🎉 " : "⬜ ") + esc(x[0]) + '</span><span style="width:90px;height:10px;background:#eee3d3;border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:' + (ok ? "#40c057" : "#ff8a3d") + '"></i></span><b style="width:74px;text-align:right">' + have + " / " + x[2] + " " + esc(x[3]) + '</b><span style="width:56px;text-align:right;color:#e8590c">+' + x[4] + "</span></div>";
+    var rows = D.i.map(function(x){ var have = fresh[k] ? x[1] : 0; return {nm: x[0], have: have, n: x[2], unit: x[3], pts: x[4], got: !!(x[5] && fresh[k]), ok: have >= x[2], kk: x[6], ex: fresh[k] ? x[7] : ""}; });
+    var todo = rows.filter(function(x){ return !x.ok; }), done = rows.filter(function(x){ return x.ok; });
+    var h = '<h4 style="margin:16px 0 6px;font-size:20px;text-align:left">' + title + '　<span style="font-size:15px;color:' + (todo.length ? "#e8590c" : "#2b8a3e") + '">' + (todo.length ? "還有 " + todo.length + " 項沒解開" : "全部解開了 🎉") + "</span>" + (D.left ? '<span style="font-size:13px;color:#8a7a66">　還剩 ' + D.left + " 天</span>" : "") + "</h4>";
+    todo.forEach(function(x){
+      var left = x.n - x.have, hint = HOW[x.kk] || "";
+      if (x.kk === "quiz"){
+        var doneS = x.ex ? x.ex.split("、") : [], rest = ["國語", "數學", "自然", "社會", "英文"].filter(function(z){ return doneS.indexOf(z) < 0; });
+        hint = (doneS.length ? "已過關：" + doneS.join("、") + "。" : "") + "還可以選：" + rest.join("、");
+      }
+      h += '<div style="text-align:left;background:#fff;border:2px solid #ffd8a8;border-radius:12px;padding:8px 10px;margin:6px 0">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;font-size:17px;font-weight:800"><span>🔒 ' + esc(x.nm) + '</span><span style="color:#e8590c;white-space:nowrap">還差 ' + left + " " + esc(x.unit) + "</span></div>" +
+        '<div style="font-size:14px;color:#7a6a55;margin-top:2px">' + x.have + " / " + x.n + " " + esc(x.unit) + "・完成 +" + x.pts + " 點" + (hint ? "・👉 " + esc(hint) : "") + "</div></div>";
     });
-    if (D.all) h += '<div style="font-size:15px;color:#7048e8;margin-top:4px">🏆 全部完成再拿：' + esc(D.all) + (D.allGot && fresh[k] ? "（已領）" : "") + "</div>";
+    if (done.length) h += '<div style="text-align:left;font-size:14px;color:#2b8a3e;margin-top:4px">' + done.map(function(x){ return (x.got ? "✅ " : "🎉 ") + esc(x.nm) + (x.got ? "" : "（達成了，還沒領）"); }).join("<br>") + "</div>";
+    if (D.all) h += '<div style="text-align:left;font-size:15px;color:#7048e8;margin-top:6px">🏆 全部完成再拿：' + esc(D.all) + (D.allGot && fresh[k] ? "（已領）" : "") + "</div>";
     return h;
   };
   var body = s ? sec("dy", "☀️ 每日任務") + sec("wk", "🗓️ 每週任務") + sec("mo", "📆 每月任務") : "";
@@ -427,7 +439,7 @@ function kidStatDetail(){
     '<h3 style="margin:0 0 4px;font-size:24px">📋 ' + esc(r.name) + " 的任務</h3>" +
     '<div style="font-size:15px;color:#7a6a55">' + (s && s.d === today && s.ck ? "✅ 今天簽到了" + (s.streak ? "（連續 " + s.streak + " 天）" : "") : "⏳ 今天還沒簽到：完整做完一次練習就會自動簽到") + "</div>" +
     (body || '<div style="margin:14px 0">還沒有任務資料。先打開一次英文口說練習，這裡就會顯示。</div>') +
-    '<div style="font-size:13px;color:#8a7a66;margin-top:10px">✅ 已領取　🎉 達成了，還沒領　⬜ 還沒達成。領取要到英文口說練習的「🎁 點數」頁按打卡。' + (s && s.at ? "（" + new Date(s.at).toLocaleTimeString("zh-TW", {hour: "2-digit", minute: "2-digit", hour12: false}) + " 更新）" : "") + "</div>" +
+    '<div style="font-size:13px;color:#8a7a66;margin-top:10px">🔒 還沒解開　🎉 達成了，還沒領　✅ 已領取。領取要到英文口說練習的「🎁 點數」頁按打卡。' + (s && s.at ? "（" + new Date(s.at).toLocaleTimeString("zh-TW", {hour: "2-digit", minute: "2-digit", hour12: false}) + " 更新）" : "") + "</div>" +
     '<div style="display:flex;gap:10px;margin-top:14px"><button id="kstGo" style="flex:1;background:#ff8a3d;color:#fff;border:0;border-radius:14px;font-size:18px;font-weight:800;padding:12px">🎁 去領取</button><button id="kstX" style="background:#eee3d3;border:0;border-radius:14px;font-size:17px;font-weight:700;padding:12px 18px">關閉</button></div></div>';
   document.body.appendChild(p);
   p.onclick = function(e){ if (e.target === p) p.remove(); };
