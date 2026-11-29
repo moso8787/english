@@ -8266,7 +8266,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   };
   $("ptR_chestTier").onchange = () => { ptRules.chestTier = $("ptR_chestTier").value; ptRulesSave(); chestInfo(); $("ptNote").textContent = "✅ 簽到寶箱改成" + tierName(ptRules.chestTier); };
   $("bagBtn").onclick = () => bagOpen(curReader); setTimeout(bagBtnTxt, 300);
-  if (/^#pt\b/.test(location.hash)) setTimeout(() => { try{ $("tabBtnPt").click(); }catch(_){} }, 400);   // 地圖「到英文 App 領取」連過來
+  if (/^#pt\b/.test(location.hash)) setTimeout(() => { try{ $("tabBtnPt").click(); setTimeout(() => $("taskCard").scrollIntoView({behavior: "smooth", block: "start"}), 300); }catch(_){} }, 400);   // 地圖「到英文 App 領取」連過來
   $("giftBtn").onclick = () => {
     const rid = $("giftWho").value, t = tierOk($("giftTier").value), why = $("giftWhy").value.trim(); if (!rid) return;
     if (bagAdd(rid, t, "爸媽送的" + (why ? "（" + why + "）" : ""), "gift:" + nameKey(readerName(rid)) + ":" + Date.now())){

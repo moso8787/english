@@ -410,41 +410,45 @@ function kidStatDetail(){
   var r = kid, nm = nameKey(r.name), now = new Date(), today = dKey(now), all = store.get("kidStat", {}) || {}, s = all[findKey(all, nm)] || null;
   var mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   var fresh = {dy: s && s.dyKey === today, wk: s && s.wkKey === dKey(mon), mo: s && s.moKey === today.slice(0, 7)};
-  // 每一項：還沒解開的放上面，寫清楚還差多少、可以做什麼；已完成的放下面
-  var HOW = {ck: "完整做完一次練習就會簽到", read: "到英文口說練習把一課跟讀全部唸完", vocab: "到英文口說練習把一回單字小考考完", chat: "到英文口說練習對話，講到老師講評",
-    hw: "用作業小幫手檢查一份作業", chore: "做家事，請爸媽確認", quiz: "到學習大冒險或英文 App 過關（4 顆星以上）", qmath: "到數學島過一關（4 顆星以上）"};
-  var sec = function(k, title){
+  // 2026-11-29 家長：跟英文 App「🎁 點數」頁的任務清單長得一樣（照順序、進度條、打卡領取／已領）
+  var sec = function(k, title, sub){
     var D = s && s.det && s.det[k]; if (!D || !D.i.length) return "";
-    var rows = D.i.map(function(x){ var have = fresh[k] ? x[1] : 0; return {nm: x[0], have: have, n: x[2], unit: x[3], pts: x[4], got: !!(x[5] && fresh[k]), ok: have >= x[2], kk: x[6], ex: fresh[k] ? x[7] : ""}; });
-    var todo = rows.filter(function(x){ return !x.ok; }), done = rows.filter(function(x){ return x.ok; });
-    var h = '<h4 style="margin:16px 0 6px;font-size:20px;text-align:left">' + title + '　<span style="font-size:15px;color:' + (todo.length ? "#e8590c" : "#2b8a3e") + '">' + (todo.length ? "還有 " + todo.length + " 項沒解開" : "全部解開了 🎉") + "</span>" + (D.left ? '<span style="font-size:13px;color:#8a7a66">　還剩 ' + D.left + " 天</span>" : "") + "</h4>";
-    todo.forEach(function(x){
-      var left = x.n - x.have, hint = HOW[x.kk] || "";
-      if (x.kk === "quiz"){
-        var doneS = x.ex ? x.ex.split("、") : [], rest = ["國語", "數學", "自然", "社會", "英文"].filter(function(z){ return doneS.indexOf(z) < 0; });
-        hint = (doneS.length ? "已過關：" + doneS.join("、") + "。" : "") + "還可以選：" + rest.join("、");
-      }
-      h += '<div style="text-align:left;background:#fff;border:2px solid #ffd8a8;border-radius:12px;padding:8px 10px;margin:6px 0">' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;font-size:17px;font-weight:800"><span>🔒 ' + esc(x.nm) + '</span><span style="color:#e8590c;white-space:nowrap">還差 ' + left + " " + esc(x.unit) + "</span></div>" +
-        '<div style="font-size:14px;color:#7a6a55;margin-top:2px">' + x.have + " / " + x.n + " " + esc(x.unit) + "・完成 +" + x.pts + " 點" + (hint ? "・👉 " + esc(hint) : "") + "</div></div>";
+    var h = '<div class="tkh">' + title + ' <span>' + sub + "</span></div>", allDone = true;
+    D.i.forEach(function(x){
+      var have = fresh[k] ? x[1] : 0, n = x[2], ok = have >= n, got = !!(x[5] && fresh[k]), pct = Math.min(100, Math.round(have / Math.max(1, n) * 100)), ex = fresh[k] ? x[7] : "";
+      if (!got) allDone = false;
+      h += '<div class="tkr' + (ok ? " ok" : "") + '"><div class="tkn"><div>' + esc(x[0]) + " " + n + " " + esc(x[3]) + "</div>" + (x[6] === "quiz" && ex ? '<div class="tkx">已過關：' + esc(ex) + "</div>" : "") +
+        '<div class="tkb"><i style="width:' + pct + '%"></i></div></div><div class="tks"><b>' + have + " / " + n + "</b> " +
+        (got ? '<span class="tkg">✅ 已領 +' + x[4] + "</span>" : ok ? '<button class="tkc">打卡領取 +' + x[4] + "</button>" : "<small>+" + x[4] + " 點</small>") + "</div></div>";
     });
-    if (done.length) h += '<div style="text-align:left;font-size:14px;color:#2b8a3e;margin-top:4px">' + done.map(function(x){ return (x.got ? "✅ " : "🎉 ") + esc(x.nm) + (x.got ? "" : "（達成了，還沒領）"); }).join("<br>") + "</div>";
-    if (D.all) h += '<div style="text-align:left;font-size:15px;color:#7048e8;margin-top:6px">🏆 全部完成再拿：' + esc(D.all) + (D.allGot && fresh[k] ? "（已領）" : "") + "</div>";
+    if (D.all) h += '<div class="tka">🏆 上面全部打卡完成，再拿：' + esc(D.all) + (D.allGot && fresh[k] ? "（已領 ✅）" : "") + "</div>";
     return h;
   };
-  var body = s ? sec("dy", "☀️ 每日任務") + sec("wk", "🗓️ 每週任務") + sec("mo", "📆 每月任務") : "";
+  var D0 = s && s.det || {}, body = s ? sec("dy", "☀️ " + esc(r.name) + " 的每日任務", "（今天晚上 12 點前）") + sec("wk", "🗓️ " + esc(r.name) + " 的每週任務", "（還剩 " + ((D0.wk || {}).left || 0) + " 天）") + sec("mo", "📆 " + esc(r.name) + " 的每月任務", "（還剩 " + ((D0.mo || {}).left || 0) + " 天）") : "";
   var p = document.createElement("div");
   p.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(20,16,40,.8);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px";
-  p.innerHTML = '<div style="background:#fffaf0;color:#3b2a14;border-radius:20px;max-width:560px;width:100%;padding:16px 18px 20px;box-shadow:0 12px 40px #0008">' +
+  if (!document.getElementById("tkCss")){ var cs = document.createElement("style"); cs.id = "tkCss"; cs.textContent =
+    ".tkm{background:#1d1f27;color:#f1f3f5;border-radius:20px;max-width:640px;width:100%;padding:16px 16px 20px;box-shadow:0 12px 40px #000a;font-weight:700}" +
+    ".tkm .tkh{font-size:21px;font-weight:800;margin:16px 0 6px;text-align:left}.tkm .tkh span{font-size:14px;color:#adb5bd;font-weight:700}" +
+    ".tkm .tkr{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #343a40;border-radius:14px;margin:7px 0;background:#25272f;text-align:left}" +
+    ".tkm .tkn{flex:1;min-width:0;font-size:17px}.tkm .tkx{font-size:14px;color:#ced4da;margin-top:2px}" +
+    ".tkm .tkb{height:10px;border-radius:99px;background:#495057;overflow:hidden;margin-top:6px}.tkm .tkb i{display:block;height:100%;background:linear-gradient(90deg,#74c0fc,#40c057);border-radius:99px}" +
+    ".tkm .tkr.ok .tkb i{background:linear-gradient(90deg,#ffd43b,#fd7e14)}.tkm .tks{white-space:nowrap;font-size:17px;text-align:right;flex:0 0 auto;display:flex;align-items:center;gap:6px}.tkm .tks small{color:#adb5bd;font-size:14px}" +
+    ".tkm .tkg{color:#8ce99a;font-size:14px}.tkm .tkc{background:#ff8a3d;color:#fff;border:0;border-radius:10px;font-size:15px;font-weight:800;padding:8px 12px;margin-left:4px;cursor:pointer}" +
+    ".tkm .tka{border:2px dashed #fcc419;border-radius:14px;padding:12px;margin:10px 0 4px;text-align:center;font-size:16px}";
+    document.head.appendChild(cs); }
+  p.innerHTML = '<div class="tkm">' +
     '<h3 style="margin:0 0 4px;font-size:24px">📋 ' + esc(r.name) + " 的任務</h3>" +
-    '<div style="font-size:15px;color:#7a6a55">' + (s && s.d === today && s.ck ? "✅ 今天簽到了" + (s.streak ? "（連續 " + s.streak + " 天）" : "") : "⏳ 今天還沒簽到：完整做完一次練習就會自動簽到") + "</div>" +
+    '<div style="font-size:15px;color:#ced4da">' + (s && s.d === today && s.ck ? "✅ 今天簽到了" + (s.streak ? "（連續 " + s.streak + " 天）" : "") : "⏳ 今天還沒簽到：完整做完一次練習就會自動簽到") + "</div>" +
     (body || '<div style="margin:14px 0">還沒有任務資料。先打開一次英文口說練習，這裡就會顯示。</div>') +
-    '<div style="font-size:13px;color:#8a7a66;margin-top:10px">🔒 還沒解開　🎉 達成了，還沒領　✅ 已領取。領取要到英文口說練習的「🎁 點數」頁按打卡。' + (s && s.at ? "（" + new Date(s.at).toLocaleTimeString("zh-TW", {hour: "2-digit", minute: "2-digit", hour12: false}) + " 更新）" : "") + "</div>" +
-    '<div style="display:flex;gap:10px;margin-top:14px"><button id="kstGo" style="flex:1;background:#ff8a3d;color:#fff;border:0;border-radius:14px;font-size:18px;font-weight:800;padding:12px">🎁 去領取</button><button id="kstX" style="background:#eee3d3;border:0;border-radius:14px;font-size:17px;font-weight:700;padding:12px 18px">關閉</button></div></div>';
+    '<div style="font-size:13px;color:#adb5bd;margin-top:10px">按「打卡領取」會打開英文口說練習的「🎁 點數」頁領點數。' + (s && s.at ? "（" + new Date(s.at).toLocaleTimeString("zh-TW", {hour: "2-digit", minute: "2-digit", hour12: false}) + " 更新）" : "") + "</div>" +
+    '<div style="display:flex;gap:10px;margin-top:14px"><button id="kstGo" style="flex:1;background:#ff8a3d;color:#fff;border:0;border-radius:14px;font-size:18px;font-weight:800;padding:12px">🎁 到點數頁</button><button id="kstX" style="background:#495057;color:#fff;border:0;border-radius:14px;font-size:17px;font-weight:700;padding:12px 18px">關閉</button></div></div>';
   document.body.appendChild(p);
   p.onclick = function(e){ if (e.target === p) p.remove(); };
   p.querySelector("#kstX").onclick = function(){ p.remove(); };
-  p.querySelector("#kstGo").onclick = function(){ location.href = ENG_PAGE + "?kid=" + encodeURIComponent(kid.id) + "#pt"; };
+  var goPt = function(){ location.href = ENG_PAGE + "?kid=" + encodeURIComponent(kid.id) + "#pt"; };
+  p.querySelector("#kstGo").onclick = goPt;
+  Array.prototype.forEach.call(p.querySelectorAll(".tkc"), function(b){ b.onclick = goPt; });
 }
 function renderAcct(){
   var box = $("kids"), a = acctOf(kid);
