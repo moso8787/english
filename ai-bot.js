@@ -84,6 +84,26 @@
   }
   // 分數 → 表情：滿分或接近滿分開心，太低沮喪，中間平常
   function mood(ratio){ return ratio >= 0.8 ? "happy" : ratio < 0.5 ? "sad" : "idle"; }
-  window.AIBot = {html: html, el: el, set: set, mood: mood};
+  // 🗣 念出聲音時：右下角出現 AI 老師，嘴巴一張一合；不念了就收起來
+  // isSpeaking：每 0.2 秒問一次「現在有沒有在念」；連續 2 次有才出現（避開解鎖用的無聲片段），停 0.8 秒才收（句子之間的停頓不會閃）
+  function speaker(isSpeaking, bottom){
+    setup();
+    var box = null, on = 0, off = 0, shown = false;
+    setInterval(function(){
+      var sp = false; try{ sp = !!isSpeaking(); }catch(_){}
+      if (sp){ on++; off = 0; } else { off++; on = 0; }
+      if (sp && on >= 2 && !shown){
+        if (!box){
+          box = document.createElement("div"); box.id = "aibotSpeaker"; box.setAttribute("aria-hidden", "true");
+          box.style.cssText = "position:fixed;right:14px;bottom:" + (bottom || 14) + "px;z-index:9000;pointer-events:none;background:#fff;color:#222;border-radius:20px;padding:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:opacity .25s,transform .25s;opacity:0;transform:translateY(20px)";
+          box.innerHTML = html("talk", 70); document.body.appendChild(box);
+        }
+        shown = true; void box.offsetWidth; box.style.opacity = "1"; box.style.transform = "translateY(0)";
+      } else if (!sp && off >= 4 && shown){
+        shown = false; box.style.opacity = "0"; box.style.transform = "translateY(20px)";
+      }
+    }, 200);
+  }
+  window.AIBot = {html: html, el: el, set: set, mood: mood, speaker: speaker};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup); else setup();
 })();

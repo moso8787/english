@@ -1948,6 +1948,8 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (my === playId){ setBtn(btn, null); cur = null; }
   }
   function speak(text, rate){ if (text) playItems([{text, rate}], text + "|" + (rate || "")); }
+  // 🗣 AI 老師念句子（Azure／Gemini 音檔或裝置語音）時，右下角的 AI 老師嘴巴跟著動
+  if (window.AIBot) AIBot.speaker(() => (synth && synth.speaking) || (!ttsAudio.paused && !ttsAudio.ended && ttsAudio.currentTime > 0 && ttsAudio.src !== SILENT), 120);   // 120：避開下方的麥克風列
   function showWarn(html){ const w = $("warn"); w.innerHTML = html; w.hidden = false; }
 
   // ---------- 錄下自己的聲音 ----------

@@ -1728,6 +1728,7 @@
   // 🤖 AI 老師表情（ai-bot.js）：沒載到就用文字
   function bot(st, sz){ return window.AIBot ? AIBot.html(st, sz) : (st === "think" ? "⏳" : ""); }
   function botLine(st, sz, msg){ return '<div class="abline">' + bot(st, sz) + "<div>" + msg + "</div></div>"; }
+  if (window.AIBot) AIBot.speaker(function(){ return window.speechSynthesis && speechSynthesis.speaking; });   // 🗣 唸聽寫題時 AI 老師嘴巴跟著動
   function sayZh(txt){
     if (/^en:/.test(txt)) return sayIt(txt.slice(3));   // 英語聽寫
     try{ var sy = window.speechSynthesis; if (!sy) return; sy.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "zh-TW"; u.rate = 0.75;
