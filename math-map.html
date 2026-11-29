@@ -186,6 +186,7 @@ small{display:block;color:rgba(255,255,255,.8);font-weight:500;font-size:15px;ma
   <small>按 ◀ ▶ 或在地圖上左右滑動，可以翻到其他世界。每一關都可以直接挑戰，不用照順序。考完 AI 老師會講評、給 0～5 顆星，4 顆星以上就過關。點一下關卡看上次的講評，再點一次就去考試。用電腦時，滑鼠移到關卡上也看得到講評。</small>
 </main>
 <script src="sub-sync.js"></script>
+<script src="chest-bag.js"></script>
 <script>
 (function(){
 "use strict";
@@ -414,12 +415,13 @@ function renderAcct(){
   try{
     var dI = window.SubSync && SubSync.daily ? SubSync.daily(kid.name, kidGrade()) : null;
     h += '<div class="dbar">' + (dI ? '<span class="dch">🔥 今日挑戰：' + dI.zh + "　點數 ×" + dI.x + "</span>" : "") +
-      '<button class="bz" id="bzBtn">⚡ 60 秒口算挑戰</button></div>';
+      '<button class="bz" id="bzBtn">⚡ 60 秒口算挑戰</button>' + (window.ChestBag ? '<button class="bz" id="bagBtn" style="background:#7048e8">🎒 寶箱背包' + (function(){ var n = bagCount(); return n ? "（" + n + "）" : ""; })() + "</button>" : "") + "</div>";
   }catch(_){}
   if (kids.length > 1){
     h += '<div class="others">' + kids.filter(function(r){ return r.id !== kid.id; }).map(function(r){ return '<button class="sw" data-id="' + esc(r.id) + '" title="切換到 ' + esc(r.name) + '">' + avatarHTML(r, 38, acctOf(r)) + '<span>換 ' + esc(r.name) + "</span></button>"; }).join("") + "</div>";
   }
   box.innerHTML = h;
+  var bgb = $("bagBtn"); if (bgb) bgb.onclick = openBag;
   var bzb = $("bzBtn"); if (bzb) bzb.onclick = function(){ location.href = QUIZ_PAGE + "?kid=" + encodeURIComponent(kid.id) + "&blitz=1&back=" + encodeURIComponent(location.pathname.split("/").pop() || "math-map.html"); };
   Array.prototype.forEach.call(box.querySelectorAll(".others button"), function(b){ b.onclick = function(){ kid = kids.filter(function(r){ return r.id === b.getAttribute("data-id"); })[0] || kid; store.set("subMapKid", kid.id); store.set("reader", kid.id); refresh(); toast("👋 換成 " + kid.name + "（英文口說練習和學科測驗也會換成 " + kid.name + "）", 3000); }; });
 }
@@ -541,6 +543,34 @@ function flushQ(){
     .catch(function(){ sending = false; });
 }
 addEventListener("online", flushQ);
+// 🎒 寶箱背包（chest-bag.js）：英文 App 存起來的寶箱＋地圖上所有可以開、還沒開的寶箱，一起列出來、一口氣打開
+function mapReadyChests(){
+  var out = [], nm = nameKey(kid.name), ch = chests(), seen = {};
+  WORLDS.forEach(function(w){
+    if (w.eng || !w.levels) return;
+    w.levels.forEach(function(lv){
+      if (!lv.uid || seen[lv.uid]) return; seen[lv.uid] = 1;
+      [1, 2].forEach(function(k){
+        var key = chestKey(lv.uid, k), t = k === 2 ? "blue" : "green";
+        if (ch[key] || !chestReady(lv.uid, k)) return;
+        out.push({ref: "chest:sub:" + key + ":" + nm, t: t, why: w.name + "「" + lv.tag + " " + (lv.name || "") + "」" + (k === 2 ? "10" : "5") + " 顆心",
+          open: function(amt){ openChest(key, {t: t, amt: amt}); send({action: "earn", name: kid.name, amt: amt, why: "🎁 學習大冒險「" + lv.tag + " " + lv.name + "」" + CHEST_TIERS[t].name + "（" + (k === 2 ? 10 : 5) + " 顆心）：抽中 " + amt + " 點", ref: "chest:sub:" + key + ":" + nm}); }});
+      });
+    });
+  });
+  exams().forEach(function(ex){
+    var st = examStat(ex); if (st.opened || !st.ready) return;
+    out.push({ref: "chest:sub:" + ex.key + ":" + nm, t: ex.box, why: ex.name + "大寶箱",
+      open: function(amt){ openChest(ex.key, {t: ex.box, amt: amt}); send({action: "earn", name: kid.name, amt: amt, why: "🎯 學習大冒險「" + ex.name + "範圍全部寶箱」" + CHEST_TIERS[ex.box].name + "：抽中 " + amt + " 點", ref: "chest:sub:" + ex.key + ":" + nm}); }});
+  });
+  return out;
+}
+function bagCount(){ try{ return (window.ChestBag ? ChestBag.pending(kid.name).length : 0) + mapReadyChests().length; }catch(_){ return 0; } }
+function openBag(){
+  if (!window.ChestBag) return;
+  ChestBag.show({name: kid.name, extra: mapReadyChests(), draw: chestDraw, earn: function(amt, why, ref){ send({action: "earn", name: kid.name, amt: amt, why: why, ref: ref}); }, onClose: function(){ ui(); renderAcct(); }});
+}
+addEventListener("chestbag", function(){ try{ renderAcct(); }catch(_){} });
 function tryOpenChest(i, k){
   k = k === 2 ? 2 : 1;
   var lv = world().levels[i], t = k === 2 ? "blue" : "green", key = chestKey(lv.uid, k), opened = chests()[key];

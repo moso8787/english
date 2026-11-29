@@ -1172,6 +1172,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
       <div class="loghead"><h2 style="margin:0">🎁 點數</h2></div>
       <p class="muted" style="margin:6px 0 10px">完成練習就會自動得到點數。要換遊戲點數時，由家長在下面「家長專區」扣點。</p>
       <div class="ptcards" id="ptCards"></div>
+      <button class="b" id="bagBtn" style="width:100%;margin-top:10px;font-size:20px;padding:12px;background:#ff8a3d;color:#fff;border:0;border-radius:14px;font-weight:800">🎒 寶箱背包</button>
     </section>
     <section class="card">
       <div class="loghead"><h2 style="margin:0">📅 每日簽到</h2></div>
@@ -1404,6 +1405,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
   </section>
 </div>
 
+<script src="chest-bag.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -7543,8 +7545,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     for (let n = from + 1; n <= L; n++){ const a = lvReward(n === L ? xpNow : LV[n - 1][0]); if (a > 0) bonus = r1(bonus + ptEarn(a, "⬆️ 升到 Lv" + n + " " + LV[n - 1][1] + " " + LV[n - 1][2], "lv:" + nm + ":" + n, true, rid)); }
     lvPop(rid, from, L, bonus);
     const lc = lvChests(), got = [];
-    for (let n = from + 1; n <= L; n++){ const t = lc[n]; if (!t) continue; const pz = chestDraw(t); if (pz && ptEarn(pz.amt, "⬆️ 升到 Lv" + n + " 的" + CHEST_TIERS[t].name + "：抽中 " + pz.amt + " 點", "lv:chest:" + nm + ":" + n, true, rid)) got.push([n, t, pz]); }
-    got.forEach(([n, t, pz]) => setTimeout(() => chestPop(rid, pz, 0, false, "⬆️ " + readerName(rid) + " 升到 Lv" + n + "！獎勵一個" + CHEST_TIERS[t].name, t), 1100));
+    for (let n = from + 1; n <= L; n++){ const t = lc[n]; if (!t) continue; if (bagAdd(rid, t, "升到 Lv" + n, "lv:chest:" + nm + ":" + n)) got.push([n, t]); }
+    got.forEach(([n, t]) => setTimeout(() => bagGot(rid, t, "⬆️ " + readerName(rid) + " 升到 Lv" + n + "！"), 1100));
   }
   // 跳出視窗排隊，簽到和升級不會疊在一起
   var popQ = [], popOn = false;
@@ -7618,11 +7620,10 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       if (mi >= 0){ const ic = MS_ICON[Math.min(mi, MS_ICON.length - 1)]; if (ms[mi][1] > 0) ptEarn(ms[mi][1], ic + " 累計簽到 " + total + " 天徽章", "ckm:" + nameKey(readerName(rid)) + ":" + total, true); msTxt = ic + " 累計簽到 " + total + " 天！" + (ms[mi][1] > 0 ? "徽章獎勵 +" + ms[mi][1] + " 點" : ""); }
       let chest = null;
       const cd = chestDay();
-      if (cd > 0 && streak % cd === 0){ // 🎁 連續第 N 天：抽寶箱（點數現在就給，動畫只是揭曉）
-        const pz = chestDraw(chestTier());
-        if (pz && ptEarn(pz.amt, "🎁 簽到" + CHEST_TIERS[chestTier()].name + "（連續 " + streak + " 天）抽中 " + pz.amt + " 點", "chest:" + nameKey(readerName(rid)) + ":" + today, true)) chest = pz;
+      if (cd > 0 && streak % cd === 0){ // 🎁 連續第 N 天：寶箱放進 🎒 背包（2026-11-29：小朋友可以存起來一口氣開，打開時才抽點數）
+        if (bagAdd(rid, chestTier(), "簽到連續 " + streak + " 天", "chest:" + nameKey(readerName(rid)) + ":" + today)) chest = chestTier();
       }
-      setTimeout(() => { ckPop(rid, streak, amt, big, msTxt); if (chest) chestPop(rid, chest, streak); }, 900);
+      setTimeout(() => { ckPop(rid, streak, amt, big, msTxt); if (chest) bagGot(rid, chest, "🎁 " + readerName(rid) + " 連續簽到 " + streak + " 天！"); }, 900);
     } finally { ckBusy = false; }
   }
 
@@ -7744,6 +7745,31 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     [["ptR_chestTier", chestTier()], ["giftTier", "gold"]].forEach(([id, v]) => { const s = $(id); s.innerHTML = ""; TIER_IDS.forEach(t => { const o = el("option", null, tierName(t)); o.value = t; s.appendChild(o); }); s.value = v; });
     const w = $("giftWho"); w.innerHTML = ""; readers.forEach(r => { const o = el("option", null, r.name); o.value = r.id; w.appendChild(o); }); w.value = curReader;
   }
+  // ── 🎒 寶箱背包（chest-bag.js）：拿到的寶箱先放進背包，可以馬上開或存起來一口氣開 ──
+  function bagAdd(rid, t, why, ref){ return !!(window.ChestBag && ChestBag.add(readerName(rid), tierOk(t), why, ref, "eng")); }
+  function bagOpen(rid){
+    if (!window.ChestBag) return;
+    ChestBag.show({name: readerName(rid), draw: t => chestDraw(t), earn: (amt, why, ref) => ptEarn(amt, why, ref, true, rid), onClose: () => { try{ ptRender(true); renderReaders(); }catch(_){} bagBtnTxt(); }});
+  }
+  function bagGot(rid, t, title){
+    t = tierOk(t);
+    popShow(() => {
+      const p = el("div","chestpop idle"); p._manual = true; p.dataset.tier = t;
+      p.style.setProperty("--chbg", CHEST_TIERS[t].bg); p.style.setProperty("--chray", CHEST_TIERS[t].ray);
+      const n = window.ChestBag ? ChestBag.pending(readerName(rid)).length : 1;
+      p.append(el("h3", null, title), el("div","chsub", "得到一個" + CHEST_TIERS[t].name + "！已經放進 🎒 寶箱背包（現在有 " + n + " 個）"));
+      const st = el("div","chstage"); st.append(el("div","chrays")); st.insertAdjacentHTML("beforeend", chestSvg(t)); p.append(st);
+      const row = el("div"); row.style.cssText = "display:flex;gap:10px;justify-content:center;margin-top:14px";
+      const a = el("button","b","🎁 現在打開"), b = el("button","b","🎒 先存起來");
+      a.style.cssText = b.style.cssText = "font-size:20px;padding:12px 18px;border-radius:14px;font-weight:800";
+      a.onclick = e => { e.stopPropagation(); p._close(); bagOpen(rid); }; b.onclick = e => { e.stopPropagation(); p._close(); ptToast("🎒 寶箱存在背包裡，想開的時候到「🎁 點數」頁打開"); };
+      row.append(a, b); p.append(row);
+      return p;
+    });
+    bagBtnTxt();
+  }
+  function bagBtnTxt(){ const b = $("bagBtn"); if (!b || !window.ChestBag) return; const n = ChestBag.pending(readerName(curReader)).length; b.textContent = "🎒 寶箱背包" + (n ? "（" + n + " 個寶箱，點這裡打開）" : "（空的）"); }
+  addEventListener("chestbag", () => { try{ bagBtnTxt(); }catch(_){} });
   function chestPop(rid, pz, streak, trial, title, tier){ tier = tierOk(tier || chestTier()); popShow(() => {
     const p = el("div","chestpop idle"); p._manual = true; p.dataset.tier = tier;
     p.style.setProperty("--chbg", CHEST_TIERS[tier].bg); p.style.setProperty("--chray", CHEST_TIERS[tier].ray);
@@ -7839,7 +7865,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     return set.size;
   }
   const taskRef = (per, rid, R, k) => per + ":" + nameKey(readerName(rid)) + ":" + R.key + ":" + k;
-  function taskClaimed(rid, ref){ return ptLog.some(e => e.r === rid && e.ref === ref) || !!(cloudRows && cloudRows.some(e => e.ref === ref)); }
+  function taskClaimed(rid, ref){ return ptLog.some(e => e.r === rid && e.ref === ref) || !!(cloudRows && cloudRows.some(e => e.ref === ref)) || !!(window.ChestBag && ChestBag.has(readerName(rid), ref)); }   // 寶箱放進背包也算領過
   function taskList(rid, per){
     const c = taskCfg(per), R = taskRange(per);
     const items = TASK_KINDS.filter(([k]) => c[k][0] > 0).map(([k, nm, unit]) => {
@@ -7878,7 +7904,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       ptToast("+" + x.pts + " 點 🗓️ " + TASK_PER[T.per][0] + "完成！"); celebrate(4);
     } else {
       if (!(T.allOk && !T.allGot)) return;
-      if (T.c.chest){ const pz = chestDraw(T.c.box); if (pz && ptEarn(pz.amt, "🏆 " + TASK_PER[T.per][0] + "全部完成：" + CHEST_TIERS[T.c.box].name + "抽中 " + pz.amt + " 點", T.allRef, true)) chestPop(rid, pz, 0, false, "🏆 " + TASK_PER[T.per][1] + "任務全部完成！", T.c.box); }
+      if (T.c.chest){ if (bagAdd(rid, T.c.box, TASK_PER[T.per][0] + "全部完成", T.allRef)) bagGot(rid, T.c.box, "🏆 " + TASK_PER[T.per][1] + "任務全部完成！"); }
       else { ptEarn(T.c.all, "🏆 " + TASK_PER[T.per][0] + "全部完成", T.allRef, true); ptToast("+" + T.c.all + " 點 🏆 " + TASK_PER[T.per][1] + "任務全部完成！"); celebrate(5); }
     }
     try{ ptRender(true); renderReaders(); }catch(_){}
@@ -8111,6 +8137,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   }
   function lineBtn(text, label){ const b = el("button","b big","📤 " + (label || "傳到 LINE")); b.style.background = "#06c755"; b.style.color = "#fff"; b.style.borderColor = "#06c755"; b.onclick = () => shareLine(typeof text === "function" ? text() : text); return b; }
   function ptRender(skipFetch){
+    try{ bagBtnTxt(); }catch(_){}
     if (!$("ptCards")) return;
     if (cloudOn() && !skipFetch && !$("tabPt").hidden){ cloudGet().then(() => ptRender(true)).catch(e => { $("ptCloudNote").textContent = "⚠️ 連不到雲端（" + e.message + "），先顯示這台的紀錄"; }); }
     try{ ckRender(); }catch(_){}
@@ -8234,11 +8261,11 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const d = document.querySelector(".tkcfgwrap"), rules = d && d.closest("details.ptrules"); if (rules) rules.open = true; if (d){ d.open = true; setTimeout(() => d.scrollIntoView({behavior: "smooth", block: "start"}), 50); }
   };
   $("ptR_chestTier").onchange = () => { ptRules.chestTier = $("ptR_chestTier").value; ptRulesSave(); chestInfo(); $("ptNote").textContent = "✅ 簽到寶箱改成" + tierName(ptRules.chestTier); };
+  $("bagBtn").onclick = () => bagOpen(curReader); setTimeout(bagBtnTxt, 300);
   $("giftBtn").onclick = () => {
     const rid = $("giftWho").value, t = tierOk($("giftTier").value), why = $("giftWhy").value.trim(); if (!rid) return;
-    const pz = chestDraw(t); if (!pz) return;
-    if (ptEarn(pz.amt, "🎁 爸媽送的" + CHEST_TIERS[t].name + (why ? "（" + why + "）" : "") + "：抽中 " + pz.amt + " 點", "gift:" + nameKey(readerName(rid)) + ":" + Date.now(), true, rid)){
-      $("giftWhy").value = ""; chestPop(rid, pz, 0, false, "🎁 爸媽送 " + readerName(rid) + " 一個" + CHEST_TIERS[t].name + "！" + (why ? "（" + why + "）" : ""), t);
+    if (bagAdd(rid, t, "爸媽送的" + (why ? "（" + why + "）" : ""), "gift:" + nameKey(readerName(rid)) + ":" + Date.now())){
+      $("giftWhy").value = ""; bagGot(rid, t, "🎁 爸媽送 " + readerName(rid) + " 一個" + CHEST_TIERS[t].name + "！" + (why ? "（" + why + "）" : ""));
     }
   };
   $("ptR_ck").onchange = () => { ptRules.ck = $("ptR_ck").value; ptRules.ck = ckBase().join(","); $("ptR_ck").value = ptRules.ck; ptRulesSave(); $("ptNote").textContent = "✅ 簽到點數已改成 " + ptRules.ck; ptRender(true); };
