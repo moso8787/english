@@ -470,7 +470,7 @@ function examMerge(saved){   // 家長存過的優先；新加的科目自動補
   return L;
 }
 function exams(){ var R = rules(), L = examMerge(R.exams), term = R.examTerm || "115-1"; return L.filter(function(e){ return e && e.uids && e.uids.length; }).map(function(e){ return Object.assign({}, e, {key: "exam:" + term + ":" + e.id, box: tierOk(e.box || "purple")}); }); }
-function examStat(ex){ var ch = chests(), got = 0; ex.uids.forEach(function(u){ if (ch[u]) got++; if (ch[u + "#2"]) got++; }); return {got: got, n: ex.uids.length * 2, ready: got >= ex.uids.length * 2, opened: ch[ex.key]}; }
+function examStat(ex){ var ch = chests(), got = 0; ex.uids.forEach(function(u){ if (ch[chestKey(u, 1)]) got++; if (ch[u + "#2"]) got++; }); return {got: got, n: ex.uids.length * 2, ready: got >= ex.uids.length * 2, opened: ch[ex.key]}; }
 // 大寶箱放在這個世界裡、範圍內最後一關的左邊
 function examAnchor(ex, w){ w = w || world(); var lv = null; w.levels.forEach(function(l){ if (l.uid && ex.uids.indexOf(l.uid) >= 0) lv = l; }); return lv ? {x: lv.xy[0] - 62, y: lv.xy[1] + 2, lv: lv} : null; }
 function tryOpenExam(ex){
@@ -807,7 +807,19 @@ function heartsOf(r){
 function heartsU(uid){ return heartsOf(recU(uid)); }
 function passN(uid){ return heartsU(uid).length; }
 function passU(uid){ return uid && uid.indexOf("eng:") === 0 ? bestU(uid) >= PASS : passN(uid) >= HEART_N; }
-function chestKey(uid, k){ return k === 2 ? uid + "#2" : uid; }   // 綠寶箱沿用舊的 key，藍寶箱加 #2
+// 綠寶箱沿用舊的 key，藍寶箱加 #2。
+// 2026-11-29 家長：集心規則（11/28）以前用「拿 5 顆星」開過的舊寶箱不算，重新放一個新的綠寶箱 → 舊的記號 old:1，新的綠寶箱 key 改成 uid#1
+function chestKey(uid, k){ if (k === 2) return uid + "#2"; var r = chests()[uid]; return r && r.old ? uid + "#1" : uid; }
+function chestMigrate(){
+  var a = store.get("subMapChest", {}), k = nameKey(kid.name), c = a[k]; if (!c) return;
+  var ch = 0;
+  Object.keys(c).forEach(function(uid){
+    if (/[#:]/.test(uid)) return;   // 藍寶箱（#2）、新綠寶箱（#1）、段考大寶箱（exam:）不動
+    var r = c[uid]; if (!r || r.old) return;
+    if (String(r.d || "") < "2026-11-28" || passN(uid) < 5){ c[uid] = Object.assign(typeof r === "object" ? r : {}, {old: 1}); ch++; }
+  });
+  if (ch){ store.set("subMapChest", a); if (window.SubSync) SubSync.soon(800); }
+}
 function chestReady(uid, k){ return passN(uid) >= (k === 2 ? 10 : 5); }
 function heartRow(uid){ var H = heartsU(uid), s = ""; for (var i = 0; i < HEART_N; i++) s += '<span class="hrt ' + (H[i] === "y" ? "y" : H[i] ? "r" : "e") + '">♥</span>' + (i === 4 ? '<span class="hsep">🎁</span>' : ""); return s + '<span class="hsep">🎁</span>'; }
 function rules(){ return Object.assign({pts:[0,0,0,1,1,1], chest:5, unitBox:"green", reviewBox:"blue"}, store.get("subStarRules", {})); }
@@ -847,7 +859,7 @@ function gradeLevels(){
   });
 }
 function refresh(){
-  load(); gradeLevels(); buildEng();
+  load(); gradeLevels(); buildEng(); try{ chestMigrate(); }catch(_){}
   var k = nameKey(kid.name), seenAll = store.get("subMapSeen", {}), first = typeof seenAll[k] !== "object", seen = first ? {} : seenAll[k], news = null;
   WORLDS.forEach(function(w, a){ w.levels.forEach(function(lv, i){ var r = recU(lv.uid); if (r && r.hist.length !== (seen[lv.uid] || 0)){ seen[lv.uid] = r.hist.length; if (!news) news = {w:a, i:i, r:r, lv:lv}; } }); });
   seenAll[k] = seen; store.set("subMapSeen", seenAll);
