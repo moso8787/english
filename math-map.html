@@ -402,8 +402,37 @@ function kidStatHTML(r){
   var mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   var wk = s && s.wkKey === dKey(mon) ? s.wk : null, mo = s && s.moKey === today.slice(0, 7) ? s.mo : null, dy = s && s.dyKey === today ? s.dy : null;
   var tot = function(x, k){ return x ? x[0] + "/" + x[1] : (s && s[k] ? "0/" + s[k][1] : "0"); };
-  return '<div class="kst"><div class="' + (ck ? "ok" : "no") + '">' + (ck ? "✅ 今天簽到了" : "⏳ 今天還沒簽到") + "</div>" +
-    (s && s.dy ? "<div>☀️ 每日任務 <b>" + tot(dy, "dy") + "</b></div>" : "") + "<div>🗓️ 週任務 <b>" + tot(wk, "wk") + "</b></div><div>📆 月任務 <b>" + tot(mo, "mo") + "</b></div></div>";
+  return '<div class="kst" id="kstBox" title="點一下看詳細" style="cursor:pointer"><div class="' + (ck ? "ok" : "no") + '">' + (ck ? "✅ 今天簽到了" : "⏳ 今天還沒簽到") + "</div>" +
+    (s && s.dy ? "<div>☀️ 每日任務 <b>" + tot(dy, "dy") + "</b></div>" : "") + "<div>🗓️ 週任務 <b>" + tot(wk, "wk") + "</b></div><div>📆 月任務 <b>" + tot(mo, "mo") + '</b></div><div style="opacity:.7;font-size:12px">👆 點我看詳細</div></div>';
+}
+// 點簽到／任務摘要：看每一項做了多少（資料是英文 App 寫的 kidStat.det，2026-11-29）
+function kidStatDetail(){
+  var r = kid, nm = nameKey(r.name), now = new Date(), today = dKey(now), all = store.get("kidStat", {}) || {}, s = all[findKey(all, nm)] || null;
+  var mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  var fresh = {dy: s && s.dyKey === today, wk: s && s.wkKey === dKey(mon), mo: s && s.moKey === today.slice(0, 7)};
+  var sec = function(k, title){
+    var D = s && s.det && s.det[k]; if (!D || !D.i.length) return "";
+    var h = '<h4 style="margin:14px 0 6px;font-size:20px">' + title + (D.left ? '<span style="font-size:14px;color:#8a7a66">　還剩 ' + D.left + " 天</span>" : "") + "</h4>";
+    D.i.forEach(function(x){
+      var have = fresh[k] ? x[1] : 0, ok = have >= x[2], pct = Math.min(100, Math.round(have / Math.max(1, x[2]) * 100));
+      h += '<div style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:16px"><span style="flex:1;text-align:left">' + (x[5] && fresh[k] ? "✅ " : ok ? "🎉 " : "⬜ ") + esc(x[0]) + '</span><span style="width:90px;height:10px;background:#eee3d3;border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:' + (ok ? "#40c057" : "#ff8a3d") + '"></i></span><b style="width:74px;text-align:right">' + have + " / " + x[2] + " " + esc(x[3]) + '</b><span style="width:56px;text-align:right;color:#e8590c">+' + x[4] + "</span></div>";
+    });
+    if (D.all) h += '<div style="font-size:15px;color:#7048e8;margin-top:4px">🏆 全部完成再拿：' + esc(D.all) + (D.allGot && fresh[k] ? "（已領）" : "") + "</div>";
+    return h;
+  };
+  var body = s ? sec("dy", "☀️ 每日任務") + sec("wk", "🗓️ 每週任務") + sec("mo", "📆 每月任務") : "";
+  var p = document.createElement("div");
+  p.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(20,16,40,.8);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px";
+  p.innerHTML = '<div style="background:#fffaf0;color:#3b2a14;border-radius:20px;max-width:560px;width:100%;padding:16px 18px 20px;box-shadow:0 12px 40px #0008">' +
+    '<h3 style="margin:0 0 4px;font-size:24px">📋 ' + esc(r.name) + " 的任務</h3>" +
+    '<div style="font-size:15px;color:#7a6a55">' + (s && s.d === today && s.ck ? "✅ 今天簽到了" + (s.streak ? "（連續 " + s.streak + " 天）" : "") : "⏳ 今天還沒簽到：完整做完一次練習就會自動簽到") + "</div>" +
+    (body || '<div style="margin:14px 0">還沒有任務資料。先打開一次英文口說練習，這裡就會顯示。</div>') +
+    '<div style="font-size:13px;color:#8a7a66;margin-top:10px">✅ 已領取　🎉 達成了，還沒領　⬜ 還沒達成。領取要到英文口說練習的「🎁 點數」頁按打卡。' + (s && s.at ? "（" + new Date(s.at).toLocaleTimeString("zh-TW", {hour: "2-digit", minute: "2-digit", hour12: false}) + " 更新）" : "") + "</div>" +
+    '<div style="display:flex;gap:10px;margin-top:14px"><button id="kstGo" style="flex:1;background:#ff8a3d;color:#fff;border:0;border-radius:14px;font-size:18px;font-weight:800;padding:12px">🎁 去領取</button><button id="kstX" style="background:#eee3d3;border:0;border-radius:14px;font-size:17px;font-weight:700;padding:12px 18px">關閉</button></div></div>';
+  document.body.appendChild(p);
+  p.onclick = function(e){ if (e.target === p) p.remove(); };
+  p.querySelector("#kstX").onclick = function(){ p.remove(); };
+  p.querySelector("#kstGo").onclick = function(){ location.href = ENG_PAGE + "?kid=" + encodeURIComponent(kid.id) + "#pt"; };
 }
 function renderAcct(){
   var box = $("kids"), a = acctOf(kid);
@@ -422,6 +451,7 @@ function renderAcct(){
   }
   box.innerHTML = h;
   var bgb = $("bagBtn"); if (bgb) bgb.onclick = openBag;
+  var ksb = $("kstBox"); if (ksb) ksb.onclick = kidStatDetail;
   var bzb = $("bzBtn"); if (bzb) bzb.onclick = function(){ location.href = QUIZ_PAGE + "?kid=" + encodeURIComponent(kid.id) + "&blitz=1&back=" + encodeURIComponent(location.pathname.split("/").pop() || "math-map.html"); };
   Array.prototype.forEach.call(box.querySelectorAll(".others button"), function(b){ b.onclick = function(){ kid = kids.filter(function(r){ return r.id === b.getAttribute("data-id"); })[0] || kid; store.set("subMapKid", kid.id); store.set("reader", kid.id); refresh(); toast("👋 換成 " + kid.name + "（英文口說練習和學科測驗也會換成 " + kid.name + "）", 3000); }; });
 }

@@ -7882,7 +7882,9 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     readers.forEach(r => {
       const st = ckState(r.id), wk = taskList(r.id, "wk"), mo = taskList(r.id, "mo"), n = T => [T.items.filter(x => x.ok).length, T.items.length];
       const dy = taskList(r.id, "dy");
-      all[nameKey(r.name)] = {d: today, ck: st.did, streak: st.streak, wk: n(wk), wkKey: wk.R.key, mo: n(mo), moKey: mo.R.key, dy: n(dy), dyKey: dy.R.key, at: Date.now()};
+      // 2026-11-29：每一項的細節給地圖點開看 [名稱, 做了幾個, 要幾個, 單位, 點數, 已領取]＋全部完成的獎勵
+      const det = T => ({i: T.items.map(x => [x.nm, Math.min(x.have, 999), x.n, x.unit, x.pts, x.got ? 1 : 0]), all: T.hasAll ? (T.c.chest ? CHEST_TIERS[T.c.box].name : T.c.all + " 點") : "", allGot: T.allGot ? 1 : 0, left: T.R.left});
+      all[nameKey(r.name)] = {d: today, ck: st.did, streak: st.streak, wk: n(wk), wkKey: wk.R.key, mo: n(mo), moKey: mo.R.key, dy: n(dy), dyKey: dy.R.key, det: {dy: det(dy), wk: det(wk), mo: det(mo)}, at: Date.now()};
     });
     store.set("kidStat", all);
   }
@@ -8262,6 +8264,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   };
   $("ptR_chestTier").onchange = () => { ptRules.chestTier = $("ptR_chestTier").value; ptRulesSave(); chestInfo(); $("ptNote").textContent = "✅ 簽到寶箱改成" + tierName(ptRules.chestTier); };
   $("bagBtn").onclick = () => bagOpen(curReader); setTimeout(bagBtnTxt, 300);
+  if (/^#pt\b/.test(location.hash)) setTimeout(() => { try{ $("tabBtnPt").click(); }catch(_){} }, 400);   // 地圖「到英文 App 領取」連過來
   $("giftBtn").onclick = () => {
     const rid = $("giftWho").value, t = tierOk($("giftTier").value), why = $("giftWhy").value.trim(); if (!rid) return;
     if (bagAdd(rid, t, "爸媽送的" + (why ? "（" + why + "）" : ""), "gift:" + nameKey(readerName(rid)) + ":" + Date.now())){
