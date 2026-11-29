@@ -431,7 +431,7 @@ function kidStatDetail(){
       if (!got) allDone = false;
       h += '<div class="tkr' + (ok ? " ok" : "") + '"><div class="tkn"><div>' + esc(x[0]) + " " + n + " " + esc(x[3]) + "</div>" + (x[6] === "quiz" && ex ? '<div class="tkx">已過關：' + esc(ex) + "</div>" : "") +
         '<div class="tkb"><i style="width:' + pct + '%"></i></div></div><div class="tks"><b>' + have + " / " + n + "</b> " +
-        (got ? '<span class="tkg">✅ 已領 +' + x[4] + "</span>" : ok ? '<button class="tkc">打卡領取 +' + x[4] + "</button>" : "<small>+" + x[4] + " 點</small>") + "</div></div>";
+        (got ? '<span class="tkg">' + (+x[4] > 0 ? "✅ 已領 +" + x[4] : "✅ 完成") + "</span>" : ok ? '<button class="tkc">打卡領取 +' + x[4] + "</button>" : "<small>" + (+x[4] > 0 ? "+" + x[4] + " 點" : "（完成就好）") + "</small>") + "</div></div>";
     });
     if (D.all) h += '<div class="tka">🏆 上面全部打卡完成，再拿：' + esc(D.all) + (D.allGot && fresh[k] ? "（已領 ✅）" : "") + "</div>";
     return h;
