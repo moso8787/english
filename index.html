@@ -1428,7 +1428,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "11/29 第 60 版";
+  const APP_VER = "11/29 第 61 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -7876,7 +7876,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const c = taskCfg(per), R = taskRange(per);
     const items = TASK_KINDS.filter(([k]) => c[k][0] > 0).map(([k, nm, unit]) => {
       const n = c[k][0], have = taskCount(rid, k, R), ref = taskRef(per, rid, R, k);
-      return {k, nm, unit, n, pts: c[k][1], have, ok: have >= n, got: taskClaimed(rid, ref), ref};
+      // 0 點的任務（家長設成不給點，例如家事確認時已經給過點）：做到就算完成，不用打卡（以前會卡在「打卡領取 +0」按不掉，也害「全部完成」拿不到）
+      return {k, nm, unit, n, pts: c[k][1], have, ok: have >= n, got: c[k][1] > 0 ? taskClaimed(rid, ref) : have >= n, ref};
     });
     const allRef = taskRef(per, rid, R, "all");
     return {per, c, R, items, allOk: items.length > 0 && items.every(x => x.got), allGot: taskClaimed(rid, allRef), allRef, hasAll: c.chest || (c.box === "pts" && c.all > 0)};
@@ -7931,9 +7932,9 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
         if (x.k === "quiz"){ const got = [...quizSubjects(rid, T.R)]; mid.appendChild(el("div","muted", got.length ? "已過關：" + got.join("、") : "英文：跟讀一課平均 ⭐4、單字小考 8 成；其他科：學科測驗拿到 4 顆星")); }
         const bar = el("div","tkbar"), bi = el("i"); bi.style.width = Math.min(100, x.have / x.n * 100) + "%"; bar.appendChild(bi); mid.appendChild(bar);
         row.append(mid, el("span","tknum", Math.min(x.have, x.n) + " / " + x.n));
-        if (x.got) row.appendChild(el("span","muted","✅ 已領 +" + x.pts));
+        if (x.got) row.appendChild(el("span","muted", x.pts > 0 ? "✅ 已領 +" + x.pts : "✅ 完成"));
         else if (x.ok){ const b = el("button","b tkclaim","打卡領取 +" + x.pts); b.onclick = () => { b.disabled = true; taskClaim(rid, T, x); }; row.appendChild(b); }
-        else row.appendChild(el("span","muted","+" + x.pts + " 點"));
+        else row.appendChild(el("span","muted", x.pts > 0 ? "+" + x.pts + " 點" : "（完成就好）"));
         box.appendChild(row);
       });
       if (T.hasAll){
