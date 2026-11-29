@@ -223,5 +223,23 @@
     var d = 0, w = 0; Object.keys(rec).forEach(function(k){ var day = k.split("|")[0], v = +rec[k] || 0; if (day === today) d += v; if (day >= wk && day <= today) w += v; });
     return {today: d, week: w, weekStart: wk};
   }
-  window.SubSync = {quizTime: quizTime, run: run, soon: soon, on: on, state: state, readers: readers, _merge: merge, daily: daily};
+  // 🏫 學校進度（2026-11-29）：subSchool[名字][前綴] = 學校正在上第幾單元；沒設定的用 SCHOOL_DEF
+  // 2026-11-30 家長：學校還沒上到的單元先不給玩（"lock"）
+  var SCHOOL_DEF = {yuna: {m6a: 6, c6a: 3}};   // 11/19～11/26 聯絡簿：數學第五單元後測完、開始第六單元；國語第八課
+  function school(name){ var a = store.get("subSchool", {}) || {}, k = String(name || "").trim().toLowerCase(); return a[k] || SCHOOL_DEF[k] || {}; }
+  // order：同一本的關卡 id 照順序（綜合複習關用來找它包含哪些單元）
+  // 回傳 "done" 學校教過、"now" 學校正在上、"lock" 學校還沒教到、"" 沒設定
+  function schoolState(name, uid, order){
+    var m = /^([a-z]\d[a-z])-(\d+|r\d|all)$/.exec(uid || ""); if (!m) return "";
+    var cur = +school(name)[m[1]]; if (!cur) return "";
+    var st = function(id){ var x = /^([a-z]\d[a-z])-(\d+)$/.exec(id); return x && x[1] === m[1] ? (+x[2] < cur ? "done" : +x[2] === cur ? "now" : "lock") : null; };
+    if (/^\d+$/.test(m[2])) return st(uid);
+    order = order || []; var i = order.indexOf(uid), us = [];
+    if (m[2] === "all") us = order.filter(function(id){ return st(id); });
+    else for (var j = i - 1; j >= 0 && !/-(r\d|all)$/.test(order[j]); j--) if (st(order[j])) us.push(order[j]);
+    if (!us.length) return "";
+    var ss = us.map(st);
+    return ss.indexOf("lock") >= 0 ? "lock" : ss.every(function(x){ return x === "done"; }) ? "done" : "";
+  }
+  window.SubSync = {school: school, schoolState: schoolState, quizTime: quizTime, run: run, soon: soon, on: on, state: state, readers: readers, _merge: merge, daily: daily};
 })();

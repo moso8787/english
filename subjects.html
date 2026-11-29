@@ -1423,11 +1423,14 @@
     var ub = $("units"); ub.innerHTML = "";
     var list = UNITS.filter(function(u){ return u.grade === g && !u.hidden; });
     if (!list.length){ ub.innerHTML = '<div class="muted">' + g + ' 年級的題目還在準備中 🛠️</div>'; }
+    var order = list.map(function(u){ return u.id; });
     list.forEach(function(u){
-      var b = document.createElement("button");
+      var b = document.createElement("button"), lk = schoolLock(u.id, order);   // 🔒 學校還沒教到的單元先不能玩（2026-11-30）
       b.className = "unit" + (u.subject === "math" ? " math" : "");
+      if (lk) b.style.opacity = ".55";
       b.innerHTML = '<span class="tag">' + esc(u.subjName) + '</span><span class="tag">' + esc(u.book) + '</span><div style="font-weight:800;font-size:22px;margin-top:6px">' + esc(u.title) + '</div><div class="muted">' + esc(u.desc) + '</div>';
-      b.onclick = function(){ cur.unit = u; cur.scope = "all"; renderUnit(); };
+      if (lk){ b.innerHTML = '<span class="tag" style="background:#868e96;color:#fff">🔒 學校還沒教到</span>' + b.innerHTML; b.onclick = function(){ alert("學校還沒教到「" + u.title + "」，先不能練習喔！等學校上到這裡再來。"); }; }
+      else b.onclick = function(){ cur.unit = u; cur.scope = "all"; renderUnit(); };
       ub.appendChild(b);
     });
     var ap = store.get("subAppeals", []).length;
@@ -1448,6 +1451,8 @@
   function wrongFocus(){ if (!fromMap() || !cur.unit || !MAP_RE.test(cur.unit.id)) return false; var n = heartsOf(mapRec(cur.unit.id)).length; return n === 4 || n === 9; }
   function qCount(){ return fromMap() && MAP_RE.test(cur.unit.id) ? (cur.unit.subject === "math" ? Math.round(rnum("mapQMath", 10, 5, 20)) : MAP_Q) : (cur.unit.n || 10); }   // 數學一份 10 題（2026-11-29）
   function passCount(r){ return heartsOf(r).length; }
+  function schoolLock(uid, order){ return !!(window.SubSync && SubSync.schoolState && SubSync.schoolState(kidName(), uid, order) === "lock"); }
+  function unitOrder(u){ return UNITS.filter(function(x){ return x.grade === u.grade && x.subject === u.subject; }).map(function(x){ return x.id; }); }
   function renderUnit(){
     cur.token = 0; cur.waiting = null; // 離開作答：背景還沒改完的題目不再計分
     var u = cur.unit, fm = fromMap();
@@ -1470,12 +1475,15 @@
     var w = (wrongBook[wbKey()] || []).length;
     $("wrongNote").textContent = w ? "📌 之前錯的 " + w + " 題，這次會優先再出現" : "";
     $("startBtn").textContent = "✏️ 開始 " + qCount() + " 題";
+    var lkU = schoolLock(u.id, unitOrder(u));   // 🔒 學校還沒教到：開始、AI 出題、繼續上次都不能按
+    ["startBtn","aiBtn"].forEach(function(id){ $(id).disabled = lkU; $(id).style.opacity = lkU ? ".5" : ""; });
+    $("aiNote").textContent = lkU ? "🔒 學校還沒教到這個單元，先不能練習。等學校上到這裡，爸媽在地圖上按「📍 學校上到這裡」就會打開。" : "";
     var rsm = resumeGet(), rb = $("resumeBtn");
     if (!rb){ rb = document.createElement("button"); rb.id = "resumeBtn"; rb.className = "btn"; rb.style.cssText = "flex:1 1 100%;background:#2f9e44;margin-bottom:8px"; $("startBtn").parentNode.insertBefore(rb, $("startBtn")); }
     if (rsm){
       var dn = rsm.res.filter(function(e){ return e && e.done; }).length;
       rb.textContent = "▶️ 繼續上次（已經做了 " + dn + " / " + rsm.qs.length + " 題，用了 " + fmtSec(rsm.sec) + "）"; rb.classList.remove("hide");
-      rb.onclick = function(){ resumeStart(rsm); };
+      rb.onclick = function(){ if (lkU) return; resumeStart(rsm); };
       $("startBtn").textContent = "🔄 重新開始 " + qCount() + " 題";
     } else rb.classList.add("hide");
     var got = earnedToday(), need = needScore(qCount());
@@ -1918,7 +1926,7 @@
   function record(q, sc, extra){
     try{ wrongLogAdd(q, sc, extra); }catch(_){}
     try{ seenAdd(q); }catch(_){}
-    cur.score += sc;
+    cur.score += sc; cur.lastSc = sc;   // showNext 用：答錯要先看解答 3 秒
     payQ(q, sc);
     if (sc < 1) cur.wrong.push(Object.assign({q: q, sc: sc}, extra || {}));
     // 錯題本：沒拿滿分加入、拿滿分移除（AI 題目不記）
@@ -1935,12 +1943,20 @@
     t.style.cssText = "position:fixed;top:14px;right:14px;z-index:99;background:#6b7a90;color:#fff;font-weight:700;font-size:17px;padding:6px 14px;border-radius:20px;box-shadow:0 3px 10px #0003";
     document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 1800);
   }
+  // 答錯了：AI 老師的解答至少要看 3 秒，「下一題」才按得下去（2026-11-30 家長：小朋友一下就按過去）
+  var WAIT_WRONG = 3, waitT = null;
   function showNext(){
     if ($("qHintBox")) $("qHintBox").classList.add("hide");
-    $("nextBtn").textContent = cur.i + 1 < cur.qs.length ? "下一題 →" : "看結果 🎉";
-    $("nextBtn").classList.remove("hide");
+    var b = $("nextBtn"), label = cur.i + 1 < cur.qs.length ? "下一題 →" : "看結果 🎉", wrong = cur.lastSc != null && cur.lastSc < 1;
+    cur.lastSc = null; clearInterval(waitT);
+    b.classList.remove("hide"); b.disabled = false; b.style.opacity = ""; b.textContent = label;
+    if (!wrong) return;
+    var left = WAIT_WRONG; b.disabled = true; b.style.opacity = ".55";
+    var tick = function(){ b.textContent = "📖 先看懂解答（" + left + "）"; };
+    tick(); try{ $("qExp").scrollIntoView({behavior: "smooth", block: "nearest"}); }catch(_){}
+    waitT = setInterval(function(){ left--; if (left > 0) return tick(); clearInterval(waitT); b.disabled = false; b.style.opacity = ""; b.textContent = label; }, 1000);
   }
-  $("nextBtn").onclick = function(){ resumeSave(); do { cur.i++; } while (cur.i < cur.qs.length && cur.res[cur.i] && cur.res[cur.i].done); if (cur.i < cur.qs.length) renderQ(); else finish(); };
+  $("nextBtn").onclick = function(){ if (this.disabled) return; resumeSave(); do { cur.i++; } while (cur.i < cur.qs.length && cur.res[cur.i] && cur.res[cur.i].done); if (cur.i < cur.qs.length) renderQ(); else finish(); };
   $("quitBtn").onclick = function(){ if (confirm("確定要放棄嗎？這次不會算分。")){ tStop(); resumeClear(); renderUnit(); } };
 
   // ── 數學答案比對 ──
@@ -2135,6 +2151,7 @@
     else gradeWork(q, ans, e.chk.ok, img).then(function(r){ e.r = r; }, function(err){ e.err = err.message; }).then(function(){ settle(e, tok); });
     renderWork(e);
     renderDots();
+    if (!e.chk.ok) cur.lastSc = 0;   // 答案算錯：一樣要先看解答 3 秒
     showNext();
   };
   var METHOD_TXT = {right:"⭐ 過程正確", slip:"🟡 方法對，但計算有小錯", wrong:"❌ 方法不對", none:"⚪ 看不到計算過程"};
@@ -2810,7 +2827,10 @@
     }).catch(function(e){ $("aiBtn").disabled = false; $("aiNote").textContent = "⚠️ " + e.message; });
   };
 
-  $("startBtn").onclick = function(){ startQuiz(buildQuiz(), false); };
+  $("startBtn").onclick = function(){
+    if (cur.unit && schoolLock(cur.unit.id, unitOrder(cur.unit))){ alert("學校還沒教到「" + cur.unit.title + "」，先不能練習喔！"); return; }   // 🔒 地圖直接連進來也擋
+    startQuiz(buildQuiz(), false);
+  };
   $("backHome").onclick = function(){ if (fromMap()) goMap(); else { renderHome(); show("home"); } };
   $("toMap").onclick = goMap;
   $("mapBtn").onclick = goMap;

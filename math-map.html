@@ -857,23 +857,16 @@ function load(){ mapData = store.get("subMap", {}); }
 function recU(uid){ if (uid && uid.indexOf("eng:") === 0) return engRec(uid); var r = uid && (mapData[nameKey(kid.name)] || {})[uid]; return r && r.hist ? r : null; }
 // ── 🏫 學校進度（2026-11-29）：subSchool[名字][前綴] = 學校正在上第幾單元，例如 {m6a: 6, c6a: 3}
 // 比它小的單元＝學校教過（地圖上標「🏫 教過」、路線變藍），等於它＝「📍 學校在上」
-var SCHOOL_DEF = {yuna: {m6a: 6, c6a: 3}};   // 依 11/19～11/26 聯絡簿：數學第五單元後測完、開始第六單元；國語第八課（參、問題解決）
-function schoolProg(){ var a = store.get("subSchool", {}), k = nameKey(kid.name); return a[k] || SCHOOL_DEF[k] || {}; }
+function schoolProg(){ return window.SubSync && SubSync.school ? SubSync.school(kid.name) : {}; }
 function schoolSet(pre, n){
-  var a = store.get("subSchool", {}), k = nameKey(kid.name), o = a[k] = Object.assign({}, a[k] || SCHOOL_DEF[k] || {});
+  var a = store.get("subSchool", {}), k = nameKey(kid.name), o = a[k] = Object.assign({}, schoolProg());
   if (n) o[pre] = n; else delete o[pre];
   store.set("subSchool", a); if (window.SubSync && SubSync.soon) try{ SubSync.soon(1000); }catch(_){}
 }
-// 回傳 "done"（學校教過）、"now"（學校正在上）或 ""；綜合複習關：範圍內的單元都教過才算教過
+// 回傳 "done"（學校教過）、"now"（學校正在上）、"lock"（學校還沒教到，先不能玩）或 ""（沒設定）
 function schoolOf(uid, w){
-  var m = /^([a-z]\d[a-z])-(\d+|r\d|all)$/.exec(uid || ""); if (!m) return "";
-  var cur = +schoolProg()[m[1]]; if (!cur) return "";
-  if (/^\d+$/.test(m[2])){ var n = +m[2]; return n < cur ? "done" : n === cur ? "now" : ""; }
-  if (m[2] === "all" || !w) return "";
-  var L = w.levels, i = L.map(function(l){ return l.uid; }).indexOf(uid), us = [];
-  for (var j = i - 1; j >= 0 && L[j].uid && !L[j].review; j--) us.push(L[j].uid);
-  if (!us.length) return "";
-  return us.every(function(u){ return schoolOf(u) === "done"; }) ? "done" : "";
+  if (!window.SubSync || !SubSync.schoolState) return "";
+  return SubSync.schoolState(kid.name, uid, w ? w.levels.map(function(l){ return l.uid; }) : []);
 }
 function bestU(uid){ var r = recU(uid); return r ? (r.max && r.max !== 5 ? (r.pass ? 5 : Math.floor((r.best || 0) * 5 / r.max)) : r.best || 0) : 0; }
 // 學科關卡：累積 PASS_N 次 4 顆星以上才過關（2026-11-28）；英文關卡照原本（心／星數）
@@ -962,6 +955,169 @@ function refresh(){
 }
 function renderKids(){ renderAcct(); acctFetch(!renderKids.done); renderKids.done = true; }   // 剛打開頁面一定重抓（可能剛考完、剛拿到點數）
 
+// ── 📝 本週檢討（2026-11-30）：AI 老師看這一週（星期六 0 點起，也就是星期五 24 點歸零）各科做了什麼、錯在哪、哪裡練太少，給加強建議 ──
+function wkStart(){ var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); return d; }
+function dkey(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function fmtMin(sec){ sec = Math.round(+sec || 0); var m = Math.round(sec / 60); return m >= 60 ? Math.floor(m / 60) + " 小時 " + (m % 60) + " 分" : m + " 分"; }
+// 整理這一週的資料（給 AI 看，也給沒有 AI 時的本機講評用）
+function weekData(){
+  var ws = wkStart(), wk = dkey(ws), we = new Date(ws); we.setDate(we.getDate() + 6);
+  var pw = new Date(ws); pw.setDate(pw.getDate() - 7); var pwk = dkey(pw);
+  var k = nameKey(kid.name), wl = (store.get("subWrongLog", {}) || {})[k] || {}, out = [];
+  SUBJECTS.forEach(function(sj){
+    var w = WORLDS.filter(function(x){ return x.id === sj.world; })[0];
+    var o = {科目: sj.name, emoji: sj.emoji};
+    if (!w){ o.備註 = "這個年級還沒有這一科的關卡"; out.push(o); return; }
+    if (w.eng){   // 英文：看英文口說練習的跟讀、單字小考紀錄
+      var rl = (store.get("readLog", []) || []).filter(function(e){ return e && e.r === kid.id && e.t >= ws.getTime(); });
+      var vl = (store.get("vocabLog", []) || []).filter(function(e){ return e && e.r === kid.id && e.t >= ws.getTime(); });
+      var full = rl.filter(function(e){ return e.full; });
+      o.課文跟讀完整次數 = full.length;
+      o.練過的課 = full.map(function(e){ return e.lt; }).filter(function(x, i, arr){ return x && arr.indexOf(x) === i; }).slice(0, 8);
+      var lowS = {}; rl.forEach(function(e){ if (e.en && e.s != null && +e.s <= 2) lowS[e.en] = (lowS[e.en] || 0) + 1; });
+      o.唸不好的句子 = Object.keys(lowS).sort(function(a, b){ return lowS[b] - lowS[a]; }).slice(0, 5);
+      o.跟讀平均星數 = full.length ? +(full.reduce(function(a, e){ return a + (+e.avg || +e.st || 0); }, 0) / full.length).toFixed(1) : null;
+      o.單字小考次數 = vl.length;
+      o.單字答對率 = vl.length ? Math.round(vl.reduce(function(a, e){ return a + (+e.right || 0); }, 0) / Math.max(1, vl.reduce(function(a, e){ return a + (+e.total || 0); }, 0)) * 100) + "%" : null;
+      var ww = {}; vl.forEach(function(e){ (e.wrong || []).forEach(function(x){ ww[x] = (ww[x] || 0) + 1; }); });
+      o.常錯的單字 = Object.keys(ww).sort(function(a, b){ return ww[b] - ww[a]; }).slice(0, 8);
+      out.push(o); return;
+    }
+    var L = w.levels.filter(function(l){ return l.uid && l.uid.indexOf("eng:") !== 0; }), order = L.map(function(l){ return l.uid; });
+    var tests = 0, stSum = 0, right = 0, total = 0, sec = 0, lastWk = 0, lv = [], untouched = [], wrongs = [], errT = {};
+    L.forEach(function(l){
+      var r = recU(l.uid), hs = ((r && r.hist) || []).filter(function(h){ return h && h.d >= wk; });
+      lastWk += ((r && r.hist) || []).filter(function(h){ return h && h.d >= pwk && h.d < wk; }).length;
+      var sch = window.SubSync && SubSync.schoolState ? SubSync.schoolState(kid.name, l.uid, order) : "";
+      if (hs.length){
+        var a = hs.reduce(function(x, h){ return x + (+h.st || 0); }, 0) / hs.length;
+        tests += hs.length; stSum += a * hs.length; hs.forEach(function(h){ right += +h.s || 0; total += +h.n || 0; sec += +h.sec || 0; });
+        lv.push({關卡: l.tag + " " + l.title, 次數: hs.length, 平均星數: +a.toFixed(1), 學校: sch === "done" ? "教過" : sch === "now" ? "正在上" : ""});
+      } else if (sch === "done" || sch === "now") untouched.push(l.tag + " " + l.title + (sch === "now" ? "（學校正在上）" : ""));
+      var box = wl[l.uid] || {};
+      Object.keys(box).forEach(function(id){
+        var x = box[id], bad = (x.h || []).filter(function(h){ return h.d >= wk && h.sc < 1; });
+        if (!bad.length) return;
+        bad.forEach(function(h){ if (h.e) errT[h.e] = (errT[h.e] || 0) + 1; });
+        wrongs.push({關卡: l.tag, 題目: String(x.q || "").replace(/\s+/g, " ").slice(0, 70), 正確答案: String(x.ans || "").slice(0, 30), 錯幾次: bad.length, 後來答對: (x.h || []).some(function(h){ return h.d >= wk && h.sc >= 1; })});
+      });
+    });
+    wrongs.sort(function(a, b){ return b.錯幾次 - a.錯幾次; });
+    o.本週測驗次數 = tests; o.上週測驗次數 = lastWk;
+    o.本週平均星數 = tests ? +(stSum / tests).toFixed(1) : null;
+    o.本週答對率 = total ? Math.round(right / total * 100) + "%" : null;
+    o.本週花的時間 = sec ? fmtMin(sec) : null;
+    o.做過的關卡 = lv;
+    o.學校教過但這週沒練的關卡 = untouched.slice(0, 8);
+    o.錯的題目數 = wrongs.length; o.錯題舉例 = wrongs.slice(0, 6);
+    if (Object.keys(errT).length) o.數學錯誤類型 = errT;   // calc 粗心、concept 觀念、setup 列式、unit 單位
+    out.push(o);
+  });
+  var qt = window.SubSync && SubSync.quizTime ? SubSync.quizTime(kid.name) : null;
+  return {wk: wk, from: ws, to: we, kid: kid.name, grade: kidGrade(), 本週做測驗總時間: qt && qt.week > 0 ? fmtMin(qt.week) : null, 科目: out};
+}
+// 呼叫 Gemini（金鑰用英文 App 存好的）
+function mapGemini(prompt){
+  var keys = [store.get("gkey", ""), store.get("gkey2", "")].map(function(x){ return String(x || "").trim(); }).filter(function(x, i, a){ return x && a.indexOf(x) === i; });
+  if (!keys.length) return Promise.reject(new Error("nokey"));
+  var ms = [store.get("subGoodModel", ""), store.get("gmodel", ""), "gemini-3.6-flash", "gemini-3.5-flash", "gemini-2.5-flash"].filter(function(m, i, a){ return m && a.indexOf(m) === i; });
+  var tries = []; keys.forEach(function(k){ ms.forEach(function(m){ tries.push({k: k, m: m}); }); });
+  function next(i){
+    if (i >= tries.length) return Promise.reject(new Error("AI 暫時沒有回應"));
+    var t = tries[i], gen = {responseMimeType: "application/json", temperature: 0.6, maxOutputTokens: 8192};
+    gen.thinkingConfig = /2\.5/.test(t.m) ? {thinkingBudget: 2048} : {thinkingLevel: "medium"};
+    return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(t.m) + ":generateContent", {method: "POST", headers: {"Content-Type": "application/json", "x-goog-api-key": t.k},
+      body: JSON.stringify({contents: [{role: "user", parts: [{text: prompt}]}], generationConfig: gen})})
+      .then(function(res){ return res.json().catch(function(){ return {}; }).then(function(d){
+        if (!res.ok) return next(i + 1);
+        var txt = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(function(p){ return p.thought ? "" : (p.text || ""); }).join("");
+        try{ return JSON.parse(txt.replace(/^```(json)?|```$/g, "").trim()); }catch(e){ return next(i + 1); }
+      }); }, function(){ return next(i + 1); });
+  }
+  return next(0);
+}
+function weekPrompt(D){
+  return "你是台灣國小" + D.grade + "年級學生「" + D.kid + "」的 AI 家教老師，要寫「本週檢討」，對象是學生本人（爸媽也會看）。\n" +
+    "這一週是 " + (D.from.getMonth() + 1) + "/" + D.from.getDate() + "（六）到 " + (D.to.getMonth() + 1) + "/" + D.to.getDate() + "（五），今天是 " + new Date().toLocaleDateString("zh-TW") + "。\n" +
+    "下面是這一週各科在學習 App 的練習紀錄（JSON）：\n" + JSON.stringify(D.科目) + "\n本週做測驗總時間：" + (D.本週做測驗總時間 || "不知道") + "\n\n" +
+    "請仔細看資料，做這些事：\n" +
+    "1. 每一科都要講評：這週練了多少、成績怎樣、跟上週比較。沒練的科目要直接說，不要假裝有。\n" +
+    "2. 找出比較弱的地方：從「錯題舉例」看出是哪一種觀念或題型不熟（要具體，例如「比例的基準量搞反」「成語的意思」），不要只說「多練習」。數學錯誤類型 calc=粗心計算、concept=觀念不懂、setup=應用題列式、unit=單位換算。\n" +
+    "3. 找出練習太少的地方：「學校教過但這週沒練的關卡」、次數很少的科目。\n" +
+    "4. 每一科給 1～3 個具體可以做到的加強建議（例如「下週在地圖上把 6-2 圓周長做 2 次，錯的題目再看一次解答」）。\n" +
+    "5. 最後給下週最重要的 3 個目標，和一句鼓勵的話。\n" +
+    "語氣溫暖但誠實，用小學生看得懂的繁體中文，句子短。不要編造資料裡沒有的成績。\n" +
+    "只回傳 JSON：{\"overall\":\"整體講評 2～4 句\",\"subjects\":[{\"name\":\"科目名稱（和資料一樣）\",\"level\":\"good|ok|weak|none\",\"summary\":\"這週的表現 1～3 句\",\"weak\":\"比較弱或練太少的地方，沒有就空字串\",\"tips\":[\"加強建議\"]}],\"goals\":[\"下週目標 1\",\"目標 2\",\"目標 3\"],\"cheer\":\"一句鼓勵\"}\n" +
+    "level：good=練得多又好；ok=普通；weak=成績低或錯很多，需要加強；none=這週沒練。";
+}
+// 沒有 AI 金鑰或 AI 失敗：照資料寫簡單的講評
+function weekLocal(D){
+  var subs = D.科目.map(function(o){
+    if (o.備註) return {name: o.科目, level: "none", summary: o.備註, weak: "", tips: []};
+    if (o.課文跟讀完整次數 != null){
+      var n = o.課文跟讀完整次數 + o.單字小考次數;
+      return {name: o.科目, level: n ? (n >= 4 ? "good" : "ok") : "none", summary: "這週課文跟讀完整做了 " + o.課文跟讀完整次數 + " 次" + (o.跟讀平均星數 ? "（平均 " + o.跟讀平均星數 + " 星）" : "") + "，單字小考 " + o.單字小考次數 + " 次" + (o.單字答對率 ? "（答對 " + o.單字答對率 + "）" : "") + "。",
+        weak: o.常錯的單字.length ? "常錯的單字：" + o.常錯的單字.join("、") : "", tips: n ? ["把常錯的單字再唸、再寫一次"] : ["這週還沒練英文，先跟讀一課課文"]};
+    }
+    if (!o.本週測驗次數) return {name: o.科目, level: "none", summary: "這週還沒有做" + o.科目 + "的測驗。", weak: o.學校教過但這週沒練的關卡.length ? "學校教過但還沒練：" + o.學校教過但這週沒練的關卡.join("、") : "", tips: ["下週至少做 2 次" + o.科目 + "的關卡"]};
+    var lvl = o.本週平均星數 >= 4 ? "good" : o.本週平均星數 >= 3 ? "ok" : "weak";
+    return {name: o.科目, level: lvl, summary: "這週做了 " + o.本週測驗次數 + " 次測驗（上週 " + o.上週測驗次數 + " 次），平均 " + o.本週平均星數 + " 顆星" + (o.本週答對率 ? "，答對 " + o.本週答對率 : "") + "。",
+      weak: (o.錯的題目數 ? "錯了 " + o.錯的題目數 + " 題，例如：" + o.錯題舉例.slice(0, 2).map(function(w){ return w.關卡 + "「" + w.題目.slice(0, 24) + "…」"; }).join("、") : "") + (o.學校教過但這週沒練的關卡.length ? (o.錯的題目數 ? "；" : "") + "學校教過但這週沒練：" + o.學校教過但這週沒練的關卡.slice(0, 3).join("、") : ""),
+      tips: [o.錯的題目數 ? "錯的題目再做一次，先看懂解答再答" : lvl === "weak" ? "成績比較低：同一關再做一次，答錯的解答要看懂" : "繼續保持", o.學校教過但這週沒練的關卡.length ? "把學校教過但沒練的關卡各做 1 次" : ""].filter(Boolean)};
+  });
+  var weak = subs.filter(function(x){ return x.level === "weak" || x.level === "none"; }).map(function(x){ return x.name; });
+  return {overall: "這是照練習紀錄整理的本週檢討（AI 老師現在連不上，所以先用簡單版）。", subjects: subs, goals: weak.slice(0, 3).map(function(n){ return n + "：下週多練 2 次"; }), cheer: "每天進步一點點，就很棒！", local: true};
+}
+function weekSig(D){ return D.科目.map(function(o){ return [o.本週測驗次數 || 0, o.錯的題目數 || 0, o.課文跟讀完整次數 || 0, o.單字小考次數 || 0].join("."); }).join("|"); }
+function weekReview(force){
+  var D = weekData(), all = store.get("subWeekRev", {}) || {}, k = nameKey(kid.name), c = all[k], sig = weekSig(D);
+  var fresh = c && c.wk === D.wk && c.rv && !c.rv.local ? c : null;
+  showWeek(D, fresh ? fresh.rv : null, fresh && fresh.sig !== sig, fresh ? fresh.at : 0);
+  if (fresh && !force) return;
+  mapGemini(weekPrompt(D)).then(function(rv){
+    if (!rv || !Array.isArray(rv.subjects)) throw new Error("bad");
+    all = store.get("subWeekRev", {}) || {}; all[k] = {wk: D.wk, at: Date.now(), sig: sig, rv: rv}; store.set("subWeekRev", all);
+    if ($("wkBody")) showWeek(D, rv, false, Date.now());
+  }).catch(function(){ if ($("wkBody")) showWeek(D, weekLocal(D), false, 0); });
+}
+function showWeek(D, rv, stale, at){
+  var p = $("wkPop");
+  if (!p){
+    p = document.createElement("div"); p.id = "wkPop";
+    p.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(20,16,40,.82);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px";
+    p.onclick = function(e){ if (e.target === p) p.remove(); };
+    document.body.appendChild(p);
+  }
+  var LV = {good: ["👍 很棒", "#2f9e44"], ok: ["🙂 普通", "#1c7ed6"], weak: ["💪 要加強", "#e8590c"], none: ["😴 沒練", "#868e96"]};
+  var range = (D.from.getMonth() + 1) + "/" + D.from.getDate() + "（六）～" + (D.to.getMonth() + 1) + "/" + D.to.getDate() + "（五）";
+  var h = '<div style="background:#1d1f27;color:#f1f3f5;border-radius:20px;max-width:680px;width:100%;padding:18px 18px 20px;box-shadow:0 12px 40px #000a;font-weight:600;line-height:1.6">' +
+    '<div style="display:flex;align-items:center;gap:12px">' + (window.AIBot ? '<span style="color:#fff">' + AIBot.html(rv ? (rv.local ? "idle" : "talk") : "think", 70) + "</span>" : "🧑‍🏫") +
+    '<div><div style="font-size:24px;font-weight:800">📝 ' + esc(D.kid) + " 的本週檢討</div><div style=\"color:#adb5bd;font-size:14px\">" + range + "（星期五晚上 12 點結算）" + (D.本週做測驗總時間 ? "・本週做測驗 " + D.本週做測驗總時間 : "") + "</div></div></div>" +
+    '<div id="wkBody">';
+  if (!rv) h += '<p style="margin:18px 0;color:#ced4da">AI 老師正在仔細看你這一週每一科的練習紀錄…（大約 10～30 秒）</p>';
+  else {
+    if (stale) h += '<div style="background:#3b2f0b;border:1px solid #fab005;border-radius:12px;padding:8px 12px;margin:12px 0;font-size:14px">📌 講評之後你又做了練習，按下面「🔄 重新講評」可以看最新的。</div>';
+    h += '<div style="background:#25272f;border-radius:14px;padding:12px 14px;margin:14px 0 6px;font-size:17px">' + esc(rv.overall || "") + "</div>";
+    (rv.subjects || []).forEach(function(x){
+      var sj = SUBJECTS.filter(function(s){ return s.name === x.name; })[0], lv = LV[x.level] || LV.ok;
+      h += '<div style="border:1px solid #343a40;border-radius:14px;padding:10px 14px;margin:10px 0;background:#25272f">' +
+        '<div style="display:flex;align-items:center;gap:8px;font-size:19px;font-weight:800">' + (sj ? sj.emoji : "📚") + " " + esc(x.name) +
+        '<span style="margin-left:auto;font-size:13px;background:' + lv[1] + ';color:#fff;border-radius:99px;padding:2px 10px">' + lv[0] + "</span></div>" +
+        '<div style="font-size:16px;margin-top:4px">' + esc(x.summary || "") + "</div>" +
+        (x.weak ? '<div style="font-size:15px;color:#ffc9a9;margin-top:4px">🔍 ' + esc(x.weak) + "</div>" : "") +
+        ((x.tips || []).length ? '<ul style="margin:6px 0 0;padding-left:22px;font-size:15px;color:#d0ebff">' + x.tips.map(function(t){ return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "") + "</div>";
+    });
+    if ((rv.goals || []).length) h += '<div style="border:2px dashed #fcc419;border-radius:14px;padding:10px 14px;margin:12px 0"><div style="font-weight:800;font-size:18px">🎯 下週目標</div><ol style="margin:4px 0 0;padding-left:22px;font-size:16px">' + rv.goals.map(function(g0){ return "<li>" + esc(g0) + "</li>"; }).join("") + "</ol></div>";
+    if (rv.cheer) h += '<div style="text-align:center;font-size:18px;margin:10px 0 4px">🌟 ' + esc(rv.cheer) + "</div>";
+    if (at) h += '<div style="color:#868e96;font-size:13px;text-align:right">' + new Date(at).toLocaleString("zh-TW", {hour12: false}) + " 講評</div>";
+  }
+  h += '</div><div style="display:flex;gap:10px;margin-top:12px">' + (rv ? '<button id="wkRe" style="flex:1;background:#4c6ef5;color:#fff;border:0;border-radius:14px;font-size:17px;font-weight:800;padding:11px">🔄 重新講評</button>' : "") +
+    '<button id="wkX" style="flex:' + (rv ? "0 0 auto" : "1") + ';background:#495057;color:#fff;border:0;border-radius:14px;font-size:17px;font-weight:800;padding:11px 18px">關閉</button></div></div>';
+  p.innerHTML = h;
+  p.querySelector("#wkX").onclick = function(){ p.remove(); };
+  if (rv) p.querySelector("#wkRe").onclick = function(){ weekReview(true); };
+}
+
 // ── 雷達圖 ──
 function subjStat(sj){
   var wIdx = -1; WORLDS.forEach(function(w, i){ if (w.id === sj.world) wIdx = i; });
@@ -1026,7 +1182,9 @@ function renderRadar(){
   $("rsum").innerHTML = "<b>" + esc(kid.name) + " 的六科能力</b><div><span class=\"big\">" + all.toFixed(1) + '</span> / 5 顆星（做過的 ' + ready.length + " 科平均）</div>" +
     "<div>每一科的成績 = 這一科每次測驗拿到的星星平均（沒做過的關卡不算）</div><div>圓點越大 = 做得越多（完成的關卡和集到的心）</div>" +
     (low && ready.length > 1 ? "<div>👉 最需要加油：" + SUBJECTS[stats.indexOf(low)].emoji + " " + SUBJECTS[stats.indexOf(low)].name + "</div>" : "") +
+    '<button id="wkBtn" style="margin:8px 0 4px;background:#ffdb56;color:#3b2a00;border:0;border-radius:12px;font-size:17px;font-weight:800;padding:9px 16px;cursor:pointer">📝 本週檢討（AI 老師講評）</button>' +
     '<div style="opacity:.75;font-size:14px">' + (matchMedia("(hover:hover)").matches ? "滑鼠移到角上看說明，點下去到那一科的地圖" : "點一下角看說明，再點一次到那一科的地圖") + "</div>";
+  $("wkBtn").onclick = function(){ weekReview(false); };
   // 動畫：從上次的形狀長到新的形狀
   var from = radarShown.slice(), t0 = performance.now();
   cancelAnimationFrame(radarAnim);
@@ -1138,7 +1296,7 @@ function ui(){
   if (scm){   // 🏫 學校進度：家長看聯絡簿設定學校上到哪一單元
     var scs = schoolOf(lv.uid, w);
     h += '<div class="teacher" style="background:#eaf4ff;border-color:#b6d8ff;display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
-      (scs === "now" ? "📍 學校正在上這個單元" : scs === "done" ? "🏫 學校已經教過這個單元" : "🏫 學校還沒教到這裡（或還沒設定）") +
+      (scs === "now" ? "📍 學校正在上這個單元" : scs === "done" ? "🏫 學校已經教過這個單元" : scs === "lock" ? "🔒 學校還沒教到這裡，先不能玩，等學校上到再來" : "🏫 還沒設定學校進度") +
       '<button class="s" id="schSet" style="margin-left:auto">' + (scs === "now" ? "取消學校進度" : "📍 學校上到這裡") + "</button></div>";
   }
   if (lv.heartMax){
@@ -1172,9 +1330,12 @@ function ui(){
   h += lv.heartMax ? '<div class="rule">' + (lv.heartMax === 2 ? "Review 有 2 頁，每一頁跟讀平均 " + READ_PASS + " 星以上得 1 顆心，2 顆心過關。" : "每個單元 5 顆心：單字小考 1 顆（唸、寫都答對 " + VOC_PASS * 100 + "%）、對話／發音閱讀／歌曲跟讀各 1 顆（平均 " + READ_PASS + " 星以上）、作業小幫手訂正到全對 1 顆。4 顆心過關。") + "練習的點數在英文 App 已經給過了，這裡不重複給。</div>"
     : lv.eng ? '<div class="rule">星星來自英文口說練習（跟讀每句的星星、單字小考唸對寫對）。練習的點數在英文 App 已經給過了，這裡不重複給，也沒有寶箱。4 顆星以上過關。</div>'
     : '<div class="rule">點數：每答對 1 題、做完一次測驗都有點數（每個單元每天第一次）。星星獎勵（每個星等第一次拿到時給）：' + (tiers.filter(function(x){ return !/寶箱/.test(x); }).join("、") || "沒有") + "。</div>";
+  var lockNow = !w.eng && schoolOf(lv.uid, w) === "lock";
+  if (lockNow && !scm) h += '<div class="teacher" style="background:#f1f3f5;border-color:#ced4da">🔒 這一關包含學校還沒教到的單元，先不能玩</div>';
+  if (lockNow) h += '<button class="go" id="goQuiz" disabled style="background:#adb5bd;cursor:not-allowed">🔒 學校還沒教到，先不能玩</button>'; else
   h += '<button class="go" id="goQuiz">' + (lv.heartMax ? "🔤 去英文口說練習拿下一顆心：" : lv.eng ? "🔤 去英文口說練習：" : "✏️ 出發測驗：") + lv.tag + " " + esc(lv.name) + "</button>";
   $("panel").innerHTML = h;
-  $("goQuiz").onclick = function(){ startQuiz(lv); };
+  $("goQuiz").onclick = function(){ if (lockNow) return; startQuiz(lv); };
   if ($("schSet")) $("schSet").onclick = function(){ var now = schoolOf(lv.uid, w) === "now"; schoolSet(scm[1], now ? 0 : +scm[2]); toast(now ? "已取消學校進度" : "📍 已設定：學校正在上「" + lv.title + "」，前面的單元標成教過", 3000); refresh(); };
 }
 
@@ -1265,7 +1426,7 @@ function renderWorld(g, w, t, opt){
   w.edges.forEach(function(e){
     if (w.eng && !((w.levels[e[0]] || {}).uid && (w.levels[e[1]] || {}).uid)) return;   // 天空之城：沒有內容的空位不畫路
     var p = edgePts(w, e), gold = passed(e[0]) && passed(e[1]);
-    var sA = schoolOf((w.levels[e[0]] || {}).uid, w), sB = schoolOf((w.levels[e[1]] || {}).uid, w), sch = !gold && sA && sB && (sA === "done" || sB === "done");   // 🏫 學校教過的路段：藍色
+    var sA = schoolOf((w.levels[e[0]] || {}).uid, w), sB = schoolOf((w.levels[e[1]] || {}).uid, w), sch = !gold && sA && sB && sA !== "lock" && sB !== "lock" && (sA === "done" || sB === "done");   // 🏫 學校教過的路段：藍色
     g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (var q = 1; q < p.length; q++) g.lineTo(p[q][0], p[q][1]);
     g.setLineDash([]); g.lineWidth = sch ? 14 : 12; g.strokeStyle = gold ? "rgba(140,90,0,.4)" : sch ? "rgba(20,90,170,.5)" : "rgba(60,40,20,.28)"; g.stroke();
     g.setLineDash([1, 16]); g.lineDashOffset = -t * 12; g.lineWidth = 8; g.strokeStyle = gold ? "#ffd84d" : sch ? "#8fd0ff" : "#fffbe6"; g.stroke();
@@ -1280,16 +1441,17 @@ function renderWorld(g, w, t, opt){
     if (sel){ g.strokeStyle = "rgba(255,214,80," + (.55 + .35 * Math.sin(t * 4)) + ")"; g.lineWidth = 5; g.beginPath(); g.arc(0, -10, 29 + Math.sin(t * 4) * 3, 0, 7); g.stroke(); }
     g.shadowColor = "#12384c88"; g.shadowBlur = 5;
     if (lv.engSlot) g.globalAlpha = .55;
-    g.fillStyle = !lv.uid ? "#8a9cab" : ok ? "#38c970" : r ? "#ff9a3d" : "#2f8fd8";
+    var lk0 = !w.eng && schoolOf(lv.uid, w) === "lock";   // 🔒 學校還沒教到：大頭針變灰
+    g.fillStyle = !lv.uid || lk0 ? "#8a9cab" : ok ? "#38c970" : r ? "#ff9a3d" : "#2f8fd8";
     g.strokeStyle = "white"; g.lineWidth = 3;
     g.beginPath(); g.moveTo(0, 20); g.bezierCurveTo(-8, 7, -19, 0, -19, -10); g.arc(0, -10, 19, Math.PI, 0); g.bezierCurveTo(19, 0, 8, 7, 0, 20); g.fill(); g.stroke();
     g.shadowBlur = 0; g.fillStyle = "white"; g.textAlign = "center"; g.textBaseline = "middle";
-    var pin = ok ? "✓" : lv.uid ? (lv.tag.match(/\d+$/) || ["★"])[0] : lv.engSlot ? "+" : String(i + 1);
-    if (/-all$/.test(lv.uid || "")) pin = ok ? "✓" : "👑";
+    var pin = lk0 && !ok ? "🔒" : ok ? "✓" : lv.uid ? (lv.tag.match(/\d+$/) || ["★"])[0] : lv.engSlot ? "+" : String(i + 1);
+    if (/-all$/.test(lv.uid || "") && !lk0) pin = ok ? "✓" : "👑";
     if (/^e6a-/.test(lv.uid || "")) pin = ok ? "✓" : "🏫";
     g.font = "bold " + (pin.length > 1 ? 16 : 19) + "px system-ui"; g.fillText(pin, 0, -9);
     var sc0 = w.eng ? "" : schoolOf(lv.uid, w);
-    if (sc0){   // 🏫 學校進度：教過＝藍色小牌「🏫 教過」；正在上＝會跳的「📍 學校在上」
+    if (sc0 && sc0 !== "lock"){   // 🏫 學校進度：教過＝藍色小牌「🏫 教過」；正在上＝會跳的「📍 學校在上」
       var stx = sc0 === "now" ? "📍 學校在上" : "🏫 教過", sy0 = -10 + (sc0 === "now" ? Math.sin(t * 4) * 3 : 0);   // 放在大頭針左邊，不跟上面的愛心、別關的名牌擠
       g.font = "bold " + (sc0 === "now" ? 16 : 14) + "px system-ui"; var sw0 = g.measureText(stx).width + 16, sh0 = sc0 === "now" ? 26 : 22;
       if (sc0 === "now"){ g.strokeStyle = "rgba(40,140,255," + (.5 + .4 * Math.sin(t * 4)) + ")"; g.lineWidth = 4; g.beginPath(); g.arc(0, -10, 26 + Math.sin(t * 4) * 2, 0, 7); g.stroke(); }
