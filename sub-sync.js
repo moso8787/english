@@ -10,6 +10,7 @@
      subStats id = 名字           學習狀況統計（各主題最近分數、常犯的錯、每天題數）
      subPaidQ id = 名字           每一題拿過點的分數（做過的題目不再給點；2026-11-29）
      subSeen  id = 名字           每一題出過幾次（先出比較少看過的題目）
+     subTime  id = 名字           每天做測驗花的秒數 {"日期|裝置": 秒}（2026-11-29）
      subSet   id = starRules / rules / grades   家長設定（星星獎勵、及格標準、年級）
 
    什麼時候同步：打開頁面先抓雲端的、再傳這台改過的；過關、拿到星星／點數、錯題本、
@@ -26,7 +27,7 @@
     get: function(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
     set: function(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
   };
-  var KINDS = ["subMap", "subChest", "subWrong", "subWLog", "subStats", "subSet", "subPaidQ", "subSeen"];
+  var KINDS = ["subMap", "subChest", "subWrong", "subWLog", "subStats", "subSet", "subPaidQ", "subSeen", "subTime"];
   var SET_KEYS = {starRules: "subStarRules", rules: "subRules", grades: "subGrades"};
   function hsh(s){ var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h >>> 0) + ":" + s.length; }
   // 📱 新裝置一鍵設定：跟英文 App 同一種設定碼（網址後面帶 #setup=…），學習大冒險和學科測驗也認得
@@ -58,7 +59,7 @@
     Object.keys(wl).forEach(function(nm){ Object.keys(wl[nm] || {}).forEach(function(uid){ put("subWLog", nm + "|" + uid, wl[nm][uid]); }); });
     var s = store.get("mathStats", {});
     Object.keys(s).forEach(function(nm){ put("subStats", nm, s[nm]); });
-    [["subPaidQ", "subPaidQ"], ["subSeen", "subSeen"]].forEach(function(x){ var o = store.get(x[1], {}); Object.keys(o).forEach(function(nm){ put(x[0], nm, o[nm]); }); });
+    [["subPaidQ", "subPaidQ"], ["subSeen", "subSeen"], ["subTime", "subTime"]].forEach(function(x){ var o = store.get(x[1], {}); Object.keys(o).forEach(function(nm){ put(x[0], nm, o[nm]); }); });
     Object.keys(SET_KEYS).forEach(function(id){ var v = store.get(SET_KEYS[id], null); if (v != null) put("subSet", id, v); });
     return out;
   }
@@ -71,7 +72,7 @@
     else if (k === "subWLog"){ var wl = store.get("subWrongLog", {}); (wl[p[0]] = wl[p[0]] || {})[p.slice(1).join("|")] = d; store.set("subWrongLog", wl); }
     else if (k === "subStats"){ var s = store.get("mathStats", {}); s[id] = d; store.set("mathStats", s); }
     else if (k === "subSet" && SET_KEYS[id]) store.set(SET_KEYS[id], d);
-    else if (k === "subPaidQ" || k === "subSeen"){ var o = store.get(k, {}); o[id] = d; store.set(k, o); }
+    else if (k === "subPaidQ" || k === "subSeen" || k === "subTime"){ var o = store.get(k, {}); o[id] = d; store.set(k, o); }
   }
   // ── 兩邊都改過時怎麼合併 ──
   function mergeMap(a, b){
@@ -113,7 +114,7 @@
     if (k === "subStats") return mergeStats(local, remote);
     if (k === "subChest") return local || remote;
     if (k === "subWLog") return mergeWLog(local, remote);
-    if (k === "subPaidQ" || k === "subSeen"){ if (!local) return remote; if (!remote) return local; var o = Object.assign({}, remote); Object.keys(local).forEach(function(q){ o[q] = Math.max(o[q] || 0, local[q] || 0); }); return o; }
+    if (k === "subPaidQ" || k === "subSeen" || k === "subTime"){ if (!local) return remote; if (!remote) return local; var o = Object.assign({}, remote); Object.keys(local).forEach(function(q){ o[q] = Math.max(o[q] || 0, local[q] || 0); }); return o; }
     return localDirty ? local : remote;
   }
 
@@ -214,5 +215,12 @@
     var x = +((store.get("subRules", {}) || {}).dailyX); if (!(x >= 1 && x <= 5)) x = 1.5;
     return {subj: pick.subj, zh: pick.zh, x: x, counts: cnt, d: today};
   }
-  window.SubSync = {run: run, soon: soon, on: on, state: state, readers: readers, _merge: merge, daily: daily};
+  // ⏱ 做測驗花的時間：今天（0 點起）、本週（星期六 0 點起）
+  function quizTime(name){
+    var all = store.get("subTime", {}) || {}, nm = String(name || "").trim().toLowerCase(), key = Object.keys(all).filter(function(k){ return k.toLowerCase() === nm; })[0], rec = (key && all[key]) || {};
+    var now = new Date(); now.setHours(0, 0, 0, 0); var today = dk(now), ws = new Date(now); ws.setDate(ws.getDate() - ((ws.getDay() + 1) % 7)); var wk = dk(ws);
+    var d = 0, w = 0; Object.keys(rec).forEach(function(k){ var day = k.split("|")[0], v = +rec[k] || 0; if (day === today) d += v; if (day >= wk && day <= today) w += v; });
+    return {today: d, week: w, weekStart: wk};
+  }
+  window.SubSync = {quizTime: quizTime, run: run, soon: soon, on: on, state: state, readers: readers, _merge: merge, daily: daily};
 })();

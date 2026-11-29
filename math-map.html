@@ -471,6 +471,7 @@ function renderAcct(){
   // 🔥 今日挑戰科目（做最少的那一科點數加倍）、⚡ 60 秒口算挑戰（2026-11-29）
   try{
     var dI = window.SubSync && SubSync.daily ? SubSync.daily(kid.name, kidGrade()) : null;
+    h += '<div class="dbar"><span class="dch" id="clockBar" style="background:rgba(77,171,247,.18);border-color:#4dabf7">' + clockTxt() + "</span></div>";
     h += '<div class="dbar">' + (dI ? '<span class="dch">🔥 今日挑戰：' + dI.zh + "　點數 ×" + dI.x + "</span>" : "") +
       '<button class="bz" id="bzBtn">⚡ 60 秒口算挑戰</button>' + (window.ChestBag ? '<button class="bz" id="bagBtn" style="background:#7048e8">🎒 寶箱背包' + (function(){ var n = bagCount(); return n ? "（" + n + "）" : ""; })() + "</button>" : "") + "</div>";
   }catch(_){}
@@ -905,6 +906,14 @@ var cur = 0, hover = -1, z = 1, ox = 0, oy = 0, drag = null, flipping = false;
 function toast(t, ms){ var el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(function(){ el.classList.remove("show"); }, ms || 2800); }
 
 // 進來、切換小朋友、考完回來時：讀成績，有新的講評就提示
+// 📅 今天日期時間＋⏱ 今天／本週做測驗花的時間（本週從星期六 0 點算起；2026-11-29）
+function fmtDur(x){ x = Math.round(x || 0); var h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60); return h ? h + " 小時 " + m + " 分" : m ? m + " 分" : (x ? x + " 秒" : "0 分"); }
+function clockTxt(){
+  var d = new Date(), wd = "日一二三四五六".charAt(d.getDay()), hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
+  var t = window.SubSync && SubSync.quizTime && kid ? SubSync.quizTime(kid.name) : null;
+  return "📅 " + (d.getMonth() + 1) + "/" + d.getDate() + "（" + wd + "）" + hh + ":" + mm + (t ? "　⏱ 今天做測驗 " + fmtDur(t.today) + "・本週（星期六起）" + fmtDur(t.week) : "");
+}
+setInterval(function(){ var c = document.getElementById("clockBar"); if (c) c.textContent = clockTxt(); }, 15000);
 function mathQ(){ var v = +((store.get("subRules", {}) || {}).mapQMath); return v >= 5 && v <= 20 ? Math.round(v) : 10; }
 function kidGrade(){ return +gradeOf(kid) || 6; }
 function gradeLevels(){

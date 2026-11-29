@@ -249,6 +249,7 @@
     <div class="row" style="justify-content:space-between">
       <span class="pill" id="qCount"></span>
       <span class="muted" id="qTopic"></span>
+      <span class="pill" id="qTime" style="background:#eef3ff;color:#364fc7">⏱ 0:00</span>
     </div>
     <div class="bar"><i id="qBar"></i></div>
     <div class="dots" id="qDots"></div>
@@ -1467,6 +1468,14 @@
     var w = (wrongBook[wbKey()] || []).length;
     $("wrongNote").textContent = w ? "📌 之前錯的 " + w + " 題，這次會優先再出現" : "";
     $("startBtn").textContent = "✏️ 開始 " + qCount() + " 題";
+    var rsm = resumeGet(), rb = $("resumeBtn");
+    if (!rb){ rb = document.createElement("button"); rb.id = "resumeBtn"; rb.className = "btn"; rb.style.cssText = "flex:1 1 100%;background:#2f9e44;margin-bottom:8px"; $("startBtn").parentNode.insertBefore(rb, $("startBtn")); }
+    if (rsm){
+      var dn = rsm.res.filter(function(e){ return e && e.done; }).length;
+      rb.textContent = "▶️ 繼續上次（已經做了 " + dn + " / " + rsm.qs.length + " 題，用了 " + fmtSec(rsm.sec) + "）"; rb.classList.remove("hide");
+      rb.onclick = function(){ resumeStart(rsm); };
+      $("startBtn").textContent = "🔄 重新開始 " + qCount() + " 題";
+    } else rb.classList.add("hide");
     var got = earnedToday(), need = needScore(qCount());
     var dI = dailyInfo(), dM = dailyMul(u.subject);
     $("ruleNote").textContent = (dM > 1 ? "🔥 今天的挑戰科目是" + u.subjName + "：點數 ×" + dM + "！\n" : dI ? "🔥 今天的挑戰科目是" + dI.zh + "（點數 ×" + rnum("dailyX", 1.5, 1, 5) + "）\n" : "") +
@@ -1535,7 +1544,52 @@
 
   function startQuiz(qs, isAI){
     cur.qs = qs; cur.i = 0; cur.score = 0; cur.wrong = []; cur.ai = !!isAI; cur.res = []; cur.token = Date.now(); cur.waiting = null; cur.gain = 0; cur.appeals = 0; cur.payScore = 0; cur.pend = {};
-    show("quiz"); renderQ();
+    cur.sec = 0; cur.levelSaved = false; resumeClear();
+    show("quiz"); tStart(); renderQ();
+  }
+  // ── ⏱ 作答時間（2026-11-29 家長）：只算畫面開著的時間；同時記到 subTime[名字小寫]["日期|裝置"]（地圖算今天、本週測驗花多少時間）──
+  var DEV = store.get("subDev", "") || (function(){ var d = Math.random().toString(36).slice(2, 8); store.set("subDev", d); return d; })();
+  function fmtSec(x){ x = Math.round(x || 0); var h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sec = x % 60; return h ? h + " 小時 " + m + " 分" : m ? m + " 分 " + sec + " 秒" : sec + " 秒"; }
+  function timeAdd(sec){
+    if (!(sec > 0) || !cur.kid) return;
+    var all = store.get("subTime", {}), k = nameKey(kidName()), key = today() + "|" + DEV; all[k] = all[k] || {};
+    all[k][key] = Math.round((all[k][key] || 0) + sec); store.set("subTime", all); syncSoon();
+  }
+  function tStart(){ if (!cur.tRun) cur.tRun = Date.now(); }
+  function tStop(){ if (cur.tRun){ var d = (Date.now() - cur.tRun) / 1000; cur.tRun = 0; if (d > 0 && d < 3 * 3600){ cur.sec = (cur.sec || 0) + d; timeAdd(d); } } }
+  function tNow(){ return (cur.sec || 0) + (cur.tRun ? (Date.now() - cur.tRun) / 1000 : 0); }
+  setInterval(function(){
+    if ($("quiz").classList.contains("hide")) return;
+    var x = Math.floor(tNow()), m = Math.floor(x / 60), sc = x % 60; $("qTime").textContent = "⏱ " + m + ":" + (sc < 10 ? "0" : "") + sc;
+    if (cur.tRun && Date.now() - cur.tRun > 60000){ tStop(); tStart(); }   // 每分鐘記一次，關掉頁面也不會少算太多
+  }, 1000);
+  document.addEventListener("visibilitychange", function(){
+    if ($("quiz").classList.contains("hide")) return;
+    if (document.hidden){ tStop(); resumeSave(); } else tStart();
+  });
+  addEventListener("pagehide", function(){ if (!$("quiz").classList.contains("hide")){ tStop(); resumeSave(); } });
+  // ── ▶️ 中斷後繼續（2026-11-29 家長）：作答到一半離開，回來可以從斷掉的那題繼續 ──
+  function resumeKey(){ return cur.unit ? cur.unit.id + "|" + (cur.scope || "all") : ""; }
+  function resumeAll(){ return store.get("subResume", {}); }
+  function resumeGet(){ var r = (resumeAll()[nameKey(kidName())] || {})[resumeKey()]; return r && Date.now() - r.at < 7 * 864e5 ? r : null; }
+  function resumeClear(){ var a = resumeAll(), k = nameKey(kidName()); if (a[k] && a[k][resumeKey()]){ delete a[k][resumeKey()]; store.set("subResume", a); } }
+  function resumeSave(){
+    if (!cur.unit || !cur.qs || !cur.qs.length || cur.ai) return;
+    var done = cur.res.filter(function(e){ return e && e.done; }).length; if (!done) return;
+    var a = resumeAll(), k = nameKey(kidName()); a[k] = a[k] || {};
+    a[k][resumeKey()] = {at: Date.now(), qs: cur.qs, i: cur.i, sec: Math.round(tNow()), score: cur.score, payScore: cur.payScore || 0, pend: cur.pend || {},
+      res: cur.res.map(function(e){ return e && e.done ? {done: true, sc: e.sc, pick: e.pick, chk: e.chk, r: e.r, err: e.err, w: e.w} : null; }),
+      wrong: cur.wrong.map(function(x){ var o = Object.assign({}, x); o.qi = cur.qs.indexOf(x.q); delete o.q; delete o.img; return o; })};
+    try{ store.set("subResume", a); }catch(_){}
+  }
+  function resumeStart(r){
+    cur.qs = r.qs; cur.score = r.score || 0; cur.ai = false; cur.token = Date.now(); cur.waiting = null; cur.gain = 0; cur.appeals = 0; cur.payScore = r.payScore || 0; cur.pend = r.pend || {}; cur.levelSaved = false;
+    cur.res = (r.res || []).map(function(e, i){ return e ? Object.assign({}, e, {q: cur.qs[i]}) : undefined; });
+    cur.wrong = (r.wrong || []).filter(function(x){ return x.qi >= 0; }).map(function(x){ var o = Object.assign({}, x, {q: cur.qs[x.qi]}); delete o.qi; return o; });
+    cur.sec = r.sec || 0; cur.tRun = 0;
+    cur.i = 0; while (cur.i < cur.qs.length && cur.res[cur.i] && cur.res[cur.i].done) cur.i++;
+    if (cur.i >= cur.qs.length){ resumeClear(); show("quiz"); finish(); return; }
+    show("quiz"); tStart(); renderQ();
   }
 
   // ── 圖（扇形、圓）──
@@ -1879,8 +1933,8 @@
     $("nextBtn").textContent = cur.i + 1 < cur.qs.length ? "下一題 →" : "看結果 🎉";
     $("nextBtn").classList.remove("hide");
   }
-  $("nextBtn").onclick = function(){ cur.i++; if (cur.i < cur.qs.length) renderQ(); else finish(); };
-  $("quitBtn").onclick = function(){ if (confirm("確定要放棄嗎？這次不會算分。")) renderUnit(); };
+  $("nextBtn").onclick = function(){ resumeSave(); do { cur.i++; } while (cur.i < cur.qs.length && cur.res[cur.i] && cur.res[cur.i].done); if (cur.i < cur.qs.length) renderQ(); else finish(); };
+  $("quitBtn").onclick = function(){ if (confirm("確定要放棄嗎？這次不會算分。")){ tStop(); resumeClear(); renderUnit(); } };
 
   // ── 數學答案比對 ──
   function gcd(a, b){ a = Math.abs(a); b = Math.abs(b); while (b){ var t = a % b; a = b; b = t; } return a || 1; }
@@ -2188,6 +2242,7 @@
   function earnedToday(){ var b = refBase(); return earned[b + ":q"] || 0; }
 
   function finish(){
+    tStop(); resumeClear();
     var pend = cur.res.filter(function(e){ return e && !e.done; });
     if (pend.length){
       show("result");
@@ -2217,7 +2272,7 @@
     var n = cur.qs.length, s = Math.round(cur.score * 10) / 10, need = needScore(n), isMath = cur.unit.subject === "math";
     $("qBar").style.width = "100%";
     $("rEmoji").textContent = s >= n ? "🏆" : s >= need ? "🎉" : s >= n / 2 ? "💪" : "📖";
-    $("rScore").textContent = isMath ? "得分 " + s + " / " + n : "答對 " + s + " / " + n + " 題";
+    $("rScore").textContent = (isMath ? "得分 " + s + " / " + n : "答對 " + s + " / " + n + " 題") + "　⏱ 用了 " + fmtSec(cur.sec);
     var gain = [], base = refBase(), emo = SUBJ_EMOJI[cur.unit.subject] || "📚",
         why = cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」" + (isMath ? "得分 " : "答對 ") + s + "/" + n;
     // 每題給點：每個單元每天只有「第一次考完」給點（點數 = 得分 × 每題點數）；申訴成功分數變高時補差額
@@ -2305,9 +2360,9 @@
     var old = m[key] && m[key].hist ? m[key] : {best:0, paid:0, chest:false, hist:[]};
     if (!cur.levelSaved){ cur.prevBest = old.best || 0; cur.prevHearts = heartsOf(old); }
     var hist = old.hist.slice(); if (cur.levelSaved) hist.pop();
-    hist.push({d: today(), st: rv.stars, s: s, n: n, t: Date.now()});
+    hist.push({d: today(), st: rv.stars, s: s, n: n, t: Date.now(), sec: Math.round(cur.sec || 0)});   // sec：這次作答花幾秒
     var rec = {best: Math.max(cur.prevBest, rv.stars), paid: old.paid || 0, chest: !!old.chest, hist: hist.slice(-20),
-      last: {d: today(), st: rv.stars, s: s, n: n, comment: rv.comment, good: rv.good, focus: rv.focus, t: Date.now()}};
+      last: {d: today(), st: rv.stars, s: s, n: n, comment: rv.comment, good: rv.good, focus: rv.focus, t: Date.now(), sec: Math.round(cur.sec || 0)}};
     // 集心：4 顆星以上得 1 顆心；集滿 10 顆後再拿到黃心，把最前面的紅心升級
     var H = cur.prevHearts.slice(), col = n && s / n >= YELLOW ? "y" : "r", heart = "";
     if (rv.stars >= 4){
@@ -2488,6 +2543,7 @@
   function bzEnd(){
     BZ.done = true; clearTimeout(BZ.timer);
     var r = bzKid(), nk = nameKey(r.name), d = today(), L = (bzLog[nk] = bzLog[nk] || {}), rec = L[d] = L[d] || {best: 0, runs: 0};
+    timeAdd(60);   // 口算 60 秒也算進測驗時間
     var newBest = BZ.n > rec.best; rec.best = Math.max(rec.best, BZ.n); rec.runs++; store.set("subBlitz", bzLog);
     var mul = dailyMul("math"), raw = r1((BZ.n * rnum("blitzPt", 0.05, 0, 5) + BZ.bonus * rnum("blitzCombo", 0.1, 0, 5)) * mul);
     var key = bzKey(), got = +earned[key] || 0, cap = rnum("blitzCap", 1, 0, 100), amt = r1(Math.max(0, Math.min(raw, cap - got)));
