@@ -11,6 +11,7 @@
      subPaidQ id = 名字           每一題拿過點的分數（做過的題目不再給點；2026-11-29）
      subSeen  id = 名字           每一題出過幾次（先出比較少看過的題目）
      subTime  id = 名字           每天做測驗花的秒數 {"日期|裝置": 秒}（2026-11-29）
+     subSchool id = 名字          學校進度 {前綴: 正在上第幾單元}（地圖上標「🏫 教過」「📍 學校在上」；2026-11-29）
      subSet   id = starRules / rules / grades   家長設定（星星獎勵、及格標準、年級）
 
    什麼時候同步：打開頁面先抓雲端的、再傳這台改過的；過關、拿到星星／點數、錯題本、
@@ -27,7 +28,7 @@
     get: function(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
     set: function(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
   };
-  var KINDS = ["subMap", "subChest", "subWrong", "subWLog", "subStats", "subSet", "subPaidQ", "subSeen", "subTime"];
+  var KINDS = ["subMap", "subChest", "subWrong", "subWLog", "subStats", "subSet", "subPaidQ", "subSeen", "subTime", "subSchool"];
   var SET_KEYS = {starRules: "subStarRules", rules: "subRules", grades: "subGrades"};
   function hsh(s){ var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h >>> 0) + ":" + s.length; }
   // 📱 新裝置一鍵設定：跟英文 App 同一種設定碼（網址後面帶 #setup=…），學習大冒險和學科測驗也認得
@@ -59,7 +60,7 @@
     Object.keys(wl).forEach(function(nm){ Object.keys(wl[nm] || {}).forEach(function(uid){ put("subWLog", nm + "|" + uid, wl[nm][uid]); }); });
     var s = store.get("mathStats", {});
     Object.keys(s).forEach(function(nm){ put("subStats", nm, s[nm]); });
-    [["subPaidQ", "subPaidQ"], ["subSeen", "subSeen"], ["subTime", "subTime"]].forEach(function(x){ var o = store.get(x[1], {}); Object.keys(o).forEach(function(nm){ put(x[0], nm, o[nm]); }); });
+    [["subPaidQ", "subPaidQ"], ["subSeen", "subSeen"], ["subTime", "subTime"], ["subSchool", "subSchool"]].forEach(function(x){ var o = store.get(x[1], {}); Object.keys(o).forEach(function(nm){ put(x[0], nm, o[nm]); }); });
     Object.keys(SET_KEYS).forEach(function(id){ var v = store.get(SET_KEYS[id], null); if (v != null) put("subSet", id, v); });
     return out;
   }
@@ -72,7 +73,7 @@
     else if (k === "subWLog"){ var wl = store.get("subWrongLog", {}); (wl[p[0]] = wl[p[0]] || {})[p.slice(1).join("|")] = d; store.set("subWrongLog", wl); }
     else if (k === "subStats"){ var s = store.get("mathStats", {}); s[id] = d; store.set("mathStats", s); }
     else if (k === "subSet" && SET_KEYS[id]) store.set(SET_KEYS[id], d);
-    else if (k === "subPaidQ" || k === "subSeen" || k === "subTime"){ var o = store.get(k, {}); o[id] = d; store.set(k, o); }
+    else if (k === "subPaidQ" || k === "subSeen" || k === "subTime" || k === "subSchool"){ var o = store.get(k, {}); o[id] = d; store.set(k, o); }
   }
   // ── 兩邊都改過時怎麼合併 ──
   function mergeMap(a, b){

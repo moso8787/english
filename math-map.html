@@ -853,6 +853,26 @@ function engRec(uid){
 var mapData = {};
 function load(){ mapData = store.get("subMap", {}); }
 function recU(uid){ if (uid && uid.indexOf("eng:") === 0) return engRec(uid); var r = uid && (mapData[nameKey(kid.name)] || {})[uid]; return r && r.hist ? r : null; }
+// ── 🏫 學校進度（2026-11-29）：subSchool[名字][前綴] = 學校正在上第幾單元，例如 {m6a: 6, c6a: 3}
+// 比它小的單元＝學校教過（地圖上標「🏫 教過」、路線變藍），等於它＝「📍 學校在上」
+var SCHOOL_DEF = {yuna: {m6a: 6, c6a: 3}};   // 依 11/19～11/26 聯絡簿：數學第五單元後測完、開始第六單元；國語第八課（參、問題解決）
+function schoolProg(){ var a = store.get("subSchool", {}), k = nameKey(kid.name); return a[k] || SCHOOL_DEF[k] || {}; }
+function schoolSet(pre, n){
+  var a = store.get("subSchool", {}), k = nameKey(kid.name), o = a[k] = Object.assign({}, a[k] || SCHOOL_DEF[k] || {});
+  if (n) o[pre] = n; else delete o[pre];
+  store.set("subSchool", a); if (window.SubSync && SubSync.soon) try{ SubSync.soon(1000); }catch(_){}
+}
+// 回傳 "done"（學校教過）、"now"（學校正在上）或 ""；綜合複習關：範圍內的單元都教過才算教過
+function schoolOf(uid, w){
+  var m = /^([a-z]\d[a-z])-(\d+|r\d|all)$/.exec(uid || ""); if (!m) return "";
+  var cur = +schoolProg()[m[1]]; if (!cur) return "";
+  if (/^\d+$/.test(m[2])){ var n = +m[2]; return n < cur ? "done" : n === cur ? "now" : ""; }
+  if (m[2] === "all" || !w) return "";
+  var L = w.levels, i = L.map(function(l){ return l.uid; }).indexOf(uid), us = [];
+  for (var j = i - 1; j >= 0 && L[j].uid && !L[j].review; j--) us.push(L[j].uid);
+  if (!us.length) return "";
+  return us.every(function(u){ return schoolOf(u) === "done"; }) ? "done" : "";
+}
 function bestU(uid){ var r = recU(uid); return r ? (r.max && r.max !== 5 ? (r.pass ? 5 : Math.floor((r.best || 0) * 5 / r.max)) : r.best || 0) : 0; }
 // 學科關卡：累積 PASS_N 次 4 顆星以上才過關（2026-11-28）；英文關卡照原本（心／星數）
 // 2026-11-28 改成「集心」：每做一次測驗拿到 4 顆星以上得 1 顆心（答對 90% 以上是黃心，其他紅心），最多 10 顆。
@@ -1112,6 +1132,13 @@ function ui(){
   }
   var r = recU(lv.uid), b = bestU(lv.uid), ru = rules();
   h = '<div class="sub">' + w.emoji + " " + w.name + "</div><h2><span class=\"tagp\">" + lv.tag + "</span> " + esc(lv.title) + "</h2>";
+  var scm = !w.eng && /^([a-z]\d[a-z])-(\d+)$/.exec(lv.uid || "");
+  if (scm){   // 🏫 學校進度：家長看聯絡簿設定學校上到哪一單元
+    var scs = schoolOf(lv.uid, w);
+    h += '<div class="teacher" style="background:#eaf4ff;border-color:#b6d8ff;display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
+      (scs === "now" ? "📍 學校正在上這個單元" : scs === "done" ? "🏫 學校已經教過這個單元" : "🏫 學校還沒教到這裡（或還沒設定）") +
+      '<button class="s" id="schSet" style="margin-left:auto">' + (scs === "now" ? "取消學校進度" : "📍 學校上到這裡") + "</button></div>";
+  }
   if (lv.heartMax){
     var hm = lv.heartMax, hg = r ? r.best : 0, need2 = hm === 2 ? 2 : PASS;
     h += '<div class="stars" style="color:#ff5c7a">' + starHTML(hg, hm, "♥") + ' <span class="cnt">' + hg + " / " + hm + " 顆心" + (hg >= need2 ? "　✅ 過關" : "　拿到 " + need2 + " 顆心過關") + "</span></div>";
@@ -1146,6 +1173,7 @@ function ui(){
   h += '<button class="go" id="goQuiz">' + (lv.heartMax ? "🔤 去英文口說練習拿下一顆心：" : lv.eng ? "🔤 去英文口說練習：" : "✏️ 出發測驗：") + lv.tag + " " + esc(lv.name) + "</button>";
   $("panel").innerHTML = h;
   $("goQuiz").onclick = function(){ startQuiz(lv); };
+  if ($("schSet")) $("schSet").onclick = function(){ var now = schoolOf(lv.uid, w) === "now"; schoolSet(scm[1], now ? 0 : +scm[2]); toast(now ? "已取消學校進度" : "📍 已設定：學校正在上「" + lv.title + "」，前面的單元標成教過", 3000); refresh(); };
 }
 
 // ════════ 畫圖 ════════
@@ -1235,9 +1263,10 @@ function renderWorld(g, w, t, opt){
   w.edges.forEach(function(e){
     if (w.eng && !((w.levels[e[0]] || {}).uid && (w.levels[e[1]] || {}).uid)) return;   // 天空之城：沒有內容的空位不畫路
     var p = edgePts(w, e), gold = passed(e[0]) && passed(e[1]);
+    var sA = schoolOf((w.levels[e[0]] || {}).uid, w), sB = schoolOf((w.levels[e[1]] || {}).uid, w), sch = !gold && sA && sB && (sA === "done" || sB === "done");   // 🏫 學校教過的路段：藍色
     g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (var q = 1; q < p.length; q++) g.lineTo(p[q][0], p[q][1]);
-    g.setLineDash([]); g.lineWidth = 12; g.strokeStyle = gold ? "rgba(140,90,0,.4)" : "rgba(60,40,20,.28)"; g.stroke();
-    g.setLineDash([1, 16]); g.lineDashOffset = -t * 12; g.lineWidth = 8; g.strokeStyle = gold ? "#ffd84d" : "#fffbe6"; g.stroke();
+    g.setLineDash([]); g.lineWidth = sch ? 14 : 12; g.strokeStyle = gold ? "rgba(140,90,0,.4)" : sch ? "rgba(20,90,170,.5)" : "rgba(60,40,20,.28)"; g.stroke();
+    g.setLineDash([1, 16]); g.lineDashOffset = -t * 12; g.lineWidth = 8; g.strokeStyle = gold ? "#ffd84d" : sch ? "#8fd0ff" : "#fffbe6"; g.stroke();
   });
   g.restore();
   // 關卡（名牌和星星先記下來，最後才畫，才不會被寶箱蓋住）
@@ -1257,6 +1286,15 @@ function renderWorld(g, w, t, opt){
     if (/-all$/.test(lv.uid || "")) pin = ok ? "✓" : "👑";
     if (/^e6a-/.test(lv.uid || "")) pin = ok ? "✓" : "🏫";
     g.font = "bold " + (pin.length > 1 ? 16 : 19) + "px system-ui"; g.fillText(pin, 0, -9);
+    var sc0 = w.eng ? "" : schoolOf(lv.uid, w);
+    if (sc0){   // 🏫 學校進度：教過＝藍色小牌「🏫 教過」；正在上＝會跳的「📍 學校在上」
+      var stx = sc0 === "now" ? "📍 學校在上" : "🏫 教過", sy0 = -10 + (sc0 === "now" ? Math.sin(t * 4) * 3 : 0);   // 放在大頭針左邊，不跟上面的愛心、別關的名牌擠
+      g.font = "bold " + (sc0 === "now" ? 16 : 14) + "px system-ui"; var sw0 = g.measureText(stx).width + 16, sh0 = sc0 === "now" ? 26 : 22;
+      if (sc0 === "now"){ g.strokeStyle = "rgba(40,140,255," + (.5 + .4 * Math.sin(t * 4)) + ")"; g.lineWidth = 4; g.beginPath(); g.arc(0, -10, 26 + Math.sin(t * 4) * 2, 0, 7); g.stroke(); }
+      var sx0 = -(24 + sw0 / 2);
+      g.fillStyle = sc0 === "now" ? "#1e7be0" : "rgba(30,110,190,.88)"; rr(g, sx0 - sw0 / 2, sy0 - sh0 / 2, sw0, sh0, sh0 / 2); g.fill();
+      g.fillStyle = "white"; g.fillText(stx, sx0, sy0 + 1);
+    }
     if (lv.uid) labels.push({x: x, y: yy, lv: lv, b: lv.heartMax ? (r ? r.best : 0) : b, sel: sel});
     g.restore();
     if (lv.uid && !w.eng){   // 天空之城（英文）不放寶箱；學科關卡：綠寶箱（5 顆心）、藍寶箱（10 顆心）
