@@ -127,7 +127,7 @@ button.kid.on{border-color:#ffdb56;background:rgba(255,255,255,.28)}
 .radar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:rgba(255,255,255,.1);border-radius:18px;padding:10px 14px;margin:0 0 12px;position:relative}
 .radar svg{width:min(100%,440px);height:auto;display:block;flex:0 0 auto;margin:auto}
 .radar .vx{cursor:pointer}
-.radar .vx:hover .dot,.radar .vx.on .dot{r:11}
+.radar .vx:hover .dot,.radar .vx.on .dot{stroke-width:4.5}
 .radar .badge{transition:transform .2s;transform-box:fill-box;transform-origin:center}
 .radar .vx:hover .badge,.radar .vx.on .badge{transform:scale(1.15)}
 .rsum{flex:1 1 220px;font-weight:500;font-size:16px;line-height:1.6}
@@ -167,7 +167,7 @@ small{display:block;color:rgba(255,255,255,.8);font-weight:500;font-size:15px;ma
 <main>
   <header><h1>🗺️ 學習大冒險</h1><div class="kids" id="kids"></div></header>
   <div class="setup" id="setupCard" style="display:none"></div>
-  <div class="radar" id="radar"><svg id="radarSvg" viewBox="0 0 460 400" aria-label="六科能力雷達圖"></svg><div class="rsum" id="rsum"></div><div class="rtip" id="rtip"></div></div>
+  <div class="radar" id="radar"><svg id="radarSvg" viewBox="0 0 460 428" aria-label="六科能力雷達圖"></svg><div class="rsum" id="rsum"></div><div class="rtip" id="rtip"></div></div>
   <div class="nav">
     <button class="arrow" id="prev" aria-label="上一個世界">◀</button>
     <div class="wtitle"><span class="wicon" id="wIcon"></span><b id="wName"></b><span id="wSub"></span><div class="dots" id="dots"></div></div>
@@ -907,17 +907,26 @@ function renderKids(){ renderAcct(); acctFetch(!renderKids.done); renderKids.don
 function subjStat(sj){
   var wIdx = -1; WORLDS.forEach(function(w, i){ if (w.id === sj.world) wIdx = i; });
   var w = WORLDS[wIdx], L = w ? w.levels.filter(function(l){ return l.uid; }) : [];
-  var st = {w: wIdx, world: w, n: L.length, avg: 0, pass: 0, tried: 0, best: null, worst: null, last: null};
+  // 2026-11-29 家長：成績＝這一科每一次測驗的星數平均（沒做過的關卡不算）；進度另外算：完成幾關、幾顆心，進度越多雷達圖的圓點越大
+  var st = {w: wIdx, world: w, n: L.length, avg: 0, tests: 0, pass: 0, tried: 0, hearts: 0, heartsMax: 0, prog: 0, best: null, worst: null, last: null};
   if (!L.length) return st;
   var sum = 0;
   L.forEach(function(l){
-    var r = recU(l.uid), b = bestU(l.uid); sum += b; if (passU(l.uid)) st.pass++;
+    var r = recU(l.uid), b = bestU(l.uid); if (passU(l.uid)) st.pass++;
+    if (l.uid.indexOf("eng:") === 0){   // 英文單元：心數換成 5 顆星的分數
+      var mx = (r && r.max) || l.heartMax || 5; st.heartsMax += mx;
+      if (r){ sum += Math.min(5, (r.best || 0) / mx * 5); st.tests++; st.hearts += Math.min(r.best || 0, mx); }
+    } else {
+      st.heartsMax += l.heartMax || HEART_N;
+      if (r){ (r.hist || []).forEach(function(h){ if (h && h.st != null){ sum += Math.max(0, Math.min(5, +h.st || 0)); st.tests++; } }); st.hearts += heartsU(l.uid).length; }
+    }
     if (r){ st.tried++;
       if (!st.best || b > st.best.b) st.best = {l: l, b: b};
       if (!st.worst || b < st.worst.b) st.worst = {l: l, b: b};
       if (!st.last || r.last.d >= st.last.d) st.last = {l: l, r: r}; }
   });
-  st.avg = sum / L.length;
+  st.avg = st.tests ? sum / st.tests : 0;
+  st.prog = st.heartsMax ? st.hearts / st.heartsMax : 0;
   return st;
 }
 var radarAnim = null, radarShown = [0,0,0,0,0,0], tipFor = -1;
@@ -935,9 +944,11 @@ function renderRadar(){
     var s = stats[i], lp = rpt(i, 6.65), ready_ = s.n > 0, B = 64;
     h += '<g class="vx" data-i="' + i + '">';
     h += '<circle cx="' + lp[0] + '" cy="' + lp[1] + '" r="40" fill="transparent"/>';
-    h += '<circle class="dot" id="rDot' + i + '" r="8" fill="' + (ready_ ? sj.color : "#8a9cab") + '" stroke="#fff" stroke-width="2.5"/>';
+    var dr = ready_ ? Math.round(7 + 15 * Math.sqrt(s.prog)) : 7;   // 做得越多，圓點越大
+    h += '<circle class="dot" id="rDot' + i + '" r="' + dr + '" style="r:' + dr + 'px" fill="' + (ready_ ? sj.color : "#8a9cab") + '" stroke="#fff" stroke-width="2.5"/>';
     h += '<image class="badge" href="' + sj.icon + '" x="' + (lp[0] - B / 2) + '" y="' + (lp[1] - B / 2 - 6) + '" width="' + B + '" height="' + B + '"' + (ready_ ? "" : ' style="opacity:.5;filter:grayscale(.85)"') + '/>';
-    h += '<text x="' + lp[0] + '" y="' + (lp[1] + B / 2 + 8) + '" text-anchor="middle" fill="' + (ready_ ? "#ffdb56" : "rgba(255,255,255,.6)") + '" font-size="14" font-weight="800" style="paint-order:stroke" stroke="rgba(0,0,0,.35)" stroke-width="3">' + (ready_ ? "★ " + s.avg.toFixed(1) + " / 5" : "準備中") + "</text>";
+    h += '<text x="' + lp[0] + '" y="' + (lp[1] + B / 2 + 8) + '" text-anchor="middle" fill="' + (ready_ ? "#ffdb56" : "rgba(255,255,255,.6)") + '" font-size="14" font-weight="800" style="paint-order:stroke" stroke="rgba(0,0,0,.35)" stroke-width="3">' + (ready_ ? "★ " + (s.tests ? s.avg.toFixed(1) : "–") + " / 5" : "準備中") + "</text>";
+    if (ready_) h += '<text x="' + lp[0] + '" y="' + (lp[1] + B / 2 + 25) + '" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12" font-weight="700" style="paint-order:stroke" stroke="rgba(0,0,0,.35)" stroke-width="3">完成 ' + s.pass + "/" + s.n + " 關・❤️ " + s.hearts + "/" + s.heartsMax + "</text>";
     h += "</g>";
   });
   svg.innerHTML = h;
@@ -951,10 +962,10 @@ function renderRadar(){
     });
   });
   // 總結
-  var ready = stats.filter(function(s){ return s.n; }), all = ready.reduce(function(a, s){ return a + s.avg; }, 0) / Math.max(1, ready.length);
+  var ready = stats.filter(function(s){ return s.n && s.tests; }), all = ready.reduce(function(a, s){ return a + s.avg; }, 0) / Math.max(1, ready.length);
   var low = ready.slice().sort(function(a, b){ return a.avg - b.avg; })[0];
-  $("rsum").innerHTML = "<b>" + esc(kid.name) + " 的六科能力</b><div><span class=\"big\">" + all.toFixed(1) + '</span> / 5 顆星（已開放 ' + ready.length + " 科的平均）</div>" +
-    "<div>六角形撐滿 = 每一科的每一關都拿到 5 顆星 ⭐</div>" +
+  $("rsum").innerHTML = "<b>" + esc(kid.name) + " 的六科能力</b><div><span class=\"big\">" + all.toFixed(1) + '</span> / 5 顆星（做過的 ' + ready.length + " 科平均）</div>" +
+    "<div>每一科的成績 = 這一科每次測驗拿到的星星平均（沒做過的關卡不算）</div><div>圓點越大 = 做得越多（完成的關卡和集到的心）</div>" +
     (low && ready.length > 1 ? "<div>👉 最需要加油：" + SUBJECTS[stats.indexOf(low)].emoji + " " + SUBJECTS[stats.indexOf(low)].name + "</div>" : "") +
     '<div style="opacity:.75;font-size:14px">' + (matchMedia("(hover:hover)").matches ? "滑鼠移到角上看說明，點下去到那一科的地圖" : "點一下角看說明，再點一次到那一科的地圖") + "</div>";
   // 動畫：從上次的形狀長到新的形狀
@@ -973,7 +984,8 @@ function showRtip(i, el){
   else {
     var n = Math.round(s.avg);
     h += '<div class="st">' + "★".repeat(n) + '<span style="color:#d9cbb6">' + "★".repeat(5 - n) + "</span> " + s.avg.toFixed(1) + " / 5</div>";
-    h += "<div>✅ 過關 " + s.pass + " / " + s.n + " 關・挑戰過 " + s.tried + " 關</div>";
+    h += "<div>📝 做過 " + s.tests + " 次測驗，平均 " + (s.tests ? s.avg.toFixed(1) : "0") + " 顆星</div>";
+    h += "<div>✅ 完成 " + s.pass + " / " + s.n + " 關・❤️ " + s.hearts + " / " + s.heartsMax + " 顆心・挑戰過 " + s.tried + " 關</div>";
     if (!s.tried) h += "<div>還沒開始挑戰，先從第 1 關試試看！</div>";
     else {
       if (s.best && s.best.b > 0) h += "<div>💪 最強：" + s.best.l.tag + " " + esc(s.best.l.name) + "（" + s.best.b + "★）</div>";
