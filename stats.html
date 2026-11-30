@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>📊 每週時間與點數統計</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#123c59;color:#fff;font:600 16px -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:980px;margin:auto;padding:12px 14px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:4px 2px 12px}
+h1{font-size:24px;margin:0}
+h2{font-size:19px;margin:0 0 10px}
+a.back,button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:8px 14px;min-height:42px;cursor:pointer;background:#ffdb56;color:#573d19;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button.ghost{background:rgba(255,255,255,.14);color:#fff}
+button.on{background:#ffdb56;color:#573d19}
+.card{background:rgba(0,0,0,.24);border-radius:18px;padding:16px;margin:0 0 14px;overflow-x:auto}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.muted{font-size:14px;font-weight:500;opacity:.78;line-height:1.6}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th,td{padding:8px 8px;border-bottom:1px solid rgba(255,255,255,.12);text-align:right;white-space:nowrap}
+th{font-size:13px;opacity:.75;font-weight:700}
+th:first-child,td:first-child{text-align:left}
+tr.sum td{font-weight:800;border-top:2px solid rgba(255,255,255,.3)}
+tr.sub td{opacity:.7;font-weight:500}
+td.rate{color:#ffdb56;font-weight:800}
+.bar{display:inline-block;height:10px;border-radius:0 4px 4px 0;background:#74c0fc;vertical-align:middle;margin-left:6px}
+td.barcell{text-align:left;width:22%}
+.trend td{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>📊 每週時間與點數統計</h1>
+    <div class="row"><a class="back" href="points.html">⚙️ 點數與設定</a><a class="back" href="math-map.html">🗺️ 學習大冒險</a></div>
+  </header>
+  <section class="card">
+    <div class="row" id="kidRow"></div>
+    <div class="row"><button class="ghost" id="prev">◀ 前一週</button><b id="wkLbl" style="min-width:220px;text-align:center"></b><button class="ghost" id="next">下一週 ▶</button><button class="ghost" id="reload">🔄 重新抓雲端</button></div>
+    <div class="muted" id="note">讀取中…</div>
+  </section>
+  <section class="card">
+    <h2>這一週每種測驗</h2>
+    <table id="tbl"></table>
+    <p class="muted">「每 1 點要花」＝花的分鐘 ÷ 拿到的點數，數字越大代表越難拿到點數。想讓某一種更划算就提高它的給點，想省預算就降低。<br>
+    時間只算畫面開著、真的在作答的時間：學科測驗從 11/29 開始記；英文 App 和「分科」從 11/30 開始記（之前的學科時間放在「未分科」）。寶箱、簽到、任務、家事、家長加點不算在測驗裡，另外列在下面。</p>
+  </section>
+  <section class="card">
+    <h2>最近 6 週「每 1 點要花幾分鐘」</h2>
+    <table id="trend" class="trend"></table>
+  </section>
+</main>
+<script src="sub-sync.js"></script>
+<script>
+(function(){
+  "use strict";
+  function get(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } }
+  var $ = function(id){ return document.getElementById(id); };
+  var CATS = [
+    ["math", "📐 數學（學科測驗）", "sub"], ["blitz", "⚡ 60 秒口算", "sub"], ["chi", "📖 國語", "sub"], ["sci", "🔬 自然", "sub"], ["soc", "🌏 社會", "sub"], ["eng", "🏫 學校英語", "sub"],
+    ["old", "❔ 未分科（11/30 以前的學科時間）", "sub"],
+    ["en-read", "📖 英文課本跟讀", "en"], ["en-vo", "🔤 英文單字小考", "en"], ["en-chat", "💬 英文對話練習", "en"], ["en-hw", "📝 英文作業小幫手", "en"], ["en-echo", "🔁 口說回音練習", "en"]
+  ];
+  var CAT_NAME = {}; CATS.forEach(function(c){ CAT_NAME[c[0]] = c[1]; });
+  var SUBJ = {math: 1, chi: 1, sci: 1, soc: 1, eng: 1};
+  // 點數紀錄 → 哪一種測驗（不是測驗的回傳 "x:種類"）
+  function catOf(r){
+    var ref = String(r.ref || ""), why = String(r.why || ""), m;
+    if (!(r.amt > 0)) return "";
+    if (/60 秒口算/.test(why)) return "blitz";
+    if (/^chest:/.test(ref) || /寶箱/.test(why)) return "x:🎁 寶箱";
+    if ((m = /^subq:[^:]*:([a-z]+):/.exec(ref)) && SUBJ[m[1]]) return m[1];
+    if ((m = /^sub:([a-z]+):/.exec(ref)) && SUBJ[m[1]]) return m[1];
+    if (/跟讀「|^完成「/.test(why)) return "en-read";
+    if (/唸對「|寫對「|單字「/.test(why)) return "en-vo";
+    if (/對話「/.test(why)) return "en-chat";
+    if (/檢查作業/.test(why)) return "en-hw";
+    if (/簽到/.test(why)) return "x:📅 簽到";
+    if (/任務/.test(why)) return "x:🗓️ 任務";
+    if (/家事/.test(why)) return "x:🧹 家事";
+    if (/升到 Lv/.test(why)) return "x:⬆️ 升級獎勵";
+    return "x:🎁 其他（家長加點等）";
+  }
+  function dk(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  // 一週從星期六 0 點起算
+  function weekStart(off){ var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 1) % 7) - 7 * off); return d; }
+  function wkRange(off){ var a = weekStart(off), b = new Date(a); b.setDate(b.getDate() + 7); return {a: a, b: b, ka: dk(a), kb: dk(b)}; }
+  function readers(){ try{ return (window.SubSync && SubSync.readers()) || get("readers", []) || []; }catch(_){ return get("readers", []) || []; } }
+  var rows = [], rowsFull = false, kid = "all", off = 0;
+
+  function load(){
+    $("note").textContent = "讀取中…";
+    var url = get("ptCloudUrl", ""), key = get("ptCloudKey", "");
+    var p1 = window.SubSync && SubSync.on() ? Promise.resolve(SubSync.run()).catch(function(){}) : Promise.resolve();
+    var since = weekStart(6).getTime();
+    var p2 = !url || !key ? Promise.resolve(null) : fetch(url + (url.indexOf("?") >= 0 ? "&" : "?") + "key=" + encodeURIComponent(key) + "&rows=1&since=" + since + "&_=" + Date.now())
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j && j.ok && j.list){ rowsFull = true; return j.list; }
+        // 機器人還是舊版：只有最近 150 筆
+        return fetch(url + (url.indexOf("?") >= 0 ? "&" : "?") + "key=" + encodeURIComponent(key) + "&_=" + Date.now()).then(function(r){ return r.json(); }).then(function(j2){ rowsFull = false; return (j2 && j2.rows) || []; });
+      }).catch(function(){ return null; });
+    Promise.all([p1, p2]).then(function(x){
+      if (x[1]) rows = x[1];
+      else if (!url) rows = (get("points", []) || []).map(function(e){ var r = readers().filter(function(k){ return k.id === e.r; })[0]; return {t: e.t, name: r ? r.name : "", amt: e.amt, why: e.why, ref: e.ref}; });
+      render();
+    });
+  }
+  function kidRow(){
+    var b = $("kidRow"); b.innerHTML = "";
+    [{id: "all", name: "全部小朋友"}].concat(readers().map(function(r){ return {id: r.name.toLowerCase(), name: (r.avatar ? r.avatar + " " : "") + r.name}; })).forEach(function(k){
+      var x = document.createElement("button"); x.className = "ghost" + (kid === k.id ? " on" : ""); x.textContent = k.name; x.onclick = function(){ kid = k.id; render(); }; b.appendChild(x);
+    });
+  }
+  // 一週的 {類別: {sec, pts}}
+  function weekData(o){
+    var R = wkRange(o), out = {}, other = {};
+    function slot(c){ return out[c] = out[c] || {sec: 0, pts: 0}; }
+    var st = get("subTime", {}) || {};
+    Object.keys(st).forEach(function(nm){
+      if (kid !== "all" && nm.toLowerCase() !== kid) return;
+      Object.keys(st[nm] || {}).forEach(function(k){
+        var p = k.split("|"), d = p[0]; if (d < R.ka || d >= R.kb) return;
+        var c = p[2] || "old"; if (!CAT_NAME[c]) c = SUBJ[c] ? c : "old";
+        slot(c).sec += +st[nm][k] || 0;
+      });
+    });
+    rows.forEach(function(r){
+      if (!(r.t >= R.a.getTime() && r.t < R.b.getTime())) return;
+      if (kid !== "all" && String(r.name).toLowerCase() !== kid) return;
+      var c = catOf(r); if (!c) return;
+      if (c.indexOf("x:") === 0){ other[c.slice(2)] = (other[c.slice(2)] || 0) + (+r.amt || 0); return; }
+      slot(c).pts += +r.amt || 0;
+    });
+    return {R: R, cat: out, other: other};
+  }
+  function fmtMin(sec){ var m = sec / 60; return m >= 60 ? Math.floor(m / 60) + " 小時 " + Math.round(m % 60) + " 分" : m >= 1 ? Math.round(m) + " 分" : sec > 0 ? Math.round(sec) + " 秒" : "–"; }
+  function r1(n){ return Math.round(n * 10) / 10; }
+  function rate(sec, pts){ return pts > 0 && sec > 0 ? r1(sec / 60 / pts) : null; }
+  function render(){
+    kidRow();
+    var W = weekData(off), R = W.R, e = new Date(R.b); e.setDate(e.getDate() - 1);
+    $("wkLbl").textContent = (off === 0 ? "本週 " : off === 1 ? "上週 " : "") + (R.a.getMonth() + 1) + "/" + R.a.getDate() + "（六）～" + (e.getMonth() + 1) + "/" + e.getDate() + "（五）";
+    $("next").disabled = off === 0;
+    var html = "<tr><th>測驗</th><th>花的時間</th><th>拿到點數</th><th>每 1 點要花</th><th>每小時拿到</th><th></th></tr>";
+    var maxR = 0; CATS.forEach(function(c){ var x = W.cat[c[0]]; var v = x && rate(x.sec, x.pts); if (v) maxR = Math.max(maxR, v); });
+    var tot = {sub: {sec: 0, pts: 0}, en: {sec: 0, pts: 0}};
+    var line = function(name, x, cls){
+      var v = rate(x.sec, x.pts);
+      return "<tr" + (cls ? ' class="' + cls + '"' : "") + "><td>" + name + "</td><td>" + fmtMin(x.sec) + "</td><td>" + (x.pts ? r1(x.pts) + " 點" : "–") + "</td><td class=\"rate\">" + (v != null ? v + " 分鐘" : x.sec > 0 ? "沒拿到點" : "–") + "</td><td>" + (x.pts > 0 && x.sec > 0 ? r1(x.pts / (x.sec / 3600)) + " 點" : "–") + "</td>" +
+        '<td class="barcell">' + (v != null && !cls ? '<span class="bar" title="每 1 點 ' + v + ' 分鐘" style="width:' + Math.max(4, Math.round(v / maxR * 160)) + 'px"></span>' : "") + "</td></tr>";
+    };
+    var any = false;
+    ["sub", "en"].forEach(function(g){
+      CATS.filter(function(c){ return c[2] === g; }).forEach(function(c){ var x = W.cat[c[0]]; if (!x || (!x.sec && !x.pts)) return; any = true; tot[g].sec += x.sec; tot[g].pts += x.pts; html += line(c[1], x); });
+      if (tot[g].sec || tot[g].pts) html += line(g === "sub" ? "🗺️ 學科測驗合計" : "🔤 英文 App 合計", tot[g], "sum");
+    });
+    if (any) html += line("✅ 全部測驗合計", {sec: tot.sub.sec + tot.en.sec, pts: tot.sub.pts + tot.en.pts}, "sum");
+    else html += '<tr><td colspan="6" class="muted">這一週還沒有測驗紀錄。</td></tr>';
+    var ok = Object.keys(W.other); if (ok.length){ html += '<tr class="sub"><td colspan="6">不算測驗的點數：' + ok.map(function(k){ return k + " " + r1(W.other[k]) + " 點"; }).join("、") + "</td></tr>"; }
+    $("tbl").innerHTML = html;
+    // 最近 6 週
+    var wks = [5, 4, 3, 2, 1, 0].map(function(o){ return weekData(o); });
+    var th = "<tr><th>測驗</th>" + wks.map(function(w){ return "<th>" + (w.R.a.getMonth() + 1) + "/" + w.R.a.getDate() + " 週</th>"; }).join("") + "</tr>", tr = "";
+    CATS.forEach(function(c){
+      if (!wks.some(function(w){ var x = w.cat[c[0]]; return x && (x.sec || x.pts); })) return;
+      tr += "<tr><td>" + c[1] + "</td>" + wks.map(function(w){ var x = w.cat[c[0]], v = x && rate(x.sec, x.pts); return "<td>" + (v != null ? v + " 分" : x && x.sec ? "0 點" : "–") + "</td>"; }).join("") + "</tr>";
+    });
+    $("trend").innerHTML = th + (tr || '<tr><td colspan="7" class="muted">還沒有資料</td></tr>');
+    var url = get("ptCloudUrl", "");
+    $("note").innerHTML = (url ? (rowsFull ? "☁️ 點數來自雲端帳本（完整）" : "⚠️ LINE 機器人還是舊版，只抓得到最近 150 筆點數，比較早的週可能不完整") : "⚠️ 這台沒有設定雲端，只看得到這台的點數") +
+      "。時間來自每台 iPad 同步上來的紀錄" + (window.SubSync && SubSync.state && SubSync.state.last ? "（" + new Date(SubSync.state.last).toLocaleTimeString("zh-TW", {hour: "2-digit", minute: "2-digit"}) + " 同步）" : "") + "。";
+  }
+  $("prev").onclick = function(){ if (off < 5) off++; render(); };
+  $("next").onclick = function(){ if (off > 0) off--; render(); };
+  $("reload").onclick = load;
+  load();
+})();
+</script>
+</body>
+</html>

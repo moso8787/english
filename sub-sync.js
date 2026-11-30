@@ -226,6 +226,7 @@
   // 🏫 學校進度（2026-11-29）：subSchool[名字][前綴] = 學校正在上第幾單元；沒設定的用 SCHOOL_DEF
   // 2026-11-30 家長：學校還沒上到的單元先不給玩（"lock"）
   var SCHOOL_DEF = {yuna: {m6a: 6, c6a: 3}};   // 11/19～11/26 聯絡簿：數學第五單元後測完、開始第六單元；國語第八課
+  SCHOOL_DEF.howard = {c4a: 4};   // 11/23～12/4 聯絡簿：國語 11/27 考第九課圈詞、12/4 考第十課 → 第四單元「海洋世界」；數學只寫數習頁數（P80～93），單元等家長確認
   function school(name){ var a = store.get("subSchool", {}) || {}, k = String(name || "").trim().toLowerCase(); return a[k] || SCHOOL_DEF[k] || {}; }
   // order：同一本的關卡 id 照順序（綜合複習關用來找它包含哪些單元）
   // 回傳 "done" 學校教過、"now" 學校正在上、"lock" 學校還沒教到、"" 沒設定

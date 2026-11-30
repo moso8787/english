@@ -1,12 +1,32 @@
 // ⏰ 使用時間（2026-11-29）：英文 App、學習大冒險、學科測驗只能在家長設定的時間內用
 // 設定存在 ptRules.useTime = {on: true, from: "09:00", to: "22:30"}（英文 App 家長專區改，會同步到雲端和每台 iPad）
 // 時間外整個畫面蓋住；家長輸入家長密碼可以臨時解鎖 1 小時。LINE 機器人那邊另外擋小朋友互送點數。
+//
+// 📚 作業鎖（2026-11-30 家長）：星期一到五要寫完「學校作業」、星期一和星期四還要寫完「英文作業」，
+// 家長在 LINE 打「作業 Howard」「英文作業 Howard」確認後才打得開；家長輸入密碼可以把今天整天解鎖。
+// 設定 ptRules.hw = {on, kids: ["yuna","howard"], school: [1..5], eng: [1,4]}（0＝星期日）
+// 確認紀錄從 LINE 機器人抓：GET ?key=..&hw=1 → {ok, hw: {名字: {"yyyy-MM-dd": {school: 時間, eng: 時間}}}}
+// 存在 localStorage "hwDone"（名字小寫），英文 App 的每日任務也讀它。機器人還沒更新（回傳沒有 hw）就不鎖。
 (function(){
   if (window.UseTime) return;
   var DEF = {on: true, from: "09:00", to: "22:30"};
+  var HW_DEF = {on: true, kids: ["yuna", "howard"], school: [1, 2, 3, 4, 5], eng: [1, 4]};
+  var HW_NAME = {school: "學校作業", eng: "英文作業"};
   function get(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } }
-  function cfg(){ var r = get("ptRules", null), u = r && r.useTime; return Object.assign({}, DEF, u || {}); }
+  function put(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(_){} }
+  function rules(){
+    var r = get("ptRules", null);
+    if (!r){ var c = get("subAcctCache", null); r = c && c.settings && c.settings.rules; }   // 這台沒開過英文 App：用地圖存的雲端設定
+    return r || {};
+  }
+  function cfg(){ var u = rules().useTime; return Object.assign({}, DEF, u || {}); }
+  function hwCfg(){
+    var h = Object.assign({}, HW_DEF, rules().hw || {});
+    h.kids = (h.kids || []).map(function(x){ return String(x).toLowerCase(); });
+    return h;
+  }
   function mins(s){ var m = /^(\d{1,2}):(\d{2})$/.exec(String(s || "")); return m ? +m[1] * 60 + +m[2] : null; }
+  function dk(d){ d = d || new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   // 現在可不可以用（跨午夜的設定也可以，例如 20:00～02:00）
   function allowed(d){
     var c = cfg(); if (!c.on) return true;
@@ -16,43 +36,150 @@
   }
   function unlocked(){ return +get("useTimeUnlock", 0) > Date.now(); }
   function text(){ var c = cfg(); return c.from + "～" + c.to; }
-  var box = null;
-  function show(){
-    if (!document.body) return;
+
+  // ── 📚 作業鎖 ──
+  function kidName(){
+    var rd = get("reader", null), list = get("readers", []) || [];
+    if (!list.length){ var c = get("subReadersCloud", {}) || {}; list = Object.keys(c).map(function(k){ return c[k]; }); }
+    var r = list.filter(function(x){ return x && x.id === rd; })[0] || list[0];
+    return r && r.name ? String(r.name) : "";
+  }
+  function kids(){
+    var list = get("readers", []) || [];
+    if (!list.length){ var c = get("subReadersCloud", {}) || {}; list = Object.keys(c).map(function(k){ return c[k]; }); }
+    return list.filter(function(x){ return x && x.id && x.name; });
+  }
+  // 今天這個小朋友要寫哪些作業：["school","eng"]
+  function hwNeed(name, d){
+    var h = hwCfg(); if (!h.on) return [];
+    var nm = String(name || "").toLowerCase(); if (!nm || h.kids.indexOf(nm) < 0) return [];
+    var w = (d || new Date()).getDay(), out = [];
+    if ((h.school || []).indexOf(w) >= 0) out.push("school");
+    if ((h.eng || []).indexOf(w) >= 0) out.push("eng");
+    return out;
+  }
+  function hwDoneMap(){ return get("hwDone", {}) || {}; }
+  function hwDone(name, kind, day){
+    var a = hwDoneMap(), nm = String(name || "").toLowerCase(), k = Object.keys(a).filter(function(x){ return x.toLowerCase() === nm; })[0];
+    var r = k && a[k] && a[k][day || dk()]; return !!(r && r[kind]);
+  }
+  function hwLeft(name){ return hwNeed(name).filter(function(k){ return !hwDone(name, k); }); }
+  function hwUnlocked(name){ var u = get("hwUnlock", {}) || {}; return u[String(name || "").toLowerCase()] === dk(); }
+  // 雲端的作業確認紀錄（英文 App 的 cloudGet 也會順便存）
+  function hwSave(hw){
+    if (!hw || typeof hw !== "object") return;
+    var o = {}; Object.keys(hw).forEach(function(n){ o[n.toLowerCase()] = hw[n]; });
+    put("hwDone", o); put("hwAt", Date.now()); put("hwServer", true);
+  }
+  var fetching = false;
+  function hwFetch(force){
+    var url = get("ptCloudUrl", ""), key = get("ptCloudKey", "");
+    if (!url || !key || fetching) return Promise.resolve(false);
+    if (!force && Date.now() - (+get("hwAt", 0) || 0) < 25000) return Promise.resolve(false);
+    fetching = true;
+    return fetch(url + (url.indexOf("?") >= 0 ? "&" : "?") + "key=" + encodeURIComponent(key) + "&hw=1&_=" + Date.now())
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j && j.ok && j.hw) hwSave(j.hw);
+        else if (j && j.ok) put("hwServer", false);   // 機器人還是舊版：不鎖
+        return true;
+      })
+      .catch(function(){ return false; })
+      .then(function(x){ fetching = false; return x; });
+  }
+  // 要不要擋：有開、這個小朋友今天有作業、還沒確認、家長沒解鎖、機器人已經支援
+  function hwBlock(){
+    var nm = kidName(); if (!nm) return null;
+    if (get("hwServer", null) !== true) return null;
+    if (hwUnlocked(nm)) return null;
+    var left = hwLeft(nm); return left.length ? {name: nm, left: left} : null;
+  }
+
+  var box = null, mode = "";
+  function base(){
     if (!box){
       box = document.createElement("div"); box.id = "useTimeLock";
-      box.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(14,22,44,.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,'PingFang TC',sans-serif";
+      box.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(14,22,44,.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,'PingFang TC',sans-serif;overflow:auto";
       document.body.appendChild(box);
     }
-    var bot = window.AIBot ? '<div style="color:#fff">' + AIBot.html("sad", 110) + "</div>" : '<div style="font-size:72px">🌙</div>';
-    box.innerHTML = bot + '<div style="font-size:26px;font-weight:700">現在是休息時間</div>' +
-      '<div style="font-size:18px;line-height:1.7;color:#cfd8ff">每天 <b style="color:#ffd84d">' + text() + "</b> 才可以使用喔。<br>早點睡，明天再來練習、拿點數！</div>" +
-      '<button id="useTimeOpen" style="margin-top:10px;font-size:16px;padding:10px 18px;border-radius:12px;border:1px solid #8aa0ff;background:transparent;color:#cfd8ff">🔓 家長解鎖 1 小時</button>' +
-      '<div id="useTimeNote" style="font-size:14px;color:#ff9aa8;min-height:20px"></div>';
     box.style.display = "flex";
-    document.getElementById("useTimeOpen").onclick = parentOpen;
     try{ window.speechSynthesis && speechSynthesis.cancel(); }catch(_){}
     try{ Array.prototype.forEach.call(document.querySelectorAll("audio,video"), function(a){ a.pause(); }); }catch(_){}
   }
-  function hide(){ if (box) box.style.display = "none"; }
+  var BTN = "margin-top:10px;font-size:16px;padding:10px 18px;border-radius:12px;border:1px solid #8aa0ff;background:transparent;color:#cfd8ff";
+  function show(){
+    if (!document.body) return;
+    base(); mode = "time";
+    var bot = window.AIBot ? '<div style="color:#fff">' + AIBot.html("sad", 110) + "</div>" : '<div style="font-size:72px">🌙</div>';
+    box.innerHTML = bot + '<div style="font-size:26px;font-weight:700">現在是休息時間</div>' +
+      '<div style="font-size:18px;line-height:1.7;color:#cfd8ff">每天 <b style="color:#ffd84d">' + text() + "</b> 才可以使用喔。<br>早點睡，明天再來練習、拿點數！</div>" +
+      '<button id="useTimeOpen" style="' + BTN + '">🔓 家長解鎖 1 小時</button>' +
+      '<div id="useTimeNote" style="font-size:14px;color:#ff9aa8;min-height:20px"></div>';
+    document.getElementById("useTimeOpen").onclick = function(){ parentOpen(function(){ put("useTimeUnlock", Date.now() + 3600e3); }); };
+  }
+  var lastHw = "";
+  function showHw(b){
+    if (!document.body) return;
+    var sig = b.name + "|" + b.left.join(",");
+    if (mode === "hw" && lastHw === sig && box && box.style.display !== "none") return;   // 一樣的畫面不要重畫（輸入框才不會被清掉）
+    base(); mode = "hw"; lastHw = sig;
+    var need = hwNeed(b.name), list = need.map(function(k){ var ok = b.left.indexOf(k) < 0; return '<div style="font-size:20px;margin:4px 0">' + (ok ? "✅ " : "⬜ ") + HW_NAME[k] + (ok ? '<span style="color:#8fe3a0">（爸媽確認了）</span>' : "") + "</div>"; }).join("");
+    var cmd = b.left.map(function(k){ return "「" + (k === "eng" ? "英文作業 " : "作業 ") + b.name + "」"; }).join("、");
+    var others = kids().filter(function(r){ return r.name.toLowerCase() !== b.name.toLowerCase(); });
+    var bot = window.AIBot ? '<div style="color:#fff">' + AIBot.html("think", 100) + "</div>" : '<div style="font-size:64px">📚</div>';
+    box.innerHTML = bot + '<div style="font-size:26px;font-weight:700">' + esc(b.name) + "，先把今天的作業寫完喔！</div>" +
+      '<div style="background:rgba(255,255,255,.08);border-radius:16px;padding:12px 22px;text-align:left">' + list + "</div>" +
+      '<div style="font-size:16px;line-height:1.7;color:#cfd8ff">寫完請爸爸媽媽檢查，在 LINE 打 <b style="color:#ffd84d">' + esc(cmd) + "</b><br>確認後這裡會自動打開（大約 30 秒內）。</div>" +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
+      '<button id="hwRecheck" style="' + BTN + '">🔄 爸媽確認了，再檢查一次</button>' +
+      '<button id="useTimeOpen" style="' + BTN + '">🔓 家長密碼：今天直接打開</button></div>' +
+      (others.length ? '<div style="font-size:14px;color:#9fb0e8;margin-top:6px">不是 ' + esc(b.name) + "？ " + others.map(function(r){ return '<button data-kid="' + esc(r.id) + '" style="font-size:14px;padding:6px 12px;border-radius:10px;border:1px solid #556;background:transparent;color:#cfd8ff;margin:2px">我是 ' + esc(r.name) + "</button>"; }).join("") + "</div>" : "") +
+      '<div id="useTimeNote" style="font-size:14px;color:#ff9aa8;min-height:20px"></div>';
+    document.getElementById("useTimeOpen").onclick = function(){ parentOpen(function(){ var u = get("hwUnlock", {}) || {}; u[b.name.toLowerCase()] = dk(); put("hwUnlock", u); }); };
+    document.getElementById("hwRecheck").onclick = function(){
+      var n = document.getElementById("useTimeNote"); n.style.color = "#cfd8ff"; n.textContent = "檢查中…";
+      hwFetch(true).then(function(){ check(); var n2 = document.getElementById("useTimeNote"); if (n2 && box.style.display !== "none"){ n2.style.color = "#ff9aa8"; n2.textContent = "還沒收到爸媽的確認喔"; } });
+    };
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-kid]"), function(x){
+      x.onclick = function(){
+        put("reader", x.getAttribute("data-kid"));
+        var u = new URL(location.href); u.searchParams.delete("kid"); location.href = u.toString();   // 網址上的 kid 拿掉，重新打開才會換人
+      };
+    });
+  }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
+  function hide(){ if (box) box.style.display = "none"; mode = ""; }
   function hash(pin){
     try{ return crypto.subtle.digest("SHA-256", new TextEncoder().encode("eng-pt|" + pin)).then(function(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""); }); }
     catch(_){ return Promise.resolve("p" + pin); }
   }
-  function parentOpen(){
-    var saved = get("ptPin", ""), note = document.getElementById("useTimeNote");
+  function parentOpen(ok){
+    var saved = get("ptPin", "") || ((get("subAcctCache", null) || {}).settings || {}).pin || "", note = document.getElementById("useTimeNote");
     if (!saved){ note.textContent = "這台還沒有家長密碼：請先在英文 App「🎁 點數 → 家長專區」設定。"; return; }
     var p = prompt("請輸入家長密碼"); if (!p) return;
     hash(p).then(function(h){
       if (h !== saved){ note.textContent = "密碼不對"; return; }
-      try{ localStorage.setItem("useTimeUnlock", JSON.stringify(Date.now() + 3600e3)); }catch(_){}
-      check();
+      ok(); check();
     });
   }
-  function check(){ if (allowed() || unlocked()) hide(); else show(); }
-  window.UseTime = {allowed: allowed, cfg: cfg, text: text, check: check, DEF: DEF};
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", check); else check();
-  setInterval(check, 20000);
-  document.addEventListener("visibilitychange", function(){ if (!document.hidden) check(); });
-  window.addEventListener("storage", function(e){ if (e.key === "ptRules" || e.key === "useTimeUnlock") check(); });
+  function check(){
+    if (!allowed() && !unlocked()) return show();
+    var b = hwBlock();
+    if (b) return showHw(b);
+    hide();
+  }
+  // 有作業還沒確認：每 30 秒問一次雲端；其他時候每 5 分鐘更新一次
+  function tick(){
+    var nm = kidName(), need = nm && hwNeed(nm).length && !hwUnlocked(nm) && hwLeft(nm).length;
+    var age = Date.now() - (+get("hwAt", 0) || 0);
+    if (need || age > 300e3 || get("hwServer", null) === null) hwFetch(!!need && age > 25000).then(check); else check();
+  }
+  window.UseTime = {allowed: allowed, cfg: cfg, text: text, check: check, DEF: DEF,
+    HW_DEF: HW_DEF, hwCfg: hwCfg, hwNeed: hwNeed, hwDone: hwDone, hwLeft: hwLeft, hwSave: hwSave, hwFetch: hwFetch, dayKey: dk};
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tick); else tick();
+  setInterval(tick, 30000);
+  var lastKid = "";
+  setInterval(function(){ var k = kidName(); if (k !== lastKid){ lastKid = k; check(); } }, 3000);   // 換小朋友馬上檢查
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) tick(); });
+  window.addEventListener("storage", function(e){ if (/^(ptRules|useTimeUnlock|hwDone|hwUnlock|reader)$/.test(e.key || "")) check(); });
 })();
