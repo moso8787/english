@@ -237,6 +237,35 @@
     var d = 0, w = 0; Object.keys(rec).forEach(function(k){ var day = k.split("|")[0], v = +rec[k] || 0; if (day === today) d += v; if (day >= wk && day <= today) w += v; });
     return {today: d, week: w, weekStart: wk};
   }
+  // 📉 熱門科目點數減半（2026-12-01 家長：練很多、平均又 4 顆星以上的科目，點數只剩一半，引導去練別科，避免偏科）
+  // 看最近 7 天（含今天，所以今天一直考同一科，下一次就可能變熱門）：
+  //   次數 ≥ min（預設 5）、而且 ≥ 其他科平均次數的 ratio 倍（預設 2），而且這 7 天平均星數 ≥ stars（預設 4）→ 點數 × x（預設 0.5）
+  //   星數：地圖關卡用 AI 老師給的星星；首頁其他測驗用 得分 ÷ 題數 × 5
+  // 設定在 subRules.hot = {on, x, stars, min, ratio}（學科測驗家長區），會同步
+  function hotCfg(){
+    var h = (store.get("subRules", {}) || {}).hot || {}, n = function(v, d, lo, hi){ v = +v; return h && isFinite(v) && v >= lo && v <= hi ? v : d; };
+    return {on: h.on !== false, x: n(h.x, 0.5, 0, 1), stars: n(h.stars, 4, 0, 5), min: Math.round(n(h.min, 5, 1, 50)), ratio: n(h.ratio, 2, 1, 10)};
+  }
+  function hot(name, grade){
+    var cfg = hotCfg(), nm = String(name || "").trim().toLowerCase(), rec = ownRec("subMap", nm), done = ownRec("subDone", nm);
+    var g = grade === 4 ? "4a" : "6a", now = new Date(); now.setHours(0, 0, 0, 0);
+    var today = dk(now), from = new Date(now); from.setDate(from.getDate() - 6); var f = dk(from);
+    var cnt = DAILY_SUBJ.map(function(S){
+      var n = 0, st = 0;
+      Object.keys(rec).forEach(function(uid){ if (uid.indexOf(S[1] + g + "-") === 0) (rec[uid].hist || []).forEach(function(h){ if (h && h.d >= f && h.d <= today){ n++; st += +h.st || 0; } }); });
+      Object.keys(done).forEach(function(k){ var p = k.split("|"), v = done[k] || {}; if (p[1] === S[0] && p[0] >= f && p[0] <= today && +v.n > 0){ n += +v.n; st += (+v.q > 0 ? (+v.s || 0) / +v.q * 5 : 0) * +v.n; } });
+      return {subj: S[0], zh: S[2], n: n, stars: n ? Math.round(st / n * 10) / 10 : 0};
+    });
+    cnt.forEach(function(c){
+      var others = cnt.filter(function(o){ return o !== c; }), avg = others.reduce(function(a, o){ return a + o.n; }, 0) / (others.length || 1);
+      c.hot = cfg.on && cfg.x < 1 && c.n >= cfg.min && c.n >= avg * cfg.ratio && c.stars >= cfg.stars;
+      c.avgOthers = Math.round(avg * 10) / 10;
+    });
+    // 建議去練哪一科：今日挑戰科目（不是熱門的話），不然選這 7 天做最少、平均星數最低的
+    var d = null; try{ d = daily(name, grade); }catch(_){}
+    var cool = cnt.filter(function(c){ return !c.hot; }), alt = d && cool.some(function(c){ return c.subj === d.subj; }) ? cool.filter(function(c){ return c.subj === d.subj; })[0] : cool.slice().sort(function(a, b){ return a.n - b.n || a.stars - b.stars; })[0];
+    return {list: cnt.filter(function(c){ return c.hot; }), counts: cnt, x: cfg.x, cfg: cfg, alt: alt || null, altDaily: !!(alt && d && alt.subj === d.subj), dailyX: d ? d.x : 1};
+  }
   // 🏫 學校進度（2026-11-29）：subSchool[名字][前綴] = 學校正在上第幾單元；沒設定的用 SCHOOL_DEF
   // 2026-11-30 家長：學校還沒上到的單元先不給玩（"lock"）
   var SCHOOL_DEF = {yuna: {m6a: 6, c6a: 3}};   // 11/19～11/26 聯絡簿：數學第五單元後測完、開始第六單元；國語：12/1 家長說第八課教完了、接著第九課〈火燒連環船〉，還在第三單元
@@ -256,5 +285,5 @@
     var ss = us.map(st);
     return ss.indexOf("lock") >= 0 ? "lock" : ss.every(function(x){ return x === "done"; }) ? "done" : "";
   }
-  window.SubSync = {school: school, schoolState: schoolState, quizTime: quizTime, run: run, soon: soon, on: on, state: state, readers: readers, _merge: merge, daily: daily};
+  window.SubSync = {school: school, schoolState: schoolState, quizTime: quizTime, run: run, soon: soon, on: on, state: state, readers: readers, _merge: merge, daily: daily, hot: hot};
 })();

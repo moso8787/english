@@ -205,6 +205,11 @@
       <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">📐 地圖數學關卡每次</span><input type="number" min="5" max="20" step="1" id="qpMathQ"> 題（其他科 20 題）</div>
       <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">🔥 今日挑戰科目點數</span>×<input type="number" min="1" max="5" step="0.1" id="qpDailyX"> 倍</div>
       <div class="muted">今日挑戰科目＝過去 7 天做最少次的學科，每天自動換；那一科的每題點數和做完獎勵都乘上這個倍數。</div>
+      <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">📉 練很多的科目點數</span><label style="display:inline-flex;align-items:center;gap:4px;font-size:17px"><input type="checkbox" id="qpHotOn">開啟</label>×<input type="number" min="0" max="1" step="0.1" id="qpHotX"> 倍</div>
+      <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">　條件：最近 7 天至少</span><input type="number" min="1" max="50" step="1" id="qpHotMin"> 次，是其他科平均的<input type="number" min="1" max="10" step="0.5" id="qpHotRatio"> 倍以上，平均<input type="number" min="0" max="5" step="0.5" id="qpHotStars"> 顆星以上</div>
+      <div class="muted">符合條件的科目，考試前會跳出提醒，建議去練比較少練的科目；那一科的每題點數、做完獎勵、地圖星星獎勵都乘上這個倍數（寶箱、簽到不影響）。</div>
+      <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">✍️ 手寫模式</span><span id="qpHandKids"></span></div>
+      <div class="muted">勾選的小朋友：國語、英語的填空、造句、生字（看注音寫國字、寫注音、部首、造詞）都在寫字板上用筆寫，不能打字，也不會被自動選字或自動校正；AI 老師照筆跡改，寫錯字就算錯。</div>
       <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">⚡ 60 秒口算：每答對 1 題</span><input type="number" min="0" step="0.01" id="qpBlitz"> 點</div>
       <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">　連續答對 5 題再加</span><input type="number" min="0" step="0.05" id="qpBlitzCombo"> 點</div>
       <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">　口算每天最多拿</span><input type="number" min="0" step="0.5" id="qpBlitzCap"> 點</div>
@@ -388,7 +393,21 @@
   function rnum(k, d, lo, hi){ var v = +rules[k]; return rules[k] != null && rules[k] !== "" && isFinite(v) && v >= lo && v <= hi ? v : d; }
   // 🔥 今日挑戰科目：做最少的那一科點數 ×1.5（sub-sync.js 的 SubSync.daily）
   function dailyInfo(){ try{ var r = readers.filter(function(x){ return x.id === cur.kid; })[0]; return window.SubSync && SubSync.daily && r ? SubSync.daily(r.name, gradeOf(r)) : null; }catch(_){ return null; } }
-  function dailyMul(subj){ var d = dailyInfo(); return d && d.subj === subj ? rnum("dailyX", 1.5, 1, 5) : 1; }
+  function dailyOnly(subj){ var d = dailyInfo(); return d && d.subj === subj ? rnum("dailyX", 1.5, 1, 5) : 1; }
+  // 📉 熱門科目（2026-12-01 家長）：最近 7 天練很多、平均 4 顆星以上 → 點數只剩一半（sub-sync.js 的 SubSync.hot）
+  // ✍️ 手寫模式（2026-12-01 家長：Yuna 的手寫筆到了）：subRules.hand = [小朋友 id…]，沒設定過預設只有 Yuna
+  function handKids(){ return Array.isArray(rules.hand) ? rules.hand : ["yuna"]; }
+  function handOn(){ return handKids().indexOf(cur.kid) >= 0; }
+  function hotInfo(){ try{ var r = readers.filter(function(x){ return x.id === cur.kid; })[0]; return window.SubSync && SubSync.hot && r ? SubSync.hot(r.name, gradeOf(r)) : null; }catch(_){ return null; } }
+  function hotOf(subj){ var h = hotInfo(); return h ? h.list.filter(function(c){ return c.subj === subj; })[0] || null : null; }
+  function hotMul(subj){
+    if (cur.hotSnap && cur.hotSnap.subj === subj) return cur.hotSnap.x;   // 考試中用開始那一刻的倍數，考完新增的紀錄不會讓這次中途變成一半
+    var h = hotInfo(), c = h && h.list.filter(function(x){ return x.subj === subj; })[0]; return c ? h.x : 1;
+  }
+  function hotSnap(){ cur.hotSnap = null; if (cur.unit){ var x = hotMul(cur.unit.subject); cur.hotSnap = {subj: cur.unit.subject, x: x}; } }
+  // 這一科這次的點數倍數：今日挑戰 ×1.5、熱門科目 ×0.5（兩個不會同時發生：今日挑戰選的是練最少的科目）
+  function dailyMul(subj){ return Math.round(dailyOnly(subj) * hotMul(subj) * 100) / 100; }
+  function mulTag(m){ return m > 1 ? "（🔥 ×" + m + "）" : m < 1 ? "（📉 練很多的科目 ×" + m + "）" : ""; }
   function donePt(kind){   // 做完一次測驗的獎勵；地圖關卡依愛心：y 黃心（預設 2）、r 紅心（預設 1）、none 沒拿到心（預設 1）
     var k = kind === "r" ? "donePtRed" : kind === "none" ? "donePtNone" : "donePt", d = kind === "r" || kind === "none" ? 1 : 2, v = +rules[k];
     return rules[k] != null && rules[k] !== "" && isFinite(v) && v >= 0 ? v : d;
@@ -475,12 +494,19 @@
         a[0] === "o" ? {t: a[1], type: "order", q: a[2], items: a[3], ans: a[3].join(" → "), exp: a[4]} :   // 排序題：["o",主題,題目,[照正確順序的項目],解說]
         a[0] === "l" ? Object.assign(M(a[1], "🎧 " + a[3], a[4], a[5], a[6]), {say: a[2]}) :
         a[0] === "g" ? {t: a[1], type: "match", q: a[2] + "（配合題）", pairs: a[3], ans: a[3].map(function(p){ return p[0] + "—" + p[1]; }).join("、"), exp: a[4]} :   // 配合題：["g",主題,題目,[[左,右],…],解說]
+        a[0] === "h" ? handQ(a) :   // ✍️ 手寫題：["h",主題,方式,題目資料,答案,解說]，方式 zy 看注音寫國字／py 寫注音／rad 寫部首／ci 造詞／en 看中文寫英文單字／ens 英文造句
         a[0] === "d" ? {t: a[1], type: "draw", q: a[2], rubric: a[3], ans: a[4] || "", exp: a[5] || "", sayZh: a[6] || ""} : null;   // 畫圖題：["d",主題,題目,AI 批改標準,參考答案,解說,(聽寫要唸的中文)]   // 英語聽力：["l",主題,要唸的英文,題目,[選項],答案序號,解說]   // 造句：["s",主題,詞語,例句,詞義提示]
       var fg = a[0] === "t" ? a[5] : a[6];
       if (typeof fg === "string" && fg.charAt(0) === "@") fg = (window.XFIG || {})[fg.slice(1)];   // 共用的圖放在 XFIG（subj-fig.js）
       if (q && fg) q.fig = typeof fg === "string" ? {svg: fg} : fg;   // 看圖題：最後多一格圖（SVG 字串）
       if (q && !seen[q.q] && (!c.topicName || c.topicName[q.t])){ seen[q.q] = 1; c.bank.push(q); }
     });
+  }
+  function handQ(a){
+    var t = a[1], m = a[2], x = a[3], y = a[4], exp = a[5] || "", acc = Array.isArray(y) ? y : [y];
+    var Q = {zy: "看注音，寫出國字：" + x, py: "寫出「" + x + "」的注音（要標聲調）", rad: "寫出「" + x + "」的部首", ci: "用「" + x + "」造兩個詞語", en: "看中文，寫出英文：" + x, ens: "用「" + x + "」寫一個英文句子"}[m];
+    if (!Q) return null;
+    return {t: t, type: "hand", mode: m, show: x, acc: /^(ci|ens)$/.test(m) ? null : acc, ans: acc[0], ex: acc, q: Q, exp: exp || (m === "ci" ? "例如：" + acc.join("、") : m === "ens" ? "例句：" + acc[0] : "")};
   }
   function W(t, q, ans, u, sol, fig){ return {t:t, type:"w", q:q, ans:ans, u:u || "", sol:sol, fig:fig}; }
   function M(t, q, o, ans, exp){ return {t:t, type:"mc", q:q, o:o, ans:ans, exp:exp}; }
@@ -693,7 +719,7 @@
   var SUBJ6A = [
    {pre:"c6a", subject:"chi", subjName:"國語", book:"南一 6上", units:[
     {no:1, title:"壹、美好時刻", desc:"在天晴了的時候（新詩）、珍珠鳥、客至（律詩）、語文天地一",
-     topicName:{poem:"新詩：在天晴了的時候", bird:"珍珠鳥", lv:"客至與律詩", word:"字詞與修辭"},
+     topicName:{poem:"新詩：在天晴了的時候", bird:"珍珠鳥", lv:"客至與律詩", word:"字詞與修辭", hw:"✍️ 生字手寫"},
      bank:[
       M("poem", "〈在天晴了的時候〉是哪一種文體？", ["新詩（現代詩）","律詩","絕句","議論文"], 0, "這一課是新詩，句子長短、字數比較自由。"),
       M("poem", "〈在天晴了的時候〉的作者是誰？", ["戴望舒","杜甫","馮驥才","李白"], 0, "作者是現代詩人戴望舒。"),
@@ -715,7 +741,7 @@
       M("word", "「陽光笑瞇瞇地探出頭來。」用的是哪一種修辭？", ["擬人","譬喻","排比","設問"], 0, "把陽光寫得像人會笑、會探頭，是擬人（轉化）。")
      ]},
     {no:2, title:"貳、工作圖像", desc:"贏得喝采的輸家、哇！原來如此、登月先鋒、語文天地二、讀寫練功房：來自遠方的信",
-     topicName:{loser:"贏得喝采的輸家", wow:"哇！原來如此", moon:"登月先鋒", letter:"書信與字詞"},
+     topicName:{loser:"贏得喝采的輸家", wow:"哇！原來如此", moon:"登月先鋒", letter:"書信與字詞", hw:"✍️ 生字手寫"},
      bank:[
       M("loser", "〈贏得喝采的輸家〉裡，穆太為什麼在終點前停下腳步？", ["把氣球拱門誤當成終點","腳受傷跑不動","想讓安納亞先過","聽到教練叫他停"], 0, "穆太在終點前十公尺，誤把氣球拱門當成終點而停下來。"),
       M("loser", "安納亞發現穆太停下來後，他怎麼做？", ["拍拍穆太、指出真正的終點，讓穆太先跑到終點","趁機衝過終點拿冠軍","停下來陪穆太休息","跑去告訴裁判"], 0, "他放棄反敗為勝的機會，提醒穆太正確的終點。"),
@@ -737,7 +763,7 @@
       M("letter", "「喝采」的「喝」怎麼唸？", ["ㄏㄜˋ","ㄏㄜ","ㄏㄜˊ","ㄏㄜˇ"], 0, "喝采的喝唸ㄏㄜˋ，是大聲叫好；喝水的喝才唸ㄏㄜ。")
      ]},
     {no:3, title:"參、問題解決", desc:"明智的抉擇（議論文）、飢渴好「火」伴、火燒連環船、語文天地三、讀寫練功房：名偵探福爾摩斯",
-     topicName:{argue:"明智的抉擇", fire:"飢渴好「火」伴", three:"火燒連環船", word:"推理、字詞與成語"},
+     topicName:{argue:"明智的抉擇", fire:"飢渴好「火」伴", three:"火燒連環船", word:"推理、字詞與成語", hw:"✍️ 生字手寫"},
      bank:[
       M("argue", "〈明智的抉擇〉是哪一種文體？", ["議論文","記敘文","新詩","說明書"], 0, "提出看法並說明理由，是議論文。"),
       M("argue", "爺爺用「水多柴少，水燒不開」比喻什麼？", ["時間和能力有限時，目標太多就難以完成","燒開水很危險","柴火太貴","要多喝水"], 0, "水是目標、柴是時間和心力，目標太多就燒不開。"),
@@ -758,7 +784,7 @@
       M("word", "下列哪一個成語是「大家一起想辦法」的意思？", ["集思廣益","袖手旁觀","坐以待斃","半途而廢"], 0, "集思廣益是集合大家的想法，找出好辦法。")
      ]},
     {no:4, title:"肆、文學之窗", desc:"戲術（文言文）、紀念照、少年筆耕、語文天地四、閱讀充電站：黃蓉智退霍都",
-     topicName:{magic:"戲術", photo:"紀念照", pen:"少年筆耕", lit:"文學常識與標點"},
+     topicName:{magic:"戲術", photo:"紀念照", pen:"少年筆耕", lit:"文學常識與標點", hw:"✍️ 生字手寫"},
      bank:[
       M("magic", "〈戲術〉是哪一種文體？", ["文言文小說","新詩","議論文","說明文"], 0, "〈戲術〉是用文言文寫的小故事。"),
       M("magic", "〈戲術〉裡的魔術師用什麼東西變魔術？", ["一個沒有底的空桶","一頂帽子","一副撲克牌","一隻鴿子"], 0, "他拿一個無底的空桶，從裡面變出米來。"),
@@ -1129,7 +1155,7 @@
 
    {pre:"c4a", subject:"chi", subjName:"國語", book:"翰林 4上", mid:2, units:[
     {no:1, title:"第一單元 我愛家鄉", desc:"美麗島、請到我的家鄉來、鏡頭下的家鄉",
-     topicName:{poem:"美麗島（詩歌）", letter:"請到我的家鄉來（書信）", photo:"鏡頭下的家鄉", word:"字詞與文體"},
+     topicName:{poem:"美麗島（詩歌）", letter:"請到我的家鄉來（書信）", photo:"鏡頭下的家鄉", word:"字詞與文體", hw:"✍️ 生字手寫"},
      bank:[
       M("poem", "第一課〈美麗島〉是哪一種文體？", ["詩歌","書信","劇本","說明文"], 0, "〈美麗島〉是詩歌，讀起來有節奏感。"),
       M("poem", "〈美麗島〉的作者是哪一位詩人？", ["楊喚","李白","杜甫","沈芯菱"], 0, "〈美麗島〉是詩人楊喚的作品。"),
@@ -1145,7 +1171,7 @@
       M("word", "寫信時，信的最後通常要寫什麼？", ["署名和日期","題目","目錄","作者介紹"], 0, "書信結尾要有祝福語、署名和日期。")
      ]},
     {no:2, title:"第二單元 天空的奇想", desc:"飛行夢、月光下、又遠又近的月亮（已依翰林命題大師的課文題目對準）",
-     topicName:{fly:"飛行夢", moon:"月光下", far:"又遠又近的月亮", word:"字詞"},
+     topicName:{fly:"飛行夢", moon:"月光下", far:"又遠又近的月亮", word:"字詞", hw:"✍️ 生字手寫"},
      bank:[
       M("fly", "〈飛行夢〉寫的是哪一對兄弟實現飛行的夢想？", ["萊特兄弟","格林兄弟","李白兄弟","愛迪生兄弟"], 0, "萊特兄弟從小就有飛行夢，最後做出第一架飛機。"),
       M("fly", "從〈飛行夢〉可以學到什麼精神？", ["失敗了也不放棄，不斷改進","遇到困難就放棄","只要等別人幫忙","做事要越快越好"], 0, "萊特兄弟一次次失敗、一次次改進，終於成功。"),
@@ -1168,7 +1194,7 @@
       M("word", "「徘徊」的意思是：", ["在一個地方來回走動","快速跑走","坐著不動","往上飛"], 0, "徘徊是在原地來回走，常表示猶豫或捨不得離開。")
      ]},
     {no:3, title:"第三單元 品德小故事", desc:"松鼠先生的麵包、平凡的大俠、王子折箭",
-     topicName:{bread:"松鼠先生的麵包", hero:"平凡的大俠", arrow:"王子折箭", word:"字詞與標點"},
+     topicName:{bread:"松鼠先生的麵包", hero:"平凡的大俠", arrow:"王子折箭", word:"字詞與標點", hw:"✍️ 生字手寫"},
      bank:[
       M("bread", "〈松鼠先生的麵包〉是哪一種故事？", ["童話","真人傳記","說明文","新詩"], 0, "這一課是童話故事，有很多對話。"),
       M("bread", "松鼠先生一開始做麵包時，結果怎麼樣？", ["一直失敗","一次就成功","沒有人想吃，他就放棄了","被別人搶走"], 0, "松鼠先生嘗試了很多次，一開始都不成功。"),
@@ -1188,7 +1214,7 @@
       M("word", "劇本裡寫在括號中、說明人物動作或表情的文字，叫做：", ["舞臺指示","對白","旁白標題","目錄"], 0, "括號裡的舞臺指示告訴演員要怎麼做。")
      ]},
     {no:4, title:"第四單元 海洋世界", desc:"海中的熱帶雨林、美食島、寧靜的音樂會",
-     topicName:{coral:"海中的熱帶雨林", island:"美食島", sea:"愛護海洋", word:"字詞與寫法"},
+     topicName:{coral:"海中的熱帶雨林", island:"美食島", sea:"愛護海洋", word:"字詞與寫法", hw:"✍️ 生字手寫"},
      bank:[
       M("coral", "〈海中的熱帶雨林〉指的是什麼？", ["珊瑚礁","海草","海帶","沉船"], 0, "珊瑚礁生物非常多，就像海裡的熱帶雨林。"),
       M("coral", "珊瑚是動物還是植物？", ["動物","植物","礦物","都不是"], 0, "珊瑚是由成千上萬隻珊瑚蟲組成的，是動物。"),
@@ -1402,6 +1428,7 @@
 
   // ── 首頁 ──
   function renderHome(){
+    cur.hotSnap = null;
     var box = $("kids"); box.innerHTML = "";
     var shared = store.get("reader", null);
     var kids = readers.filter(function(r){ return gradeOf(r); });
@@ -1424,12 +1451,13 @@
     var ub = $("units"); ub.innerHTML = "";
     var list = UNITS.filter(function(u){ return u.grade === g && !u.hidden; });
     if (!list.length){ ub.innerHTML = '<div class="muted">' + g + ' 年級的題目還在準備中 🛠️</div>'; }
-    var order = list.map(function(u){ return u.id; });
+    var order = list.map(function(u){ return u.id; }), hI0 = hotInfo(), hotL = (hI0 && hI0.list) || [];
     list.forEach(function(u){
       var b = document.createElement("button"), lk = schoolLock(u.id, order);   // 🔒 學校還沒教到的單元先不能玩（2026-11-30）
       b.className = "unit" + (u.subject === "math" ? " math" : "");
       if (lk) b.style.opacity = ".55";
-      b.innerHTML = '<span class="tag">' + esc(u.subjName) + '</span><span class="tag">' + esc(u.book) + '</span><div style="font-weight:800;font-size:22px;margin-top:6px">' + esc(u.title) + '</div><div class="muted">' + esc(u.desc) + '</div>';
+      var hC = hotL.filter(function(c){ return c.subj === u.subject; })[0];
+      b.innerHTML = '<span class="tag">' + esc(u.subjName) + '</span><span class="tag">' + esc(u.book) + '</span>' + (hC ? '<span class="tag" style="background:#ffe8cc;color:#d9480f">📉 練很多了，點數 ×' + hI0.x + '</span>' : '') + '<div style="font-weight:800;font-size:22px;margin-top:6px">' + esc(u.title) + '</div><div class="muted">' + esc(u.desc) + '</div>';
       if (lk){ b.innerHTML = '<span class="tag" style="background:#868e96;color:#fff">🔒 學校還沒教到</span>' + b.innerHTML; b.onclick = function(){ alert("學校還沒教到「" + u.title + "」，先不能練習喔！等學校上到這裡再來。"); }; }
       else b.onclick = function(){ cur.unit = u; cur.scope = "all"; renderUnit(); };
       ub.appendChild(b);
@@ -1456,6 +1484,7 @@
   function unitOrder(u){ return UNITS.filter(function(x){ return x.grade === u.grade && x.subject === u.subject; }).map(function(x){ return x.id; }); }
   function renderUnit(){
     cur.token = 0; cur.waiting = null; // 離開作答：背景還沒改完的題目不再計分
+    cur.hotSnap = null;
     var u = cur.unit, fm = fromMap();
     if (fm) cur.scope = u.scopes.some(function(x){ return x.id === MAP.scope; }) ? MAP.scope : "all";
     $("scopes").classList.toggle("hide", fm);
@@ -1488,8 +1517,8 @@
       $("startBtn").textContent = "🔄 重新開始 " + qCount() + " 題";
     } else rb.classList.add("hide");
     var got = earnedToday(), need = needScore(qCount());
-    var dI = dailyInfo(), dM = dailyMul(u.subject);
-    $("ruleNote").textContent = (dM > 1 ? "🔥 今天的挑戰科目是" + u.subjName + (dI && dI.why ? "（" + dI.why + "）" : "") + "：點數 ×" + dM + "！\n" : dI ? "🔥 今天的挑戰科目是" + dI.zh + "（點數 ×" + rnum("dailyX", 1.5, 1, 5) + "）\n" : "") +
+    var dI = dailyInfo(), dM = dailyMul(u.subject), hC = hotOf(u.subject), hI = hC && hotInfo();
+    $("ruleNote").textContent = (hC ? "📉 " + u.subjName + "最近 7 天已經考了 " + hC.n + " 次、平均 " + hC.stars + " 顆星，練很多了！這科現在點數 ×" + hI.x + "。" + (hI.alt ? "去練「" + hI.alt.zh + "」點數比較多喔" + (hI.altDaily ? "（今日挑戰 ×" + hI.dailyX + "）" : "") + "。" : "") + "\n" : "") + (dM > 1 ? "🔥 今天的挑戰科目是" + u.subjName + (dI && dI.why ? "（" + dI.why + "）" : "") + "：點數 ×" + dM + "！\n" : dI ? "🔥 今天的挑戰科目是" + dI.zh + "（點數 ×" + rnum("dailyX", 1.5, 1, 5) + "）\n" : "") +
       "每" + (u.subject === "math" ? "得 1 分" : "答對 1 題") + " +" + r1(qRate(u.subject) * dM) + " 點" + (fm ? "（每一題只有第一次答對給點）" : "（每個單元每天只有第一次考完會給點）" + (got ? "。今天這個單元已經拿到 " + got + " 點 👍，再練習不會加點，但會更熟喔" : "")) +
       (fm ? (cur.scope === "all" ? "\n🗺️ 考完 AI 老師會講評、給 0～5 顆星。4 顆星以上得 1 顆心（答對 90% 以上是黃心），集滿 10 顆心過關；5 顆心開綠寶箱、10 顆心開藍寶箱。這關每次 " + qCount() + " 題。目前 " + passCount(mapRec(u.id)) + " / 10 顆心。" + (wrongFocus() ? "\n🎯 這次是第 " + (passCount(mapRec(u.id)) + 1) + " 顆心：題目以前面錯過的為主！" : "") : "\n🏝️ 及格就有星星（及格 1 顆、90% 以上 2 顆、滿分 3 顆）。小關全部通過會得到綠色寶箱。") : "") +
       (u.subject === "math" ? "\n計算題：答案對、過程也對才算 1 分；答案對但過程有問題，或方法對但算錯，算 0.5 分。" : "");
@@ -1519,6 +1548,7 @@
     // 題型按比例出（2026-11-28）：這個單元有的題型每種都會出到，選擇／看圖／是非／計算多一點，畫圖、造句這種要 AI 改的少一點
     var need = N - picked.length, isM = u.subject === "math";
     var KW = isM ? KIND_W : Object.assign({}, KIND_W, {w: 1}), KM = isM ? KIND_MAX : Object.assign({}, KIND_MAX, {w: 1});   // 不是數學：計算題最多 1 題
+    if (topics.length === 1 && topics[0] === "hw") KM = {};   // 只考「✍️ 生字手寫」：全部都是手寫題，不限題數
     if (need > 0){
       var byK = {}; rest.forEach(function(q){ var k = qKind(q); (byK[k] = byK[k] || []).push(q); });
       var have = {}; picked.forEach(function(q){ var k = qKind(q); have[k] = (have[k] || 0) + 1; });
@@ -1537,8 +1567,8 @@
     }
     return shuffle(picked.slice(0, N)).map(prepQ);
   }
-  var KIND_W = {mc: 6, fig: 3, tf: 3, w: 3, fill: 2, listen: 1, multi: 1, order: 1, match: 1, sent: 1, draw: 1};
-  var KIND_MAX = {draw: 2, sent: 2, match: 2, listen: 3};
+  var KIND_W = {mc: 6, fig: 3, tf: 3, w: 3, fill: 2, listen: 1, multi: 1, order: 1, match: 1, sent: 1, draw: 1, hand: 2};
+  var KIND_MAX = {draw: 2, sent: 2, match: 2, listen: 3, hand: 4};   // ✍️ 手寫題一次最多 4 題（AI 老師要看圖改，比較慢）
   function qKind(q){ return q.type === "mc" ? (q.say ? "listen" : q.fig ? "fig" : "mc") : q.type === "w" && q.fig ? "fig" : q.type; }
   function spreadPick(arr, n){   // 從 arr 挑 n 題，各個小主題輪流挑，不要都擠在同一個主題
     var byT = {}, out = []; arr.forEach(function(q){ (byT[q.t] = byT[q.t] || []).push(q); });   // arr 已經照「看過的次數」排好（少的在前）
@@ -1579,7 +1609,7 @@
     if (cur.unit && overLimit(cur.unit.id, cur.unit.title)) return;
     cur.runDone = false;
     cur.qs = qs; cur.i = 0; cur.score = 0; cur.wrong = []; cur.ai = !!isAI; cur.res = []; cur.token = Date.now(); cur.waiting = null; cur.gain = 0; cur.appeals = 0; cur.payScore = 0; cur.pend = {};
-    cur.sec = 0; cur.levelSaved = false; resumeClear();
+    cur.sec = 0; cur.levelSaved = false; resumeClear(); hotSnap();
     show("quiz"); tStart(); renderQ();
   }
   // ── ⏱ 作答時間（2026-11-29 家長）：只算畫面開著的時間；同時記到 subTime[名字小寫]["日期|裝置"]（地圖算今天、本週測驗花多少時間）──
@@ -1625,6 +1655,7 @@
     cur.wrong = (r.wrong || []).filter(function(x){ return x.qi >= 0; }).map(function(x){ var o = Object.assign({}, x, {q: cur.qs[x.qi]}); delete o.qi; return o; });
     cur.sec = r.sec || 0; cur.tRun = 0;
     cur.i = 0; while (cur.i < cur.qs.length && cur.res[cur.i] && cur.res[cur.i].done) cur.i++;
+    hotSnap();
     if (cur.i >= cur.qs.length){ resumeClear(); show("quiz"); finish(); return; }
     show("quiz"); tStart(); renderQ();
   }
@@ -1664,6 +1695,7 @@
     var box = $("qOpts"); box.innerHTML = ""; box.className = q.type === "tf" ? "tf" : "";
     $("workArea").classList.toggle("hide", q.type !== "w"); var dg0 = $("drawGo"); if (dg0) dg0.remove();
     if (q.type === "w"){ startWork(q); return; }
+    if (q.type === "hand" || ((q.type === "fill" || q.type === "sent") && handOn() && cur.unit && /^(chi|eng)$/.test(cur.unit.subject))){ renderHand(q, box); return; }   // ✍️ 手寫模式
     if (q.type === "fill" || q.type === "sent"){ renderTextQ(q, box); return; }
     if (q.type === "multi"){ renderMulti(q, box); return; }
     if (q.type === "match"){ renderMatch(q, box); return; }
@@ -1684,6 +1716,7 @@
     if (q.type === "fill"){ var a = String(q.acc[0]); return "答案有 " + a.length + " 個字" + (a.length > 1 ? "，第一個字是「" + a.charAt(0) + "」" : "") + "。" + (q.exp ? "<br>想一想：" + esc(maskAns(q.exp, q)) : ""); }
     if (q.type === "sent" && q.pattern) return "這是照樣造句，句子裡一定要有「" + esc(q.words.join("」「")) + "」。<br>先看例句：「" + esc(q.ans) + "」，換成你自己的人、事、物來寫。";
     if (q.type === "match") return "先挑你最確定的配起來，剩下的再慢慢想。";
+    if (q.type === "hand") return q.mode === "zy" ? "先把注音唸出來，想想課本裡哪個詞是這樣唸的。答案有 " + q.ans.length + " 個字。" : q.mode === "py" ? "一個字一個字慢慢唸。記得：一聲不用標，ˊ 是二聲、ˇ 是三聲、ˋ 是四聲、˙ 是輕聲。" : q.mode === "rad" ? "部首常常在字的左邊、上面、下面或外框，想想查字典要查哪一部。" : q.mode === "ci" ? "想一想課本或生活裡，有哪些詞有「" + esc(q.show) + "」這個字？可以放在前面也可以放在後面。" : q.mode === "en" ? "第一個字母是「" + esc(q.ans.charAt(0)) + "」，一共 " + q.ans.replace(/[^A-Za-z]/g, "").length + " 個字母。" : q.mode === "ens" ? "先想一個簡單的句型，例如 I like…、I can…、There is…，句子開頭要大寫、最後加句點。" : "";
     if (q.type === "draw") return q.sayZh ? "先想想這個詞是什麼意思，再一個字一個字寫。" : "看清楚題目要畫什麼，可以先用方格數一數格數。";
     if (q.type === "multi") return "正確答案有 " + q.ansIdx.length + " 個，要全部選對才算對喔。";
     if (q.type === "order") return "第一個是「" + esc(q.items[0]) + "」。";
@@ -1761,6 +1794,56 @@
       gradeDraw(q, img).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; $("workArea").classList.add("hide"); finishText(q, r.sc, r.seen || "（畫圖）", r.comment); });
     };
   }
+  // ── ✍️ 手寫題（2026-12-01 家長：Yuna 的手寫筆到了）──
+  // 國語的看注音寫國字、寫注音、部首、造詞、造句、填空，英文的單字、造句，都在寫字板上用筆寫。
+  // 寫字板是一張圖，不經過 iPad 的手寫輸入（Scribble），所以不會自動選字、自動校正；AI 老師照筆跡改，寫錯字就算錯。
+  function handMode(q){ return q.type === "hand" ? q.mode : q.type === "sent" ? (cur.unit && cur.unit.subject === "eng" ? "ens" : "sent") : "fill"; }
+  function renderHand(q, box){
+    var md = handMode(q), isEn = (cur.unit && cur.unit.subject === "eng") || md === "en" || md === "ens";
+    if (q.type === "hand" && (md === "zy" || md === "py" || md === "rad" || md === "ci")) $("qText").innerHTML = {zy: "看注音，寫出國字", py: "寫出這個詞的注音（要標聲調，一聲不用標）", rad: "寫出這個字的部首", ci: "用這個字造兩個詞語"}[md] + '<div style="font-size:' + (md === "zy" ? 40 : 56) + 'px;font-weight:800;letter-spacing:' + (md === "zy" ? 6 : 10) + 'px;margin:8px 0;color:#1d2a44">' + esc(q.show) + "</div>";
+    $("workArea").classList.remove("hide");
+    [".modes", ".ansrow", "#keys", "#submitW", "#photoBox"].forEach(function(sel){ var el = document.querySelector("#workArea " + sel); if (el) el.classList.add("hide"); });
+    Array.prototype.forEach.call(document.querySelectorAll("#workArea > .note"), function(el){ el.classList.add("hide"); });
+    $("padBox").classList.remove("hide"); pad.reset();
+    var NOTE = {zy: "把國字寫在格子裡，一格寫一個字，寫大一點、寫清楚。", py: "把注音一個字一個字寫下來，聲調也要寫（一聲不用標）。", rad: "把部首寫在格子裡，寫大一點。", ci: "寫兩個詞語，中間空一格或換一行。", sent: "把整個句子寫下來，標點符號也要寫。", fill: isEn ? "用英文字母寫答案，寫清楚。" : "把答案寫在格子裡，一格寫一個字。", en: "用英文字母寫，一個字母一個字母寫清楚。", ens: "寫一個完整的英文句子：開頭大寫，最後加句點。"};
+    var note = document.querySelector("#padBox > .note"); if (note) note.textContent = "✍️ " + (NOTE[md] || "") + "（這題只能手寫，不會自動校正，寫錯可以用橡皮擦或復原）";
+    if (q.type === "sent" && md === "sent"){ var tip = document.createElement("div"); tip.className = "muted"; tip.style.cssText = "font-size:18px;margin-bottom:6px"; tip.textContent = "句子裡一定要用到「" + (q.words || [q.word]).join("」「") + "」"; box.appendChild(tip); }
+    var go = document.createElement("button"); go.className = "btn"; go.id = "drawGo"; go.textContent = "✅ 交出這題"; go.style.cssText = "width:100%;margin-top:12px";
+    $("workArea").appendChild(go);
+    go.onclick = function(){
+      var img = pad.exportFull(); if (!img){ go.textContent = "⚠️ 先用筆寫在上面的格子裡"; return; }
+      go.remove(); $("qExp").innerHTML = '<div class="exp">' + botLine("think", 56, "<b>AI 老師正在看你寫的" + (isEn ? "英文" : "字") + "…</b>") + "</div>";
+      var tok = cur.token, idx = cur.i;
+      gradeHand(q, md, img).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; $("workArea").classList.add("hide"); finishText(q, r.sc, r.seen || "（手寫）", r.comment + (r.better ? "<br>💡 可以這樣寫：" + esc(r.better) : ""), true); });
+    };
+  }
+  function gradeHand(q, md, img){
+    var g = (cur.unit && cur.unit.grade) || 4, en = md === "en" || md === "ens" || (md === "fill" && cur.unit && cur.unit.subject === "eng");
+    var READ = "圖片是學生在 iPad 方格紙上用筆手寫的答案。請「照筆跡」辨識，看到什麼就寫什麼：不要幫學生改正錯字或拼字、不要猜他本來想寫什麼、不要補上漏掉的字、筆畫或字母；看不清楚的地方用 ？ 表示。字醜沒關係，只要看得出來是哪個字就好。\n";
+    var JS = "只回傳 JSON：{\"seen\":\"照筆跡辨識出來、學生實際寫的內容\",\"sc\":1,\"comment\":\"1～2 句講評，用小學生看得懂的字；寫錯要指出正確寫法\"";
+    var acc = q.acc || [], words = q.words || (q.word ? [q.word] : []), p;
+    if (md === "zy") p = "你是台灣國小" + g + "年級的國語老師。題目給注音「" + q.show + "」，學生要寫出國字，正確答案是「" + acc.join("」或「") + "」（繁體字）。\n" + READ + "給分：1＝每個字都寫對；0.5＝一半以上的字寫對；0＝大部分寫錯或看不出來。寫成別的字、同音字、簡體字、少筆畫或多筆畫都算錯。\n" + JS + "}";
+    else if (md === "py") p = "你是台灣國小" + g + "年級的國語老師。學生要寫出「" + q.show + "」的注音符號，正確答案是「" + acc.join("」或「") + "」（一聲不標；ˊ 二聲、ˇ 三聲、ˋ 四聲、˙ 輕聲，聲調符號可以寫在旁邊或右上方）。\n" + READ + "給分：1＝注音符號和聲調全部正確；0.5＝只錯一個符號或一個聲調；0＝錯更多或看不出來。\n" + JS + "}";
+    else if (md === "rad") p = "你是台灣國小" + g + "年級的國語老師。學生要寫出「" + q.show + "」的部首，正確答案是「" + acc.join("」或「") + "」（教育部國語辭典的部首）。\n" + READ + "給分：1＝寫對；0＝寫錯或看不出來。\n" + JS + "}";
+    else if (md === "ci") p = "你是台灣國小" + g + "年級的國語老師。學生要用「" + q.show + "」造兩個詞語（詞語裡要有「" + q.show + "」，參考：" + (q.ex || []).join("、") + "，其他正確的詞語也可以）。\n" + READ + "給分：1＝兩個都是正確、常用的詞語，字也都寫對；0.5＝只有一個對；0＝都不對或看不出來。有錯字的詞語不算對。\n" + JS + "}";
+    else if (md === "en") p = "你是台灣國小英語老師。題目是「" + q.show + "」，學生要寫出英文「" + acc.join("」或「") + "」。\n" + READ + "給分：拼字完全正確 1（大小寫不拘）；錯一個字母 0.5；錯更多或看不出來 0。\n" + JS + "}";
+    else if (md === "ens") p = "你是台灣國小" + g + "年級的英語老師。學生要" + (q.type === "hand" ? "用「" + q.show + "」寫一個英文句子（參考例句：" + q.ans + "）" : q.q + (q.ans ? "（參考：" + q.ans + "）" : "")) + "。\n" + READ + "給分：1＝有用到、文法大致正確、拼字正確、意思合理；0.5＝有用到但有小錯（拼錯 1～2 個字、少 s、開頭沒大寫）；0＝沒用到、看不懂或寫成中文。講評用中文。\n" + JS + ",\"better\":\"不是滿分時，給一個改好的英文句子\"}";
+    else if (md === "sent") p = "你是台灣國小" + g + "年級的國語老師。" + (q.pattern ? "學生在做照樣造句，句型是「" + q.pattern + "」，一定要用到「" + words.join("」「") + "」，例句是「" + q.ans + "」。" : "學生要用「" + q.word + "」造一個句子。") + "\n" + READ +
+      "給分：1＝有用到這個詞、詞義和用法正確、句子通順完整、意思合理、沒有錯字；0.5＝有用到但不太通順、太短、或有 1～2 個錯字；0＝沒用到這個詞（照筆跡看，寫錯字的詞不算有用到）、詞義用錯、句子不合理或看不出來。不要因為句子簡單就扣分。\n" + JS + ",\"better\":\"不是滿分時，給一個改好的句子\"}";
+    else p = "你是台灣國小" + g + "年級的" + ((cur.unit && cur.unit.subjName) || "國語") + "老師，在批改填充題。題目：" + q.q + "\n可以接受的答案：「" + acc.join("」或「") + "」" + (en ? "（英文，大小寫不拘）" : "（繁體字）") + "。\n" + READ +
+      "給分：1＝和可以接受的答案之一完全一樣" + (en ? "（拼字完全正確）" : "（每個字都寫對，錯字、別字、同音字、簡體字、用注音代替都算錯）") + "；0.5＝答案有兩個字以上，一半以上寫對；0＝其他。\n" + JS + "}";
+    var norm = function(x){ return en ? String(x || "").toLowerCase().replace(/[^a-z]/g, "") : normTxt(x); };
+    return callGemini([{inlineData:{mimeType:"image/jpeg", data: img}}, {text: p}], {think: "low", temp: 0.1, timeout: 40000}).then(function(j){
+      var sc = +j.sc; if (!(sc === 0 || sc === 0.5 || sc === 1)) sc = sc >= 0.75 ? 1 : sc >= 0.25 ? 0.5 : 0;
+      var seen = String(j.seen || "").slice(0, 120);
+      if (acc.length && md !== "py"){   // 有標準答案的：照 AI 看到的字再對一次，看到的跟答案不一樣就不能滿分
+        var hit = acc.some(function(a){ return norm(a) === norm(seen); });
+        if (!hit && sc === 1) sc = norm(acc[0]).length > 1 && /^(fill|zy|en)$/.test(md) ? 0.5 : 0;
+      }
+      if (md === "sent" && words.length && !words.every(function(w){ return seen.indexOf(w) >= 0; })) sc = 0;
+      return {sc: sc, seen: seen, comment: String(j.comment || "").slice(0, 200), better: sc < 1 ? String(j.better || "").slice(0, 100) : ""};
+    }).catch(function(){ return {sc: 0.5, seen: "（AI 沒連上）", comment: "AI 老師這次沒連上，沒辦法看你寫的字，先給 0.5 分。請拿給爸爸媽媽看看對不對喔！", better: ""}; });
+  }
   // 🤖 AI 老師表情（ai-bot.js）：沒載到就用文字
   function bot(st, sz){ return window.AIBot ? AIBot.html(st, sz) : (st === "think" ? "⏳" : ""); }
   function botLine(st, sz, msg){ return '<div class="abline">' + bot(st, sz) + "<div>" + msg + "</div></div>"; }
@@ -1830,11 +1913,11 @@
   function soundKey(x){ return Array.prototype.map.call(normTxt(x), function(c){ for (var i = 0; i < SAME_SOUND.length; i++) if (SAME_SOUND[i].indexOf(c) >= 0) return SAME_SOUND[i].charAt(0); return c; }).join(""); }
   function soundDiff(a, b){ a = normTxt(a); b = normTxt(b); var out = []; for (var i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) out.push("「" + a[i] + "」寫成「" + b[i] + "」"); return out.join("、"); }
   function normTxt(x){ return String(x || "").replace(/[\s，。、！？；：「」『』（）()《》〈〉,.!?;:'"…—-]/g, "").replace(/臺/g, "台"); }
-  function correctTxt(q){ return q.type === "tf" ? (q.ans ? "⭕ 對" : "❌ 錯") : q.type === "fill" ? q.acc.join(" 或 ") : q.type === "sent" ? "（造句）" + q.ans : q.type === "draw" ? (q.ans ? "參考：" + q.ans : q.rubric) : q.type === "multi" || q.type === "order" || q.type === "match" ? q.ans : q.o ? q.o[q.ans] : q.ans; }
+  function correctTxt(q){ if (q.type === "hand") return q.acc ? q.acc.join(" 或 ") : (q.mode === "ci" ? "例如：" : "參考：") + q.ex.join("、"); return q.type === "tf" ? (q.ans ? "⭕ 對" : "❌ 錯") : q.type === "fill" ? q.acc.join(" 或 ") : q.type === "sent" ? "（造句）" + q.ans : q.type === "draw" ? (q.ans ? "參考：" + q.ans : q.rubric) : q.type === "multi" || q.type === "order" || q.type === "match" ? q.ans : q.o ? q.o[q.ans] : q.ans; }
   function renderTextQ(q, box){
     var sent = q.type === "sent";
-    box.innerHTML = (sent ? '<textarea id="txtAns" rows="3" placeholder="在這裡寫你的句子（要用到「' + esc(q.word) + '」）" style="width:100%;font-size:21px;padding:10px;border:3px solid var(--line);border-radius:14px;font-family:inherit"></textarea>'
-      : '<input id="txtAns" type="text" autocomplete="off" placeholder="把答案寫在這裡" style="width:100%;font-size:22px;padding:10px;border:3px solid var(--line);border-radius:14px">') +
+    box.innerHTML = (sent ? '<textarea id="txtAns" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="在這裡寫你的句子（要用到「' + esc(q.word) + '」）" style="width:100%;font-size:21px;padding:10px;border:3px solid var(--line);border-radius:14px;font-family:inherit"></textarea>'
+      : '<input id="txtAns" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="把答案寫在這裡" style="width:100%;font-size:22px;padding:10px;border:3px solid var(--line);border-radius:14px">') +
       '<button class="b" id="txtGo" style="margin-top:10px;width:100%">✅ 送出</button>';
     var inp = $("txtAns"); setTimeout(function(){ try{ inp.focus(); }catch(_){} }, 50);
     if (!sent) inp.onkeydown = function(e){ if (e.key === "Enter" && !e.isComposing) $("txtGo").click(); };
@@ -1941,8 +2024,8 @@
       P[id] = Math.min(1, sc); store.set("subPaidQ", paidQ); syncSoon();
       var mul = dailyMul(cur.unit.subject), amt = r1(add * qRate(cur.unit.subject) * mul); if (amt <= 0) return;
       cur.gain = r1((cur.gain || 0) + amt);
-      send({action:"earn", name: kidName(), amt: amt, why: cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」第 " + (cur.qs.indexOf(q) + 1) + " 題答對 " + (SUBJ_EMOJI[cur.unit.subject] || "📚") + (mul > 1 ? "（🔥 今日挑戰 ×" + mul + "）" : ""), ref: "subq:" + k + ":" + cur.unit.subject + ":" + id + ":" + Math.round(Math.min(1, sc) * 100)});
-      var t = document.createElement("div"); t.textContent = "+" + amt + " 點" + (mul > 1 ? " 🔥" : "");
+      send({action:"earn", name: kidName(), amt: amt, why: cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」第 " + (cur.qs.indexOf(q) + 1) + " 題答對 " + (SUBJ_EMOJI[cur.unit.subject] || "📚") + (mul > 1 ? "（🔥 今日挑戰 ×" + mul + "）" : mulTag(mul)), ref: "subq:" + k + ":" + cur.unit.subject + ":" + id + ":" + Math.round(Math.min(1, sc) * 100)});
+      var t = document.createElement("div"); t.textContent = "+" + amt + " 點" + (mul > 1 ? " 🔥" : mul < 1 ? " 📉½" : "");
       t.style.cssText = "position:fixed;top:14px;right:14px;z-index:99;background:#ff8a3d;color:#fff;font-weight:700;font-size:22px;padding:6px 16px;border-radius:20px;box-shadow:0 3px 10px #0003;animation:pop .4s";
       document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 1600);
     } else {   // 不是地圖關卡：考完一起給（每個單元每天第一次），給了才記成「拿過點」
@@ -2399,7 +2482,7 @@
     var key = base + ":q", amt = r1(Math.round((cur.payScore || 0) * 10) / 10 * qRate(cur.unit.subject) * dailyMul(cur.unit.subject)), mine = cur.qTok === cur.token;   // 以前答對過的題目不算點
     if (!earned[key] && amt > 0 && !mine){
       earned[key] = amt; cur.qTok = cur.token; cur.qPaid = amt; cur.gain += amt; commitPend();
-      send({action:"earn", name: kidName(), amt: amt, why: why + " " + emo + "（每題 " + qRate(cur.unit.subject) + " 點）", ref: key});
+      send({action:"earn", name: kidName(), amt: amt, why: why + " " + emo + "（每題 " + qRate(cur.unit.subject) + " 點）" + mulTag(dailyMul(cur.unit.subject)), ref: key});
       store.set("subEarned", earned);
     } else if (mine && amt > cur.qPaid){
       var add = r1(amt - cur.qPaid); cur.fixN = (cur.fixN || 0) + 1;
@@ -2412,7 +2495,7 @@
     if (fromMap() && MAP_RE.test(cur.unit.id)) dp = 0;   // 地圖關卡：等 AI 老師打完星星、知道是黃心紅心再給（saveLevel）
     if (dp > 0 && !earned[dkey]){
       earned[dkey] = dp; cur.gain = r1(cur.gain + dp);
-      send({action:"earn", name: kidName(), amt: dp, why: cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」做完測驗 🏁", ref: dkey});
+      send({action:"earn", name: kidName(), amt: dp, why: cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」做完測驗 🏁" + mulTag(dailyMul(cur.unit.subject)), ref: dkey});
       store.set("subEarned", earned);
     }
     if (cur.gain > 0){
@@ -2437,7 +2520,7 @@
       var e = cur.res[i] || {}, w = cur.wrong.filter(function(x){ return x.q === q; })[0];
       var line = (i + 1) + ". [" + (cur.unit.topicName[q.t] || "") + "] " + String(q.q).replace(/\s+/g, " ").slice(0, 70) + " → " + (e.sc || 0) + " 分";
       if (e.w) line += "（填 " + e.pick + "，答案 " + q.ans + (e.r && e.r.errorStep ? "；算式問題：" + e.r.errorStep : "") + (e.r && e.r.errType && e.r.errType !== "none" ? "；錯誤類型 " + e.r.errType : "") + "）";
-      else if (w) line += (/^(fill|sent|multi|order|match|draw)$/.test(q.type) ? "（寫「" + String(w.pick || "").slice(0, 40) + "」，" + (q.type === "fill" ? "答案 " : "") + correctTxt(q) + "）" : "（選錯，正確是 " + (q.type === "tf" ? (q.ans ? "對" : "錯") : q.o[q.ans]) + "）");
+      else if (w) line += (/^(fill|sent|multi|order|match|draw|hand)$/.test(q.type) ? "（寫「" + String(w.pick || "").slice(0, 40) + "」，" + (q.type === "fill" ? "答案 " : "") + correctTxt(q) + "）" : "（選錯，正確是 " + (q.type === "tf" ? (q.ans ? "對" : "錯") : q.o[q.ans]) + "）");
       return line;
     }).join("\n");
   }
@@ -2503,8 +2586,8 @@
     } rv.newChest = (cur.prevHearts.length < 5 && H.length >= 5) ? "green" : (cur.prevHearts.length < 10 && H.length >= 10) ? "blue" : "";
     var gain = 0, title = cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "");
     for (var t = rec.paid + 1; t <= rec.best; t++){
-      var p = +starRules.pts[t] || 0;
-      if (p > 0){ gain += p; send({action:"earn", name: kidName(), amt: p, why: "學習大冒險「" + title + "」" + t + " 顆星 ⭐", ref: "sub:" + cur.unit.subject + ":map:" + key + ":" + kidName() + ":star" + t}); }
+      var hm = hotMul(cur.unit.subject), p = r1((+starRules.pts[t] || 0) * hm);   // 📉 熱門科目星星獎勵也減半
+      if (p > 0){ gain += p; send({action:"earn", name: kidName(), amt: p, why: "學習大冒險「" + title + "」" + t + " 顆星 ⭐" + mulTag(hm), ref: "sub:" + cur.unit.subject + ":map:" + key + ":" + kidName() + ":star" + t}); }
     }
     rec.paid = Math.max(rec.paid, rec.best);
     m[key] = rec; store.set("subMap", all); syncSoon(1000);
@@ -2576,6 +2659,10 @@
     $("qpMathQ").value = Math.round(rnum("mapQMath", 10, 5, 20)); $("qpDailyX").value = rnum("dailyX", 1.5, 1, 5);
     $("qpBlitz").value = rnum("blitzPt", 0.05, 0, 5); $("qpBlitzCombo").value = rnum("blitzCombo", 0.1, 0, 5); $("qpBlitzCap").value = rnum("blitzCap", 1, 0, 100);
     $("qPtNote").textContent = "";
+    var hc = (window.SubSync && SubSync.hot) ? SubSync.hot("", 6).cfg : {on: true, x: 0.5, stars: 4, min: 5, ratio: 2};
+    $("qpHotOn").checked = hc.on; $("qpHotX").value = hc.x; $("qpHotMin").value = hc.min; $("qpHotRatio").value = hc.ratio; $("qpHotStars").value = hc.stars;
+    var hk = handKids();
+    $("qpHandKids").innerHTML = readers.filter(function(r){ return gradeOf(r); }).map(function(r){ return '<label style="display:inline-flex;align-items:center;gap:4px;font-size:18px;margin-right:12px"><input type="checkbox" class="qpHand" value="' + esc(r.id) + '"' + (hk.indexOf(r.id) >= 0 ? " checked" : "") + ">" + esc(r.name) + "</label>"; }).join("");
   }
   $("qPtSave").onclick = function(){
     var q = {};
@@ -2584,8 +2671,10 @@
     var dr = Math.max(0, Math.round((+$("qpDoneRed").value || 0) * 10) / 10), dz = Math.max(0, Math.round((+$("qpDoneNone").value || 0) * 10) / 10);
     var num = function(id, lo, hi, d){ var v = +$(id).value; return isFinite(v) && v >= lo && v <= hi ? Math.round(v * 100) / 100 : d; };
     rules = Object.assign({}, rules, {qPt: q, donePt: dn, donePtRed: dr, donePtNone: dz, mapQMath: Math.round(num("qpMathQ", 5, 20, 10)), dailyX: num("qpDailyX", 1, 5, 1.5), blitzPt: num("qpBlitz", 0, 5, 0.05), blitzCombo: num("qpBlitzCombo", 0, 5, 0.1), blitzCap: num("qpBlitzCap", 0, 100, 1)}); delete rules.passPt; delete rules.fullPt;
+    rules.hot = {on: $("qpHotOn").checked, x: num("qpHotX", 0, 1, 0.5), min: Math.round(num("qpHotMin", 1, 50, 5)), ratio: num("qpHotRatio", 1, 10, 2), stars: num("qpHotStars", 0, 5, 4)};
+    rules.hand = Array.prototype.filter.call(document.querySelectorAll(".qpHand"), function(x){ return x.checked; }).map(function(x){ return x.value; });
     store.set("subRules", rules); syncSoon(500);
-    $("qPtNote").textContent = "✅ 已儲存：" + Object.keys(q).map(function(k){ return SUBJ_ZH[k] + " " + q[k]; }).join("、") + "；做完測驗 黃心 " + dn + "／紅心 " + dr + "／沒拿到心 " + dz + " 點；數學每次 " + rules.mapQMath + " 題；今日挑戰 ×" + rules.dailyX + "；口算每題 " + rules.blitzPt + "、連擊 " + rules.blitzCombo + "、每天最多 " + rules.blitzCap + " 點";
+    $("qPtNote").textContent = (rules.hot.on ? "📉 練很多的科目 ×" + rules.hot.x + "（7 天 ≥ " + rules.hot.min + " 次、其他科 " + rules.hot.ratio + " 倍、平均 " + rules.hot.stars + " 星）；" : "📉 練很多的科目減點：關閉；") + "✍️ 手寫：" + (rules.hand.length ? rules.hand.join("、") : "沒有人") + "；" + "✅ 已儲存：" + Object.keys(q).map(function(k){ return SUBJ_ZH[k] + " " + q[k]; }).join("、") + "；做完測驗 黃心 " + dn + "／紅心 " + dr + "／沒拿到心 " + dz + " 點；數學每次 " + rules.mapQMath + " 題；今日挑戰 ×" + rules.dailyX + "；口算每題 " + rules.blitzPt + "、連擊 " + rules.blitzCombo + "、每天最多 " + rules.blitzCap + " 點";
   };
   $("starSave").onclick = function(){
     var pts = [0];
@@ -2626,9 +2715,10 @@
     a = ri(11, 99); b = [10, 100][ri(0, 1)]; return [(a / 10) + " × " + b, Math.round(a * b) / 10];
   }
   function blitzOpen(){
+    cur.hotSnap = null;
     var r = bzKid(); if (!r){ alert("先選一個小朋友"); return; }
     var got = +earned[bzKey()] || 0, cap = rnum("blitzCap", 1, 0, 100), best = ((bzLog[nameKey(r.name)] || {})[today()] || {}).best || 0, mul = dailyMul("math");
-    $("bzRule").textContent = r.name + "，60 秒內答越多越好！\n每答對 1 題 +" + r1(rnum("blitzPt", 0.05, 0, 5) * mul) + " 點，連續答對 5 題再 +" + r1(rnum("blitzCombo", 0.1, 0, 5) * mul) + " 點" + (mul > 1 ? "（🔥 今天數學 ×" + mul + "）" : "") +
+    $("bzRule").textContent = r.name + "，60 秒內答越多越好！\n每答對 1 題 +" + r1(rnum("blitzPt", 0.05, 0, 5) * mul) + " 點，連續答對 5 題再 +" + r1(rnum("blitzCombo", 0.1, 0, 5) * mul) + " 點" + (mul > 1 ? "（🔥 今天數學 ×" + mul + "）" : mul < 1 ? "（📉 數學這週練很多，點數 ×" + mul + "）" : "") +
       "\n每天最多拿 " + cap + " 點，今天已經拿 " + got + " 點" + (best ? "；今天最佳 " + best + " 題" : "") + (got >= cap ? "\n（今天的點數拿滿了，還是可以練習刷新紀錄！）" : "");
     ["bzStart"].forEach(function(id){ $(id).classList.remove("hide"); }); $("bzPlay").classList.add("hide"); $("bzEnd").classList.add("hide");
     show("blitz"); if ($("pageTitle")) $("pageTitle").textContent = "⚡ 60 秒口算挑戰";
@@ -2670,7 +2760,7 @@
     var key = bzKey(), got = +earned[key] || 0, cap = rnum("blitzCap", 1, 0, 100), amt = r1(Math.max(0, Math.min(raw, cap - got)));
     if (amt > 0){
       earned[key] = r1(got + amt); store.set("subEarned", earned);
-      send({action:"earn", name: kidName(), amt: amt, why: "⚡ 60 秒口算挑戰 答對 " + BZ.n + " 題" + (BZ.bonus ? "、" + BZ.bonus + " 次連擊" : "") + (mul > 1 ? "（🔥 ×" + mul + "）" : ""), ref: key + ":" + BZ.tok});
+      send({action:"earn", name: kidName(), amt: amt, why: "⚡ 60 秒口算挑戰 答對 " + BZ.n + " 題" + (BZ.bonus ? "、" + BZ.bonus + " 次連擊" : "") + (mul > 1 ? "（🔥 ×" + mul + "）" : mulTag(mul)), ref: key + ":" + BZ.tok});
     }
     $("bzPlay").classList.add("hide"); $("bzEnd").classList.remove("hide");
     $("bzEmoji").textContent = BZ.n >= 20 ? "🏆" : BZ.n >= 10 ? "🎉" : "💪";
@@ -2704,7 +2794,7 @@
     var q = w.q, d = document.createElement("div"); d.className = "rev";
     if (q.type !== "w"){
       var a = correctTxt(q);
-      d.innerHTML = "<b>" + fmt(q.q) + "</b>" + (w.pick != null && /^(fill|sent|multi|order|match|draw)$/.test(q.type) ? '<div class="muted">你寫：' + esc(String(w.pick)) + "</div>" : "") + '<div style="color:var(--ok)">' + (q.type === "sent" ? "參考" : "正確：") + fmt(a) + '</div><div class="muted">' + fmt(q.exp || "") + "</div>";
+      d.innerHTML = "<b>" + fmt(q.q) + "</b>" + (w.pick != null && /^(fill|sent|multi|order|match|draw|hand)$/.test(q.type) ? '<div class="muted">你寫：' + esc(String(w.pick)) + "</div>" : "") + '<div style="color:var(--ok)">' + (q.type === "sent" ? "參考" : "正確：") + fmt(a) + '</div><div class="muted">' + fmt(q.exp || "") + "</div>";
       return d;
     }
     var e = w.e;
@@ -2947,6 +3037,7 @@
   }
   $("aiBtn").onclick = function(){
     if (cur.unit && overLimit(cur.unit.id, cur.unit.title)) return;
+    if (!cur.hotOk && hotGate(function(){ cur.hotOk = 1; $("aiBtn").click(); cur.hotOk = 0; })) return;
     var u = cur.unit, topics = scopeTopics(), N = qCount();
     var sample = shuffle(u.bank.filter(function(q){ return topics.indexOf(q.t) >= 0; })).slice(0, 5);
     $("aiBtn").disabled = true; $("aiNote").textContent = "✨ AI 正在出題，大約 10～30 秒…";
@@ -2965,8 +3056,42 @@
 
   $("startBtn").onclick = function(){
     if (cur.unit && schoolLock(cur.unit.id, unitOrder(cur.unit))){ alert("學校還沒教到「" + cur.unit.title + "」，先不能練習喔！"); return; }   // 🔒 地圖直接連進來也擋
-    startQuiz(buildQuiz(), false);
+    hotGate(function(){ startQuiz(buildQuiz(), false); }) || startQuiz(buildQuiz(), false);
   };
+  // 📉 熱門科目提醒（2026-12-01 家長）：開始考之前跳出來，說明這科點數只有一半，建議去練別科
+  function altUnit(subj){
+    var u0 = cur.unit, g = u0 ? u0.grade : 0, list = UNITS.filter(function(x){ return x.grade === g && x.subject === subj && !x.hidden && /-\d+$/.test(x.id); });
+    var order = list.map(function(x){ return x.id; }), ok = list.filter(function(x){ return !schoolLock(x.id, order); });
+    var now = ok.filter(function(x){ return window.SubSync && SubSync.schoolState && SubSync.schoolState(kidName(), x.id, order) === "now"; })[0];
+    if (now) return now;
+    var best = function(x){ var r = mapRec(x.id); return r ? +r.best || 0 : 0; };
+    return ok.slice().sort(function(a, b){ return best(a) - best(b); })[0] || null;
+  }
+  function hotGate(go){
+    var u = cur.unit; if (!u) return false;
+    var h = hotInfo(), c = h && h.list.filter(function(x){ return x.subj === u.subject; })[0]; if (!c) return false;
+    var alt = h.alt, au = alt ? altUnit(alt.subj) : null, ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;background:#0007;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
+    ov.innerHTML = '<div style="background:#fff;border-radius:22px;max-width:520px;width:100%;padding:22px;box-shadow:0 10px 40px #0005;font-size:19px;line-height:1.6">' +
+      '<div style="font-size:44px;text-align:center">📉</div>' +
+      '<h2 style="text-align:center;margin:4px 0 10px">' + esc(u.subjName) + '已經練很多了！</h2>' +
+      '<div>最近 7 天考了 <b>' + c.n + ' 次</b>，平均 <b>' + c.stars + ' 顆星</b> ⭐，表現很棒 👍<br>為了讓每一科都一起進步，現在考' + esc(u.subjName) + '<b style="color:#e8590c">點數只有一半（×' + h.x + '）</b>。</div>' +
+      (alt ? '<div style="margin-top:10px;background:#fff4e6;border:2px solid #ffc078;border-radius:14px;padding:10px 12px">💡 建議去練 <b>' + esc(alt.zh) + '</b>：最近 7 天只練 ' + alt.n + ' 次' + (alt.n ? '（平均 ' + alt.stars + ' 顆星）' : '') + (h.altDaily ? '，而且今天是 🔥 挑戰科目，點數 <b>×' + h.dailyX + '</b>！' : '，點數照算、不減半。') + (au ? '<br>→ ' + esc(au.title) : '') + '</div>' : '') +
+      '<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">' +
+      (au ? '<button class="btn" id="hotGo" style="width:100%;background:#2f9e44">🚀 去練' + esc(alt.zh) + '</button>' : '') +
+      '<button class="btn2" id="hotStay" style="width:100%">還是要考' + esc(u.subjName) + '（點數 ×' + h.x + '）</button>' +
+      '<button class="btn2" id="hotBack" style="width:100%;opacity:.8">先不要考</button></div></div>';
+    document.body.appendChild(ov);
+    var close = function(){ ov.remove(); };
+    $("hotStay").onclick = function(){ close(); go(); };
+    $("hotBack").onclick = close;
+    if (au) $("hotGo").onclick = function(){
+      close();
+      if (fromMap()) location.href = "subjects.html?unit=" + encodeURIComponent(au.id) + "&kid=" + encodeURIComponent(cur.kid) + "&back=" + encodeURIComponent(MAP.back);
+      else { cur.unit = au; cur.scope = "all"; renderUnit(); window.scrollTo(0, 0); }
+    };
+    return true;
+  }
   $("backHome").onclick = function(){ if (fromMap()) goMap(); else { renderHome(); show("home"); } };
   $("toMap").onclick = goMap;
   $("mapBtn").onclick = goMap;

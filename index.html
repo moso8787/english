@@ -494,6 +494,10 @@ html{scroll-padding-bottom:230px}
 .vospell{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .vospell input{flex:1;min-width:220px;font-size:26px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--fg);letter-spacing:1px}
 .vospell input:focus{border-color:var(--accent);outline:none}
+/* ✍️ 手寫板（2026-12-01：Yuna 的手寫筆到了；寫在畫布上，不經過 iPad 的手寫輸入，不會自動校正） */
+#voPadBox{margin:12px 0}
+#voPadBox .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+#voPad{display:block;width:100%;height:170px;background:#fff repeating-linear-gradient(to bottom,transparent 0 41px,#dbe4f0 41px 42px);border:2px solid var(--line);border-radius:14px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:crosshair}
 .voq-res{min-height:56px;margin:10px 0;font-size:18px}
 .voq-res .big{font-size:34px}
 .voq-res .diff{font-size:30px;font-weight:800;letter-spacing:2px;font-family:ui-monospace,Menlo,monospace}
@@ -1298,6 +1302,10 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
         <div class="voq-zh" id="voQZh"></div>
         <div class="voq-en" id="voQEn"></div>
         <div class="voq-hint" id="voQHint"></div>
+        <div id="voPadBox" hidden>
+          <div class="tools"><button class="b" id="voPadUndo">↩️ 復原</button><button class="b" id="voPadClear">🗑️ 全部擦掉</button><span class="muted" id="voPadNote">✍️ 用筆寫在下面，不會自動校正，寫錯可以復原或擦掉</span></div>
+          <canvas id="voPad"></canvas>
+        </div>
         <div id="voSpellBox" class="vospell" hidden>
           <input type="text" id="voInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="在這裡寫英文（iPad 可以用 Apple Pencil 直接寫）">
           <button class="b primary big" id="voCheck">✔️ 對答案</button>
@@ -1434,7 +1442,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/1 第 64 版";
+  const APP_VER = "12/1 第 65 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -7166,10 +7174,11 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       const b1 = el("button","b","📖 先學"); b1.onclick = () => voOpenStudy(st);
       const b2 = el("button","b primary","🗣 考唸"); b2.onclick = () => voStart(st, "say");
       const b3 = el("button","b primary","✏️ 考寫"); b3.onclick = () => voStart(st, "spell");
+      const b3s = el("button","b primary","✍️ 造句"); b3s.onclick = () => voStart(st, "sent"); b3s.title = "挑 5 個字，用手寫各造一個英文句子，AI 老師改";
       const b4 = el("button","b","✏️ 改"); b4.onclick = () => voOpenEditor(st);
       const b5 = el("button","b","🗑"); b5.onclick = () => { if (!confirm("刪掉「" + st.title + "」？")) return; try{ syncTomb("vocab", st.id); }catch(_){} bookForget(st); try{ dupRemember(st); }catch(_){} voSets = voSets.filter(x => x !== st); st.words.forEach(w => { if (w.pid) cardDel(w.pid); }); voSave(); voRenderSets(); try{ voDexRender(); }catch(_){} };
       if (isBookItem(st)){ pinGuard(b4); pinGuard(b5); }
-      row.append(t, b1, b2, b3, b4, b5); box.appendChild(row);
+      row.append(t, b1, b2, b3, b3s, b4, b5); box.appendChild(row);
     });
   }
   function voShow(which){
@@ -7200,13 +7209,58 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   $("voGoSpell").onclick = () => voStart(voSet, "spell");
 
   // ── 考試 ──
+  // ✍️ 手寫模式（2026-12-01）：學科測驗家長區勾的小朋友（subRules.hand，沒設定過＝只有 Yuna），考寫、造句都用手寫板
+  const voHandOn = () => { const h = (store.get("subRules", {}) || {}).hand; return (Array.isArray(h) ? h : ["yuna"]).includes(curReader); };
+  const voPad = (() => {
+    const cv = $("voPad"), ctx = cv.getContext("2d"); let strokes = [], curS = null, penSeen = store.get("subPenSeen", false);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function size(){ const r = cv.getBoundingClientRect(); cv.width = Math.round((r.width || 600) * dpr); cv.height = Math.round((r.height || 170) * dpr); redraw(); }
+    function seg(c, s, k){ c.save(); c.strokeStyle = "#1d2a44"; c.lineCap = c.lineJoin = "round"; c.lineWidth = 3.2 * k; c.beginPath(); c.moveTo(s.pts[0][0] * k, s.pts[0][1] * k); if (s.pts.length === 1) c.lineTo(s.pts[0][0] * k + 0.1, s.pts[0][1] * k); s.pts.forEach(p => c.lineTo(p[0] * k, p[1] * k)); c.stroke(); c.restore(); }
+    function redraw(){ ctx.clearRect(0, 0, cv.width, cv.height); strokes.forEach(s => seg(ctx, s, dpr)); }
+    const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener("pointerdown", e => {
+      if (e.pointerType === "pen" && !penSeen){ penSeen = true; store.set("subPenSeen", true); }
+      if (e.pointerType === "touch" && penSeen) return;   // 用過筆就不讓手掌、手指畫到
+      if (curS) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+      curS = {pts: [pos(e)], id: e.pointerId}; strokes.push(curS); redraw();
+    });
+    cv.addEventListener("pointermove", e => { if (!curS || e.pointerId !== curS.id) return; e.preventDefault(); ((e.getCoalescedEvents && e.getCoalescedEvents()) || [e]).forEach(ev => curS.pts.push(pos(ev))); redraw(); });
+    const end = e => { if (curS && e.pointerId === curS.id) curS = null; };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+    cv.addEventListener("touchstart", e => { if (!penSeen || (e.touches[0] && e.touches[0].touchType === "stylus")) e.preventDefault(); }, {passive: false});
+    cv.addEventListener("touchmove", e => { if (curS) e.preventDefault(); }, {passive: false});
+    $("voPadUndo").onclick = () => { strokes.pop(); redraw(); };
+    $("voPadClear").onclick = () => { strokes = []; redraw(); };
+    addEventListener("resize", () => { if (!$("voPadBox").hidden) size(); });
+    return {
+      show(h){ cv.style.height = h + "px"; strokes = []; curS = null; requestAnimationFrame(size); },
+      ink: () => strokes.length > 0,
+      jpeg(){   // 白底、只裁有寫字的範圍
+        if (!strokes.length) return null;
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; strokes.forEach(s => s.pts.forEach(p => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }));
+        const m = 24; x0 -= m; y0 -= m; x1 += m; y1 += m; const k = Math.max(1, Math.min(2, 1000 / Math.max(x1 - x0, y1 - y0)));
+        const out = document.createElement("canvas"); out.width = Math.round((x1 - x0) * k); out.height = Math.round((y1 - y0) * k);
+        const c = out.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, out.width, out.height); c.translate(-x0 * k, -y0 * k); strokes.forEach(s => seg(c, s, k));
+        return out.toDataURL("image/jpeg", 0.85).split(",")[1];
+      }
+    };
+  })();
+  const HAND_READ = "圖片是國小學生在 iPad 上用筆手寫的英文。請「照筆跡」一個字母一個字母辨識，看到什麼就寫什麼：不要自動把拼錯的字改成正確的單字、不要猜他想寫什麼、不要補上漏掉的字母；看不清楚的字母用 ? 表示。大小寫照他寫的。";
+  async function voReadHand(img){ const r = await gemini({parts: [{inlineData: {mimeType: "image/jpeg", data: img}}], text: HAND_READ + "\n只回傳 JSON：{\"seen\":\"學生實際寫的英文\"}"}); return String((r && r.seen) || "").trim(); }
   function voStart(st, kind, only){
+    if (kind === "sent" && !only){   // ✍️ 造句：從這本挑 5 個字（沒考過造句的優先），每天最多 dayMax 次
+      const mx = dayMax(), n = runsToday((st.scores || {})[curReader], "runs_sent"); if (mx && n >= mx){ limitPop("✍️ 造句「" + st.title + "」", n); return; }
+      const idx = st.words.map((_, i) => i).filter(i => /[A-Za-z]/.test(st.words[i].en || ""));
+      for (let i = idx.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+      only = idx.slice(0, 5); if (!only.length) return;
+      voStart(st, "sent", only); voQ.whole = true; return;
+    }
     if (!only){ const mx = dayMax(), n = runsToday((st.scores || {})[curReader], "runs_" + kind); if (mx && n >= mx){ limitPop((kind === "say" ? "🗣 考唸" : "✏️ 考寫") + "「" + st.title + "」", n); return; } }
     voSet = st; voStartAt = Date.now();
     const idx = (only || st.words.map((_, i) => i)).slice();
     for (let i = idx.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
     voQ = {kind, order: idx, k: 0, right: 0, wrong: [], tries: 0, hint: 0, done: false, whole: !only};
-    $("voQTitle").textContent = (kind === "say" ? "🗣 考唸：" : "✏️ 考寫：") + st.title;
+    $("voQTitle").textContent = (kind === "say" ? "🗣 考唸：" : kind === "sent" ? "✍️ 造句：" : "✏️ 考寫：") + st.title;
     $("voDone").hidden = true; $("voQBody").hidden = false;
     voShow("quiz"); voAsk();
   }
@@ -7225,14 +7279,18 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     $("voBarIn").style.width = (voQ.k / voQ.order.length * 100) + "%";
     $("voQZh").textContent = w.zh || "（沒有中文）";
     $("voQEn").textContent = say && $("voShowEn").checked ? w.en : "";
-    $("voQHint").textContent = say ? "" : voPattern(w.en, 0) + "　（" + w.en.replace(/[^A-Za-z]/g, "").length + " 個字母）";
-    $("voQHint").style.fontSize = w.en.length > 16 ? "16px" : ""; $("voQHint").style.letterSpacing = w.en.length > 16 ? "1px" : "";
+    const sent = voQ.kind === "sent", hand = !say && (sent || voHandOn());
+    $("voQHint").textContent = say ? "" : sent ? "用「" + w.en + "」寫一個英文句子（開頭大寫、最後加句點）" : voPattern(w.en, 0) + "　（" + w.en.replace(/[^A-Za-z]/g, "").length + " 個字母）";
+    if (sent){ $("voQEn").textContent = w.en; }
+    $("voQHint").style.fontSize = sent ? "19px" : w.en.length > 16 ? "16px" : ""; $("voQHint").style.letterSpacing = sent ? "0" : w.en.length > 16 ? "1px" : "";
     $("voQRes").innerHTML = "";
     $("voSpellBox").hidden = say; $("voDock").hidden = !say; $("voShowEn").parentNode.hidden = !say;
+    $("voPadBox").hidden = !hand; $("voInput").hidden = hand; $("voCheck").textContent = sent ? "✔️ 交出句子" : "✔️ 對答案";
+    if (hand) voPad.show(sent ? 260 : 170);
     voNextLabel();
     vocabUI.heard.textContent = "";
     if (say){ vocabUI.status.textContent = "👆 按麥克風，唸出來"; vocabUI.mic.classList.add("nudge"); if ($("voAutoSay").checked){ const w0 = w; setTimeout(() => { if (voQ && voW() === w0 && !voQ.answered && !listening) speak(w0.en); }, 350); } }
-    else { $("voInput").value = ""; $("voInput").disabled = false; $("voCheck").disabled = false; setTimeout(() => { try{ $("voInput").focus(); }catch(_){} }, 50); speak(w.en); }
+    else { $("voInput").value = ""; $("voInput").disabled = false; $("voCheck").disabled = false; if (!hand) setTimeout(() => { try{ $("voInput").focus(); }catch(_){} }, 50); speak(w.en); }
     requestAnimationFrame(placeDocks);
   }
   $("voAutoSay").checked = store.get("voAutoSay", true); $("voAutoSay").onchange = () => store.set("voAutoSay", $("voAutoSay").checked);
@@ -7241,11 +7299,13 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   $("voSlow").onclick = () => speak(voW().en, +$("rSlowRate").value);
   $("voHintBtn").onclick = () => {
     const w = voW(); voQ.hint++;
+    if (voQ.kind === "sent"){ $("voQHint").textContent = w.ex ? "參考例句：" + w.ex : "可以用 I like…、I can…、This is…、There is… 開頭"; return; }
     if (voQ.kind === "spell") $("voQHint").textContent = voPattern(w.en, voQ.hint);
     else { $("voQEn").textContent = voQ.hint === 1 && !$("voShowEn").checked ? voPattern(w.en, 1) : w.en; speak(w.en); }
   };
   function voNextLabel(){ if (!voQ) return; $("voNext").textContent = !voQ.answered ? "⏭ 跳過這題" : voQ.k === voQ.order.length - 1 ? "🏁 看成績" : "下一題 ➡"; }
   function voMark(ok){
+    if (voQ.kind === "sent"){ const i = voQ.order[voQ.k]; if (!ok && !voQ.wrong.includes(i)) voQ.wrong.push(i); voQ.answered = true; voNextLabel(); return; }   // 造句不算卡片收集
     const st = voSc(voSet), key = voQ.kind, i = voQ.order[voQ.k], rar0 = cardRar(voSet, i);
     if (ok && voQ.tries === 1 && voQ.hint === 0){ st.ft = st.ft || {}; st.ft[key] = st.ft[key] || {}; st.ft[key][i] = 1; }
     if (ok && voQ.tries === 1 && voQ.hint === 0) voQ.right++; else if (!voQ.wrong.includes(i)) voQ.wrong.push(i);
@@ -7274,9 +7334,19 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   const SPELL_OK = ["拼對了！好厲害 🎉","一個字母都沒錯 💯","你是拼字小高手！✨","寫得完全正確 👏","太棒了，記得好清楚！🌟","完美！給你拍拍手 👏👏","哇，好會拼喔！🏆","全對！繼續保持 💪","答對了！你的腦袋好厲害 🧠","拼得漂亮！⭐","正確！英文越來越強了 🚀","好棒，一次就寫對！🥇"];
   const SPELL_RETRY = ["改對了！很棒喔 👍","有訂正就會記得更牢 💪","這次寫對了，好厲害！✨","看了提示就寫出來了，很好！🌈","答對了！下次一定一次就對 🎈","不放棄，好棒！🌟"];
   const pick = l => l[Math.floor(Math.random() * l.length)];
-  function voCheckSpell(){
-    if (!voQ || voQ.kind !== "spell" || voQ.answered) return;
-    const w = voW(), typed = $("voInput").value;
+  async function voCheckSpell(){
+    if (!voQ || (voQ.kind !== "spell" && voQ.kind !== "sent") || voQ.answered || voQ.busy) return;
+    if (voQ.kind === "sent") return voCheckSent();
+    const w = voW(); let typed = $("voInput").value;
+    if (!$("voPadBox").hidden){   // ✍️ 手寫：AI 老師照筆跡讀出字母，再照原本的方式對答案（AI 不會幫忙拼對）
+      const img = voPad.jpeg(); if (!img){ $("voQRes").textContent = "⚠️ 先用筆寫在格子裡"; return; }
+      voQ.busy = true; $("voCheck").disabled = true; $("voQRes").textContent = "🔍 AI 老師在看你寫的字母…";
+      try{ typed = await voReadHand(img); }catch(e){ typed = ""; }
+      voQ.busy = false; $("voCheck").disabled = false;
+      if (!voQ || voW() !== w) return;
+      if (!typed){ $("voQRes").textContent = "😵 AI 老師這次沒看清楚（或沒連上），再寫清楚一點、再按一次"; return; }
+      $("voInput").value = typed;
+    }
     if (!typed.trim()){ $("voInput").focus(); return; }
     voQ.tries++;
     const ok = voNorm(typed) === voNorm(w.en);
@@ -7284,14 +7354,16 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     if (ok){
       voQ.answered = true; voMark(true);
       res.append(el("span","big", "✅ "), el("b", null, voQ.tries === 1 && !voQ.hint ? pick(SPELL_OK) : pick(SPELL_RETRY)));
+      if (!$("voPadBox").hidden) res.appendChild(el("div","muted","✍️ AI 老師看到你寫：" + typed));
       $("voInput").disabled = true; $("voCheck").disabled = true;
       celebrate(voQ.tries === 1 && !voQ.hint ? 5 : 4, 2);
       speak(w.en);
     } else if (voQ.tries < 3){
       res.appendChild(el("div", null, "❌ 還差一點，紅色的字母再看一下（第 " + voQ.tries + " 次，還可以再試 " + (3 - voQ.tries) + " 次）"));
+      if (!$("voPadBox").hidden) res.appendChild(el("div","muted","✍️ AI 老師看到你寫：" + typed + "（改一改再按一次）"));
       res.appendChild(voDiff(w.en.replace(/[.?!,]/g, "").trim(), typed.replace(/[.?!,]/g, "").trim())); // 標點不算分，也不標紅
       $("voQHint").textContent = voPattern(w.en, Math.max(voQ.hint, voQ.tries)); voQ.hint = Math.max(voQ.hint, 0);
-      $("voInput").select();
+      if ($("voPadBox").hidden) $("voInput").select();
     } else {
       voQ.answered = true; voMark(false);
       res.appendChild(el("div", null, "正確答案是："));
@@ -7299,6 +7371,28 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       res.appendChild(el("div","muted", "沒關係，等一下「再考錯的」會再練一次 💪"));
       $("voInput").disabled = true; $("voCheck").disabled = true; speak(w.en);
     }
+  }
+  // ✍️ 英文造句（2026-12-01）：手寫一句，AI 老師照筆跡讀、改；對 1 分、小錯 0.5 分
+  async function voCheckSent(){
+    const w = voW(), img = voPad.jpeg(), res = $("voQRes"); if (!img){ res.textContent = "⚠️ 先用筆把句子寫在格子裡"; return; }
+    voQ.busy = true; $("voCheck").disabled = true; res.textContent = "🔍 AI 老師在看你的句子…";
+    let r = null;
+    try{ r = await gemini({parts: [{inlineData: {mimeType: "image/jpeg", data: img}}], text: HAND_READ + "\n你是台灣國小英語老師。學生要用「" + w.en + "」（" + (w.zh || "") + "）寫一個英文句子。先照筆跡讀出句子，再評分：1＝有用到、文法大致正確、拼字正確、意思合理；0.5＝有用到但有小錯（拼錯 1～2 個字、少 s、開頭沒大寫、少句點）；0＝沒用到、看不懂或寫成中文。不要因為句子簡單就扣分。\n只回傳 JSON：{\"seen\":\"學生實際寫的句子\",\"sc\":1,\"comment\":\"1～2 句中文講評，拼錯的字要寫出正確拼法\",\"better\":\"不是滿分時，給一個改好的句子\"}"}); }catch(e){}
+    voQ.busy = false; $("voCheck").disabled = false;
+    if (!voQ || voW() !== w) return;
+    if (!r){ res.textContent = "😵 AI 老師這次沒連上，等一下再按一次「交出句子」"; return; }
+    let sc = +r.sc; if (!(sc === 0 || sc === 0.5 || sc === 1)) sc = sc >= 0.75 ? 1 : sc >= 0.25 ? 0.5 : 0;
+    const seen = String(r.seen || "");
+    if (sc > 0 && !voNorm(seen).includes(voNorm(w.en).split(" ")[0])) sc = 0;   // 句子裡要看得到這個字
+    voQ.answered = true; voQ.tries = 1; res.innerHTML = "";
+    res.append(el("span","big", sc >= 1 ? "✅ " : sc > 0 ? "👍 " : "😅 "), el("b", null, sc >= 1 ? pick(SPELL_OK) : sc > 0 ? "得 0.5 分，差一點點" : "再想想"));
+    res.appendChild(el("div","muted","✍️ AI 老師看到你寫：" + seen));
+    if (r.comment) res.appendChild(el("div", null, String(r.comment)));
+    if (sc < 1 && r.better) res.appendChild(el("div", null, "💡 可以這樣寫：" + r.better));
+    if (sc >= 1){ voQ.right++; celebrate(4, 2); } else if (!voQ.wrong.includes(voQ.order[voQ.k])) voQ.wrong.push(voQ.order[voQ.k]);
+    const per = ptRules.sent != null && isFinite(+ptRules.sent) ? +ptRules.sent : 1, amt = r1(per * sc);
+    if (amt > 0) ptEarn(amt, "英文造句「" + w.en + "」" + (sc < 1 ? "（0.5 分）" : "") + " ✍️", "vsent:" + curReader + ":" + voSet.id + ":" + voQ.order[voQ.k] + ":" + dayKey(Date.now()));
+    $("voQScore").textContent = "✅ " + voQ.right; voNextLabel();
   }
   $("voCheck").onclick = voCheckSpell;
   $("voInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); if (voQ && voQ.answered) $("voNext").click(); else voCheckSpell(); } });
@@ -7362,12 +7456,14 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     voLog.push({r: curReader, t: Date.now(), set: voSet.id, title: voSet.title, kind: voQ.kind, right: r, total: n, wrong: voQ.wrong.map(i => voSet.words[i].en), full: full ? 1 : 0});
     if (voLog.length > 2000) voLog = voLog.slice(-2000); store.set("vocabLog", voLog);
     if (voQ.whole){ runAdd(voSc(voSet), "runs_" + voQ.kind); voSave(); }
+    const vkName = voQ.kind === "say" ? "唸" : voQ.kind === "sent" ? "造句" : "寫";
     if (full && voQ.whole) try{ doneEvent("vocab"); }catch(_){}
     const box = $("voDone"); box.innerHTML = ""; box.hidden = false;
     const top = el("div"); top.style.cssText = "display:flex;justify-content:center;align-items:center;gap:12px";
     top.append(avatarEl(curReader, 64), el("div","big", r === n ? "🏆" : r >= n * 0.7 ? "🎉" : "💪")); box.appendChild(top);
-    box.appendChild(el("h2", null, readerName(curReader) + "，" + (voQ.kind === "say" ? "唸" : "寫") + "對 " + r + " / " + n + " 個！"));
-    if (r === n){ celebrate(5); if (voQ.order.length === voSet.words.length) ptEarn(ptRules.allword, "單字「" + voSet.title + "」" + (voQ.kind === "say" ? "唸" : "寫") + "全對 🏆", "allword:" + voSet.id + ":" + voQ.kind); }
+    box.appendChild(el("h2", null, readerName(curReader) + "，" + vkName + "對 " + r + " / " + n + " 個！"));
+    if (r === n && voQ.kind === "sent") celebrate(5);
+    else if (r === n){ celebrate(5); if (voQ.order.length === voSet.words.length) ptEarn(ptRules.allword, "單字「" + voSet.title + "」" + (voQ.kind === "say" ? "唸" : "寫") + "全對 🏆", "allword:" + voSet.id + ":" + voQ.kind); }
     const gotV = ptSince(curReader, voStartAt);
     box.appendChild(el("p", null, "🎁 這次得到 " + gotV + " 點，目前共 " + ptBal(curReader) + " 點"));
     if (voQ.cards && voQ.cards.length){
@@ -7383,12 +7479,12 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       box.appendChild(el("p","muted","這幾個再練一下（點一下可以聽）：")); box.appendChild(ul);
     }
     const row = el("div","btns"); row.style.justifyContent = "center";
-    if (voQ.wrong.length){ const b = el("button","b big primary","🔁 再考錯的 " + voQ.wrong.length + " 個"); const wr = voQ.wrong.slice(), kind = voQ.kind; b.onclick = () => voStart(voSet, kind, wr); row.appendChild(b); }
-    const other = el("button","b big", voQ.kind === "say" ? "✏️ 換考寫" : "🗣 換考唸"); const k2 = voQ.kind === "say" ? "spell" : "say"; other.onclick = () => voStart(voSet, k2); row.appendChild(other);
+    if (voQ.wrong.length && voQ.kind !== "sent"){ const b = el("button","b big primary","🔁 再考錯的 " + voQ.wrong.length + " 個"); const wr = voQ.wrong.slice(), kind = voQ.kind; b.onclick = () => voStart(voSet, kind, wr); row.appendChild(b); }
+    const other = el("button","b big", voQ.kind === "say" ? "✏️ 換考寫" : voQ.kind === "sent" ? "✏️ 考寫" : "🗣 換考唸"); const k2 = voQ.kind === "say" ? "spell" : voQ.kind === "sent" ? "spell" : "say"; other.onclick = () => voStart(voSet, k2); row.appendChild(other);
     const back = el("button","b big","📚 回單字本"); back.onclick = () => { voQ = null; voShow("setup"); voRenderSets(); }; row.appendChild(back);
     const toMap = el("button","b big","🗺️ 學習大冒險"); toMap.onclick = goMap; row.appendChild(toMap);
     const vk = voQ.kind, vt = voSet.title, vw = voQ.wrong.map(i => voSet.words[i].en);
-    row.prepend(lineOut(b => "【英文練習】" + readerName(curReader) + " 單字" + (vk === "say" ? "考唸" : "考寫") + "「" + vt + "」\n✅ 答對 " + r + " / " + n + (vw.length ? "\n要再練：" + vw.join("、") : "") + "\n🎁 這次 +" + gotV + " 點，目前共 " + b + " 點"));
+    row.prepend(lineOut(b => "【英文練習】" + readerName(curReader) + " 單字" + (vk === "say" ? "考唸" : vk === "sent" ? "造句" : "考寫") + "「" + vt + "」\n✅ 答對 " + r + " / " + n + (vw.length ? "\n要再練：" + vw.join("、") : "") + "\n🎁 這次 +" + gotV + " 點，目前共 " + b + " 點"));
     box.appendChild(row);
     try{ renderRHist(); }catch(_){}
   }
@@ -8416,7 +8512,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const o = {say: Object.assign({}, a.say), spell: Object.assign({}, a.spell), at: Math.max(a.at || 0, b.at || 0)};
     ["say", "spell"].forEach(k => Object.entries((b[k] || {})).forEach(([i, v]) => { if (!(o[k][i] >= v)) o[k][i] = v; }));
     if (a.ft || b.ft){ o.ft = {}; ["say", "spell"].forEach(k => { o.ft[k] = Object.assign({}, (b.ft || {})[k] || {}, (a.ft || {})[k] || {}); }); }
-    ["runs_say", "runs_spell"].forEach(k => { if (a[k] || b[k]) o[k] = mergeRuns(a[k], b[k]); });
+    ["runs_say", "runs_spell", "runs_sent"].forEach(k => { if (a[k] || b[k]) o[k] = mergeRuns(a[k], b[k]); });
     return o;
   }
   // 每天練習次數：日期新的那份為準；同一天取次數多的
