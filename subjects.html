@@ -1489,7 +1489,7 @@
     } else rb.classList.add("hide");
     var got = earnedToday(), need = needScore(qCount());
     var dI = dailyInfo(), dM = dailyMul(u.subject);
-    $("ruleNote").textContent = (dM > 1 ? "🔥 今天的挑戰科目是" + u.subjName + "：點數 ×" + dM + "！\n" : dI ? "🔥 今天的挑戰科目是" + dI.zh + "（點數 ×" + rnum("dailyX", 1.5, 1, 5) + "）\n" : "") +
+    $("ruleNote").textContent = (dM > 1 ? "🔥 今天的挑戰科目是" + u.subjName + (dI && dI.why ? "（" + dI.why + "）" : "") + "：點數 ×" + dM + "！\n" : dI ? "🔥 今天的挑戰科目是" + dI.zh + "（點數 ×" + rnum("dailyX", 1.5, 1, 5) + "）\n" : "") +
       "每" + (u.subject === "math" ? "得 1 分" : "答對 1 題") + " +" + r1(qRate(u.subject) * dM) + " 點" + (fm ? "（每一題只有第一次答對給點）" : "（每個單元每天只有第一次考完會給點）" + (got ? "。今天這個單元已經拿到 " + got + " 點 👍，再練習不會加點，但會更熟喔" : "")) +
       (fm ? (cur.scope === "all" ? "\n🗺️ 考完 AI 老師會講評、給 0～5 顆星。4 顆星以上得 1 顆心（答對 90% 以上是黃心），集滿 10 顆心過關；5 顆心開綠寶箱、10 顆心開藍寶箱。這關每次 " + qCount() + " 題。目前 " + passCount(mapRec(u.id)) + " / 10 顆心。" + (wrongFocus() ? "\n🎯 這次是第 " + (passCount(mapRec(u.id)) + 1) + " 顆心：題目以前面錯過的為主！" : "") : "\n🏝️ 及格就有星星（及格 1 顆、90% 以上 2 顆、滿分 3 顆）。小關全部通過會得到綠色寶箱。") : "") +
       (u.subject === "math" ? "\n計算題：答案對、過程也對才算 1 分；答案對但過程有問題，或方法對但算錯，算 0.5 分。" : "");
@@ -1560,6 +1560,14 @@
     var R = store.get("subRuns", {}), x = R[nameKey(kidName()) + "|" + id], n = x && x.d === today() ? +x.n || 0 : 0;
     try{ var m = ((store.get("subMap", {}) || {})[nameKey(kidName())] || {})[id]; if (m && m.hist) n = Math.max(n, m.hist.filter(function(h){ return h.d === today(); }).length); }catch(_){}   // 別台考過的地圖關卡
     return n;
+  }
+  // 🔥 今日挑戰用（2026-12-01）：不是地圖關卡的測驗完成一次，記到 subDone[名字小寫]["日期|科目|裝置"]（會同步；地圖關卡已經記在 subMap hist）
+  function doneLog(){
+    if (!cur.unit || isMapLevel()) return;
+    var all = store.get("subDone", {}), k = nameKey(kidName()), key = today() + "|" + cur.unit.subject + "|" + DEV, o = all[k] = all[k] || {}, x = o[key] || {n: 0, s: 0, q: 0};
+    x.n++; x.s = Math.round((x.s + (+cur.score || 0)) * 10) / 10; x.q += cur.qs.length; o[key] = x;
+    var ks = Object.keys(o).sort(); while (ks.length > 200) delete o[ks.shift()];
+    store.set("subDone", all); syncSoon();
   }
   function runAddToday(id){ var R = store.get("subRuns", {}), k = nameKey(kidName()) + "|" + id, x = R[k] && R[k].d === today() ? R[k] : {d: today(), n: 0}; x.n++; R[k] = x; store.set("subRuns", R); }
   function overLimit(id, title){
@@ -2373,7 +2381,7 @@
       return;
     }
     cur.gain = cur.gain || 0;
-    if (!cur.runDone){ cur.runDone = true; try{ runAddToday(cur.unit.id); }catch(_){} subCheckin(); }   // 完整考完：算一次、簽到
+    if (!cur.runDone){ cur.runDone = true; try{ runAddToday(cur.unit.id); }catch(_){} try{ doneLog(); }catch(_){} subCheckin(); }   // 完整考完：算一次、簽到
     renderScore(); renderReview();
     if (isMapLevel()) runTeacher(); else $("rTeacher").classList.add("hide");
     show("result");

@@ -10,6 +10,7 @@
      subStats id = 名字           學習狀況統計（各主題最近分數、常犯的錯、每天題數）
      subPaidQ id = 名字           每一題拿過點的分數（做過的題目不再給點；2026-11-29）
      subSeen  id = 名字           每一題出過幾次（先出比較少看過的題目）
+     subDone  id = 名字           不是地圖關卡的測驗完成紀錄 {"日期|科目|裝置": {n 次數, s 得分, q 題數}}（2026-12-01，今日挑戰用）
      subTime  id = 名字           每天做測驗花的秒數 {"日期|裝置": 秒}（2026-11-29）
      subSchool id = 名字          學校進度 {前綴: 正在上第幾單元}（地圖上標「🏫 教過」「📍 學校在上」；2026-11-29）
      subSet   id = starRules / rules / grades   家長設定（星星獎勵、及格標準、年級）
@@ -28,7 +29,7 @@
     get: function(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
     set: function(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
   };
-  var KINDS = ["subMap", "subChest", "subWrong", "subWLog", "subStats", "subSet", "subPaidQ", "subSeen", "subTime", "subSchool"];
+  var KINDS = ["subMap", "subChest", "subWrong", "subWLog", "subStats", "subSet", "subPaidQ", "subSeen", "subTime", "subSchool", "subDone"];
   var SET_KEYS = {starRules: "subStarRules", rules: "subRules", grades: "subGrades"};
   function hsh(s){ var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h >>> 0) + ":" + s.length; }
   // 📱 新裝置一鍵設定：跟英文 App 同一種設定碼（網址後面帶 #setup=…），學習大冒險和學科測驗也認得
@@ -60,7 +61,7 @@
     Object.keys(wl).forEach(function(nm){ Object.keys(wl[nm] || {}).forEach(function(uid){ put("subWLog", nm + "|" + uid, wl[nm][uid]); }); });
     var s = store.get("mathStats", {});
     Object.keys(s).forEach(function(nm){ put("subStats", nm, s[nm]); });
-    [["subPaidQ", "subPaidQ"], ["subSeen", "subSeen"], ["subTime", "subTime"], ["subSchool", "subSchool"]].forEach(function(x){ var o = store.get(x[1], {}); Object.keys(o).forEach(function(nm){ put(x[0], nm, o[nm]); }); });
+    [["subPaidQ", "subPaidQ"], ["subSeen", "subSeen"], ["subTime", "subTime"], ["subSchool", "subSchool"], ["subDone", "subDone"]].forEach(function(x){ var o = store.get(x[1], {}); Object.keys(o).forEach(function(nm){ put(x[0], nm, o[nm]); }); });
     Object.keys(SET_KEYS).forEach(function(id){ var v = store.get(SET_KEYS[id], null); if (v != null) put("subSet", id, v); });
     return out;
   }
@@ -73,7 +74,7 @@
     else if (k === "subWLog"){ var wl = store.get("subWrongLog", {}); (wl[p[0]] = wl[p[0]] || {})[p.slice(1).join("|")] = d; store.set("subWrongLog", wl); }
     else if (k === "subStats"){ var s = store.get("mathStats", {}); s[id] = d; store.set("mathStats", s); }
     else if (k === "subSet" && SET_KEYS[id]) store.set(SET_KEYS[id], d);
-    else if (k === "subPaidQ" || k === "subSeen" || k === "subTime" || k === "subSchool"){ var o = store.get(k, {}); o[id] = d; store.set(k, o); }
+    else if (k === "subPaidQ" || k === "subSeen" || k === "subTime" || k === "subSchool" || k === "subDone"){ var o = store.get(k, {}); o[id] = d; store.set(k, o); }
   }
   // ── 兩邊都改過時怎麼合併 ──
   function mergeMap(a, b){
@@ -115,6 +116,7 @@
     if (k === "subStats") return mergeStats(local, remote);
     if (k === "subChest") return local || remote;
     if (k === "subWLog") return mergeWLog(local, remote);
+    if (k === "subDone"){ if (!local) return remote; if (!remote) return local; var od = Object.assign({}, remote); Object.keys(local).forEach(function(q){ if (!od[q] || (+(local[q] || {}).n || 0) > (+od[q].n || 0)) od[q] = local[q]; }); return od; }
     if (k === "subPaidQ" || k === "subSeen" || k === "subTime"){ if (!local) return remote; if (!remote) return local; var o = Object.assign({}, remote); Object.keys(local).forEach(function(q){ o[q] = Math.max(o[q] || 0, local[q] || 0); }); return o; }
     return localDirty ? local : remote;
   }
@@ -198,23 +200,35 @@
     var c = store.get("subReadersCloud", {});
     return Object.keys(c).map(function(id){ return c[id]; }).filter(function(r){ return r && r.id && r.name; });
   }
-  // 🔥 今日挑戰科目（2026-11-29 家長）：過去 7 天（不含今天）做最少次的學科，當天點數乘上倍數（家長區可改，預設 1.5）
-  // 只看到昨天為止的紀錄，所以一整天不會變；兩台裝置同步後算出來一樣
+  // 🔥 今日挑戰科目：當天點數乘上倍數（家長區可改，預設 1.5）
+  // 2026-12-01 家長改規則：①先看練習量：過去 7 天（不含今天）完成次數，有科目明顯偏少（少於 3 次，或不到最多那科的一半）就選次數最少的；
+  //   ②每科練習量都夠了，選這 7 天平均答對率最低的；做得又多又好的不會被選。
+  //   次數＝地圖關卡（subMap hist）＋學科測驗首頁的其他測驗（subDone，會同步）。
+  // 只看到昨天為止的紀錄，所以一整天不會變（家長：維持一整天，明天再換）；兩台裝置同步後算出來一樣
   var DAILY_SUBJ = [["chi", "c", "國語"], ["math", "m", "數學"], ["sci", "n", "自然"], ["soc", "s", "社會"]];
+  var DAILY_NEW = "2026-12-02";   // 12/1 晚上才改規則：12/1 當天照舊規則，不在半天中途換科
   function dk(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function ownRec(k, nm){ var a = store.get(k, {}) || {}, key = Object.keys(a).filter(function(x){ return x.toLowerCase() === nm; })[0]; return (key && a[key]) || {}; }
   function daily(name, grade){
-    var m = store.get("subMap", {}) || {}, nm = String(name || "").trim().toLowerCase(), key = Object.keys(m).filter(function(k){ return k.toLowerCase() === nm; })[0], rec = (key && m[key]) || {};
+    var nm = String(name || "").trim().toLowerCase(), rec = ownRec("subMap", nm), done = ownRec("subDone", nm);
     var g = grade === 4 ? "4a" : "6a", now = new Date(); now.setHours(0, 0, 0, 0);
-    var today = dk(now), from = new Date(now); from.setDate(from.getDate() - 7); var f = dk(from);
+    var today = dk(now), from = new Date(now); from.setDate(from.getDate() - 7); var f = dk(from), isNew = today >= DAILY_NEW;
     var cnt = DAILY_SUBJ.map(function(S){
-      var n = 0;
-      Object.keys(rec).forEach(function(uid){ if (uid.indexOf(S[1] + g + "-") === 0) (rec[uid].hist || []).forEach(function(h){ if (h && h.d >= f && h.d < today) n++; }); });
-      return {subj: S[0], zh: S[2], n: n};
+      var n = 0, sc = 0, q = 0;
+      Object.keys(rec).forEach(function(uid){ if (uid.indexOf(S[1] + g + "-") === 0) (rec[uid].hist || []).forEach(function(h){ if (h && h.d >= f && h.d < today){ n++; if (+h.n > 0){ sc += +h.s || 0; q += +h.n; } } }); });
+      if (isNew) Object.keys(done).forEach(function(k){ var p = k.split("|"), v = done[k] || {}; if (p[1] === S[0] && p[0] >= f && p[0] < today){ n += +v.n || 0; sc += +v.s || 0; q += +v.q || 0; } });
+      return {subj: S[0], zh: S[2], n: n, acc: q ? sc / q : null};
     });
-    var min = Math.min.apply(null, cnt.map(function(c){ return c.n; })), ties = cnt.filter(function(c){ return c.n === min; });
-    var pick = ties[Math.floor(now.getTime() / 864e5 + (nm.length || 0)) % ties.length];
+    var rot = Math.floor(now.getTime() / 864e5 + (nm.length || 0)), pick, why;
+    function minBy(list, f2){ var mn = Math.min.apply(null, list.map(f2)), t = list.filter(function(c){ return f2(c) === mn; }); return t[rot % t.length]; }
+    if (!isNew){ pick = minBy(cnt, function(c){ return c.n; }); why = "這週做最少"; }
+    else {
+      var max = Math.max.apply(null, cnt.map(function(c){ return c.n; })), low = cnt.filter(function(c){ return c.n < 3 || c.n < max / 2; });
+      if (low.length){ pick = minBy(low, function(c){ return c.n; }); why = "這週練習比較少"; }
+      else { pick = minBy(cnt, function(c){ return Math.round((c.acc == null ? 0 : c.acc) * 1000); }); why = "這週答對率比較低"; }
+    }
     var x = +((store.get("subRules", {}) || {}).dailyX); if (!(x >= 1 && x <= 5)) x = 1.5;
-    return {subj: pick.subj, zh: pick.zh, x: x, counts: cnt, d: today};
+    return {subj: pick.subj, zh: pick.zh, x: x, counts: cnt, d: today, why: why};
   }
   // ⏱ 做測驗花的時間：今天（0 點起）、本週（星期六 0 點起）
   function quizTime(name){
@@ -225,7 +239,7 @@
   }
   // 🏫 學校進度（2026-11-29）：subSchool[名字][前綴] = 學校正在上第幾單元；沒設定的用 SCHOOL_DEF
   // 2026-11-30 家長：學校還沒上到的單元先不給玩（"lock"）
-  var SCHOOL_DEF = {yuna: {m6a: 6, c6a: 3}};   // 11/19～11/26 聯絡簿：數學第五單元後測完、開始第六單元；國語第八課
+  var SCHOOL_DEF = {yuna: {m6a: 6, c6a: 3}};   // 11/19～11/26 聯絡簿：數學第五單元後測完、開始第六單元；國語：12/1 家長說第八課教完了、接著第九課〈火燒連環船〉，還在第三單元
   SCHOOL_DEF.howard = {c4a: 4};   // 11/23～12/4 聯絡簿：國語 11/27 考第九課圈詞、12/4 考第十課 → 第四單元「海洋世界」；數學只寫數習頁數（P80～93），單元等家長確認
   function school(name){ var a = store.get("subSchool", {}) || {}, k = String(name || "").trim().toLowerCase(); return a[k] || SCHOOL_DEF[k] || {}; }
   // order：同一本的關卡 id 照順序（綜合複習關用來找它包含哪些單元）
