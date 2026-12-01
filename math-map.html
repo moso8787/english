@@ -453,7 +453,7 @@ function kidStatDetail(){
     document.head.appendChild(cs); }
   p.innerHTML = '<div class="tkm">' +
     '<h3 style="margin:0 0 4px;font-size:24px">📋 ' + esc(r.name) + " 的任務</h3>" +
-    '<div style="font-size:15px;color:#ced4da">' + (s && s.d === today && s.ck ? "✅ 今天簽到了" + (s.streak ? "（連續 " + s.streak + " 天）" : "") : "⏳ 今天還沒簽到：完整做完一次練習就會自動簽到") + "</div>" +
+    '<div style="font-size:15px;color:#ced4da">' + (s && s.d === today && s.ck ? "✅ 今天簽到了" + (s.streak ? "（連續 " + s.streak + " 天）" : "") : "⏳ 今天還沒簽到：完整做完一次任何測驗（英文或學科測驗、60 秒口算）就會自動簽到") + "</div>" +
     (body || '<div style="margin:14px 0">還沒有任務資料。先打開一次英文口說練習，這裡就會顯示。</div>') +
     '<div style="font-size:13px;color:#adb5bd;margin-top:10px">按「打卡領取」會打開英文口說練習的「🎁 點數」頁領點數。' + (s && s.at ? "（" + new Date(s.at).toLocaleTimeString("zh-TW", {hour: "2-digit", minute: "2-digit", hour12: false}) + " 更新）" : "") + "</div>" +
     '<div style="display:flex;gap:10px;margin-top:14px"><button id="kstGo" style="flex:1;background:#ff8a3d;color:#fff;border:0;border-radius:14px;font-size:18px;font-weight:800;padding:12px">🎁 到點數頁</button><button id="kstX" style="background:#495057;color:#fff;border:0;border-radius:14px;font-size:17px;font-weight:700;padding:12px 18px">關閉</button></div></div>';

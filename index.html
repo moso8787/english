@@ -1176,7 +1176,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     </section>
     <section class="card">
       <div class="loghead"><h2 style="margin:0">📅 每日簽到</h2></div>
-      <p class="muted" style="margin:6px 0 4px" id="ckHelp">每天<b>完整做完一次</b>練習就自動簽到：課本跟讀一整課每句都唸完、單字小考整回考完（沒按跳過）、對話練習講到老師講評（至少 3 句），或檢查一份作業。連續簽到到最後一格開寶箱 🎁；中間斷掉一天會從第 1 天重新開始。</p>
+      <p class="muted" style="margin:6px 0 4px" id="ckHelp">每天<b>完整做完一次</b>任何測驗就自動簽到：英文的課本跟讀一整課每句都唸完、單字小考整回考完（沒按跳過）、對話練習講到老師講評（至少 3 句）、檢查一份作業，或學習大冒險的學科測驗考完一次、60 秒口算挑戰一次都算。連續簽到到最後一格開寶箱 🎁；中間斷掉一天會從第 1 天重新開始。</p>
       <div id="ckList"></div>
     </section>
     <section class="card tasks" id="taskCard">
@@ -1205,7 +1205,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
           <div class="row"><label>完成一課，看平均星星</label><span>⭐3 以上</span><input type="number" id="ptR_ls3" min="0" step="0.1" style="max-width:70px"><span>⭐4 以上</span><input type="number" id="ptR_ls4" min="0" step="0.1" style="max-width:70px"><span>全部 ⭐5</span><input type="number" id="ptR_ls5" min="0" step="0.1" style="max-width:70px"><span>點（重唸拿到更高級，只補差額）</span></div>
           <div class="row"><label>單字小考：答對一個新字</label><input type="number" id="ptR_word" min="0" step="0.1" style="max-width:80px"><span>點（唸和寫分開算，每個字一次）</span></div>
           <div class="row"><label>單字小考：全部答對</label><input type="number" id="ptR_allword" min="0" step="0.1" style="max-width:80px"><span>點（每本、每種考法一次）</span></div>
-          <div class="row"><label>🔒 同一課／同一份單字卡，每天最多練</label><input type="number" id="ptR_dayMax" min="0" step="1" style="max-width:70px"><span>次（單字的唸和寫分開算；0＝不限制）</span></div>
+          <div class="row"><label>🔒 同一個測驗每天最多完成</label><input type="number" id="ptR_dayMax" min="0" step="1" style="max-width:70px"><span>次（課本跟讀每一課、單字卡的唸和寫、學科測驗每個單元、60 秒口算都各自算；0＝不限制）</span></div>
           <div class="row"><label>⏰ 使用時間</label><label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="ptR_utOn">開啟</label><input type="time" id="ptR_utFrom" style="max-width:120px"><span>～</span><input type="time" id="ptR_utTo" style="max-width:120px"><span class="muted">時間外英文 App、學習大冒險、學科測驗都打不開，LINE 小朋友互送點數也不行；家長扣點、加點不受限制。家長輸入密碼可以臨時解鎖 1 小時。</span></div>
           <div class="row" id="hwCfgRow"><label>📚 作業鎖</label><label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="ptR_hwOn">開啟</label><span id="ptR_hwKids"></span><span class="muted">要寫作業的小朋友，今天的作業還沒被爸媽在 LINE 確認（打「作業 名字」「英文作業 名字」）以前，英文 App、學習大冒險、學科測驗都打不開；家長輸入密碼可以把今天直接打開。</span></div>
           <div class="row"><label>🏫 學校作業</label><span id="ptR_hwSchool"></span></div>
@@ -1434,7 +1434,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "11/30 第 63 版";
+  const APP_VER = "12/1 第 64 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -5256,7 +5256,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   const dayKey = t => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   // ════════ 🔒 防刷點 ════════
   // ① 同一課／同一份單字卡，每個小朋友每天最多練 ptRules.dayMax 次（「一次」＝從頭到尾練完一遍；0＝不限）
-  const dayMax = () => { const n = Math.floor(+ptRules.dayMax); return n > 0 ? n : 0; };
+  const dayMax = () => { const n = ptRules.dayMaxSet ? Math.floor(+ptRules.dayMax) : 2; return n > 0 ? n : 0; };   // 2026-12-01 家長：每一個測驗一天最多 2 次（學科測驗也用這個設定）；家長在家長專區改過才用改過的數字
   function runsToday(o, key){ const r = o && o[key]; return r && r.d === dayKey(Date.now()) ? +r.n || 0 : 0; }
   function runAdd(o, key){ const d = dayKey(Date.now()), r = o[key] && o[key].d === d ? o[key] : {d, n: 0}; r.n = (+r.n || 0) + 1; o[key] = r; return r.n; }
   function guardPop(icon, title, msg, btns){
@@ -8151,7 +8151,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       const ms = msList(), got = ms.filter(p => st.total >= p[0]), next = ms.find(p => st.total < p[0]);
       const info = el("div","ckinfo");
       const cd = chestDay(), chLeft = cd > 0 ? cd - (st.streak % cd) : 0; // 沒簽到時：含今天還要幾天
-      info.append((st.did ? "✅ 今天簽到了" : "⏳ 今天還沒簽到（完整做完一次練習就簽到）") + "・連續 " + st.streak + " 天・累計 " + st.total + " 天" ); if (cd > 0) info.append("・", chestIco(chestTier()), st.did && st.streak % cd === 0 ? "今天開過寶箱了" : !st.did && chLeft === 1 ? "今天簽到就能開寶箱！" : "再 " + (st.did ? chLeft : chLeft - 1) + " 天開寶箱"); info.append("" + (next ? "・再 " + (next[0] - st.total) + " 天拿 " + MS_ICON[Math.min(ms.indexOf(next), MS_ICON.length - 1)] + "（+" + next[1] + " 點）" : ""));
+      info.append((st.did ? "✅ 今天簽到了" : "⏳ 今天還沒簽到（完整做完一次任何測驗就簽到，英文或學科都算）") + "・連續 " + st.streak + " 天・累計 " + st.total + " 天" ); if (cd > 0) info.append("・", chestIco(chestTier()), st.did && st.streak % cd === 0 ? "今天開過寶箱了" : !st.did && chLeft === 1 ? "今天簽到就能開寶箱！" : "再 " + (st.did ? chLeft : chLeft - 1) + " 天開寶箱"); info.append("" + (next ? "・再 " + (next[0] - st.total) + " 天拿 " + MS_ICON[Math.min(ms.indexOf(next), MS_ICON.length - 1)] + "（+" + next[1] + " 點）" : ""));
       if (got.length){ const b = el("span","ckbadges"); b.textContent = "　" + got.map(p => MS_ICON[Math.min(ms.indexOf(p), MS_ICON.length - 1)]).join(""); b.title = got.map(p => "累計 " + p[0] + " 天").join("、"); info.appendChild(b); }
       r.appendChild(info); box.appendChild(r);
     });
@@ -8266,7 +8266,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       ["日","一","二","三","四","五","六"].forEach((w, i) => { const l = el("label"), c = el("input"); l.style.cssText = "display:inline-flex;gap:2px;align-items:center;margin-right:6px"; c.type = "checkbox"; c.checked = (H[k] || []).includes(i); c.onchange = () => { H[k] = [0,1,2,3,4,5,6].filter(x => x === i ? c.checked : (H[k] || []).includes(x)); save(nm + "：星期" + (H[k].map(x => "日一二三四五六"[x]).join("、") || "（不用）")); }; l.append(c, "週" + w); b.appendChild(l); });
     });
   }
-  function ptShowParent(){ try{ lockRefresh(); }catch(_){} try{ utRender(); }catch(_){} try{ hwCfgRender(); }catch(_){} $("ptParent").hidden = !ptUnlocked; $("ptLockBtn").hidden = ptUnlocked; ["star","ls3","ls4","ls5","word","allword","hw","chatLine","chatDone","dayMax"].forEach(k => $("ptR_" + k).value = +ptRules[k] || 0); $("ptR_ck").value = ptRules.ck || CK_DEF; $("ptR_chestDay").value = chestDay(); tierSelects(); chestInfo(); taskCfgRender(); $("choreCfg").value = choreDefs().map(d => d.ic + " " + d.name + ", " + d.pts + ", " + (d.per === "wk" ? "每週" : "每天") + ", " + d.max).join("\n"); choreAdminRender(); $("ptR_ckHint").textContent = "點，用逗號分開。現在一輪 " + ckList().length + " 天" + (chestDay() ? "（跟寶箱天數一樣，最後一格開寶箱）" : "") + "，數字不夠會從頭重複"; ["lvA","lvB","lvC","lvK","lvD"].forEach(k => $("ptR_" + k).value = ptRules[k]); $("ptR_notify").value = ptRules.notify || "each"; $("ptR_nhour").value = String(ptRules.notifyHour || 20); $("ptR_nhour").hidden = $("ptR_notify").value !== "daily"; lvTableRender(); lvChestCfgRender(); }
+  function ptShowParent(){ try{ lockRefresh(); }catch(_){} try{ utRender(); }catch(_){} try{ hwCfgRender(); }catch(_){} $("ptParent").hidden = !ptUnlocked; $("ptLockBtn").hidden = ptUnlocked; ["star","ls3","ls4","ls5","word","allword","hw","chatLine","chatDone"].forEach(k => $("ptR_" + k).value = +ptRules[k] || 0); $("ptR_dayMax").value = dayMax(); $("ptR_ck").value = ptRules.ck || CK_DEF; $("ptR_chestDay").value = chestDay(); tierSelects(); chestInfo(); taskCfgRender(); $("choreCfg").value = choreDefs().map(d => d.ic + " " + d.name + ", " + d.pts + ", " + (d.per === "wk" ? "每週" : "每天") + ", " + d.max).join("\n"); choreAdminRender(); $("ptR_ckHint").textContent = "點，用逗號分開。現在一輪 " + ckList().length + " 天" + (chestDay() ? "（跟寶箱天數一樣，最後一格開寶箱）" : "") + "，數字不夠會從頭重複"; ["lvA","lvB","lvC","lvK","lvD"].forEach(k => $("ptR_" + k).value = ptRules[k]); $("ptR_notify").value = ptRules.notify || "each"; $("ptR_nhour").value = String(ptRules.notifyHour || 20); $("ptR_nhour").hidden = $("ptR_notify").value !== "daily"; lvTableRender(); lvChestCfgRender(); }
   (function(){ const h = $("ptR_nhour"); for (let i = 12; i <= 23; i++){ const o = el("option", null, "每天 " + i + ":00 傳"); o.value = String(i); h.appendChild(o); } })();
   $("ptR_notify").onchange = () => { ptRules.notify = $("ptR_notify").value; if (!ptRules.notifyHour) ptRules.notifyHour = 20; $("ptR_nhour").hidden = ptRules.notify !== "daily"; ptRulesSave(); $("ptNote").textContent = ptRules.notify === "daily" ? "✅ 改成每天 " + ptRules.notifyHour + ":00 傳一則總結（Apps Script 要先執行一次 setupDaily）" : ptRules.notify === "off" ? "✅ 不主動通知了，在 LINE 打「點數」或「總結」查詢" : "✅ 每次練完都通知"; };
   $("ptR_nhour").onchange = () => { ptRules.notifyHour = +$("ptR_nhour").value; ptRulesSave(); $("ptNote").textContent = "✅ 每天 " + ptRules.notifyHour + ":00 傳總結"; };
@@ -8299,7 +8299,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     });
   }
   $("ptPinChange").onclick = async () => { store.set("ptPin", ""); if (!(await ptAskPin())) alert("密碼沒有變更成功，請再設定一次"); };
-  ["star","ls3","ls4","ls5","word","allword","hw","chatLine","chatDone","dayMax"].forEach(k => $("ptR_" + k).onchange = () => { ptRules[k] = Math.max(0, k === "dayMax" ? Math.floor(+$("ptR_" + k).value || 0) : r1($("ptR_" + k).value)); $("ptR_" + k).value = ptRules[k]; ptRulesSave(); });
+  ["star","ls3","ls4","ls5","word","allword","hw","chatLine","chatDone","dayMax"].forEach(k => $("ptR_" + k).onchange = () => { ptRules[k] = Math.max(0, k === "dayMax" ? Math.floor(+$("ptR_" + k).value || 0) : r1($("ptR_" + k).value)); if (k === "dayMax") ptRules.dayMaxSet = 1; $("ptR_" + k).value = ptRules[k]; ptRulesSave(); });
   $("ptR_chestDay").onchange = () => { ptRules.chestDay = Math.max(0, Math.round(+$("ptR_chestDay").value || 0)); $("ptR_chestDay").value = ptRules.chestDay; ptRulesSave(); $("ptNote").textContent = ptRules.chestDay ? "✅ 連續簽到每 " + ptRules.chestDay + " 天開一次寶箱（簽到格子變成 " + ptRules.chestDay + " 格）" : "✅ 寶箱關掉了"; ptShowParent(); ptRender(true); };
   $("taskEdit").onclick = async () => {
     if (!ptUnlocked){ if (!(await ptAskPin())) return; ptUnlocked = true; ptShowParent(); }

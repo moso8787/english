@@ -339,6 +339,7 @@
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
 <script src="sub-sync.js"></script>
+<script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
 <script src="subj-fig.js"></script>
 <script>
@@ -1552,7 +1553,23 @@
     return Object.assign({}, q, {o: idx.map(function(i){ return q.o[i]; }), ans: idx.indexOf(q.ans)});
   }
 
+  // 🔒 同一個測驗每天最多完成 N 次（2026-12-01 家長：每一個測驗一天最多兩次）
+  // 跟英文 App 家長專區「每天最多練」同一個設定 ptRules.dayMax；家長沒重新設定過（dayMaxSet）就用 2
+  function dayMaxAll(){ var r = store.get("ptRules", null) || ((store.get("subAcctCache", null) || {}).rules) || {}; var n = r.dayMaxSet ? Math.floor(+r.dayMax) : 2; return n > 0 ? n : 0; }
+  function runsToday(id){
+    var R = store.get("subRuns", {}), x = R[nameKey(kidName()) + "|" + id], n = x && x.d === today() ? +x.n || 0 : 0;
+    try{ var m = ((store.get("subMap", {}) || {})[nameKey(kidName())] || {})[id]; if (m && m.hist) n = Math.max(n, m.hist.filter(function(h){ return h.d === today(); }).length); }catch(_){}   // 別台考過的地圖關卡
+    return n;
+  }
+  function runAddToday(id){ var R = store.get("subRuns", {}), k = nameKey(kidName()) + "|" + id, x = R[k] && R[k].d === today() ? R[k] : {d: today(), n: 0}; x.n++; R[k] = x; store.set("subRuns", R); }
+  function overLimit(id, title){
+    var mx = dayMaxAll(), n = runsToday(id); if (!mx || n < mx) return false;
+    alert("⏰「" + title + "」今天已經完成 " + n + " 次了\n\n同一個測驗每天最多 " + mx + " 次，明天再來挑戰！先去練別的 💪");
+    return true;
+  }
   function startQuiz(qs, isAI){
+    if (cur.unit && overLimit(cur.unit.id, cur.unit.title)) return;
+    cur.runDone = false;
     cur.qs = qs; cur.i = 0; cur.score = 0; cur.wrong = []; cur.ai = !!isAI; cur.res = []; cur.token = Date.now(); cur.waiting = null; cur.gain = 0; cur.appeals = 0; cur.payScore = 0; cur.pend = {};
     cur.sec = 0; cur.levelSaved = false; resumeClear();
     show("quiz"); tStart(); renderQ();
@@ -1928,7 +1945,7 @@
   function record(q, sc, extra){
     try{ wrongLogAdd(q, sc, extra); }catch(_){}
     try{ seenAdd(q); }catch(_){}
-    cur.score += sc; cur.lastSc = sc;   // showNext 用：答錯要先看解答 3 秒
+    cur.score += sc; cur.lastSc = sc;   // showNext 用：答錯要先聽 AI 老師唸解答
     payQ(q, sc);
     if (sc < 1) cur.wrong.push(Object.assign({q: q, sc: sc}, extra || {}));
     // 錯題本：沒拿滿分加入、拿滿分移除（AI 題目不記）
@@ -1945,21 +1962,86 @@
     t.style.cssText = "position:fixed;top:14px;right:14px;z-index:99;background:#6b7a90;color:#fff;font-weight:700;font-size:17px;padding:6px 14px;border-radius:20px;box-shadow:0 3px 10px #0003";
     document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 1800);
   }
-  // 答錯了：AI 老師的解答至少要看 3 秒，「下一題」才按得下去（2026-11-30 家長：小朋友一下就按過去）
-  var WAIT_WRONG = 3, waitT = null;
+  // 答錯了：AI 老師把解答「唸出來」，唸完「下一題」才按得下去（2026-12-01 家長：原本等 3 秒改成自動語音，強迫小朋友聽完）
+  // iPad 的語音一定要先被點過一次才會出聲：第一次點畫面就先「暖機」；真的沒出聲就改成「🔊 按這裡聽 AI 老師講解」，按了才唸
+  var WAIT_WRONG = 3, waitT = null, teach = null;
+  document.addEventListener("pointerdown", function warm(){
+    try{ var u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }catch(_){}
+    document.removeEventListener("pointerdown", warm, true);
+  }, true);
+  function teachText(){
+    var box = $("qExp").cloneNode(true);
+    Array.prototype.forEach.call(box.querySelectorAll(".aibot, button, svg, img, canvas"), function(x){ x.remove(); });
+    Array.prototype.forEach.call(box.querySelectorAll(".abline"), function(x){ if (/在背景|正在看|等一下/.test(x.textContent)) x.remove(); });
+    Array.prototype.forEach.call(box.querySelectorAll("br, p, div, li"), function(x){ x.insertAdjacentText(x.tagName === "BR" ? "afterend" : "beforeend", "。"); });
+    var t = (box.innerText || box.textContent || "").replace(/\s*\n\s*/g, "。");
+    return t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, "")
+      .replace(/(\d+)\s*\/\s*(\d+)/g, "$2分之$1").replace(/×/g, "乘").replace(/÷/g, "除以").replace(/＝|=/g, "等於")
+      .replace(/(\d)\s*[+＋]\s*(?=\d)/g, "$1加").replace(/(\d)\s*[-−－]\s*(?=\d)/g, "$1減")
+      .replace(/[\u2460-\u2473]/g, "").replace(/：。/g, "：").replace(/[「」『』（）()【】*_#>|]/g, " ").replace(/[。．]{2,}/g, "。").replace(/^[。\s]+|[。\s]+$/g, "").trim();
+  }
+  // 切成一句一句唸（iPad 一次唸太長會被截掉），全部唸完叫 done
+  function teachSay(txt, onStart, done){
+    var sy = window.speechSynthesis; if (!sy || !window.SpeechSynthesisUtterance) return false;
+    var parts = [], buf = "";
+    txt.replace(/([。！？!?；;，,])/g, "$1\u0001").split("\u0001").forEach(function(x){ if ((buf + x).length > 90 && buf){ parts.push(buf); buf = x; } else buf += x; });
+    if (buf.trim()) parts.push(buf);
+    if (!parts.length) return false;
+    var my = teach = {stop: false, started: false}, k = 0;
+    var voice = (sy.getVoices() || []).filter(function(x){ return /zh[-_]TW/i.test(x.lang); })[0];
+    try{ sy.cancel(); }catch(_){}
+    (function next(){
+      if (my.stop) return;
+      if (k >= parts.length){ my.stop = true; return done(); }
+      var u = new SpeechSynthesisUtterance(parts[k++]); u.lang = "zh-TW"; u.rate = 0.9; if (voice) u.voice = voice;
+      var fin = false, end = function(){ if (fin) return; fin = true; clearInterval(poll); clearTimeout(cap); next(); };
+      u.onstart = function(){ if (!my.started){ my.started = true; onStart(); } };
+      u.onend = end; u.onerror = end;
+      // 保險：有的 iPad 不會回 onend → 唸完（speaking 變 false）也算；一句最多等 字數×0.5 秒＋5 秒
+      var poll = setInterval(function(){ if (my.started && !sy.speaking && !sy.pending) end(); }, 400);
+      var cap = setTimeout(end, u.text.length * 500 + 5000);
+      sy.speak(u);
+    })();
+    return my;
+  }
+  function stopTeach(){ if (teach){ teach.stop = true; teach = null; } try{ window.speechSynthesis && speechSynthesis.cancel(); }catch(_){} var r = $("replayBtn"); if (r) r.remove(); }
   function showNext(){
     if ($("qHintBox")) $("qHintBox").classList.add("hide");
     var b = $("nextBtn"), label = cur.i + 1 < cur.qs.length ? "下一題 →" : "看結果 🎉", wrong = cur.lastSc != null && cur.lastSc < 1;
-    cur.lastSc = null; clearInterval(waitT);
+    cur.lastSc = null; clearInterval(waitT); stopTeach(); b.onTap = null;
     b.classList.remove("hide"); b.disabled = false; b.style.opacity = ""; b.textContent = label;
     if (!wrong) return;
-    var left = WAIT_WRONG; b.disabled = true; b.style.opacity = ".55";
-    var tick = function(){ b.textContent = "📖 先看懂解答（" + left + "）"; };
-    tick(); try{ $("qExp").scrollIntoView({behavior: "smooth", block: "nearest"}); }catch(_){}
-    waitT = setInterval(function(){ left--; if (left > 0) return tick(); clearInterval(waitT); b.disabled = false; b.style.opacity = ""; b.textContent = label; }, 1000);
+    try{ $("qExp").scrollIntoView({behavior: "smooth", block: "nearest"}); }catch(_){}
+    var lock = function(txt){ b.disabled = true; b.style.opacity = ".55"; b.textContent = txt; };
+    var open = function(){
+      b.onTap = null; b.disabled = false; b.style.opacity = ""; b.textContent = label;
+      if (!$("replayBtn")){   // 🔁 想再聽一次
+        var r = document.createElement("button"); r.id = "replayBtn"; r.className = b.className.replace(/\bhide\b/, ""); r.style.marginBottom = "8px"; r.style.background = "#e7f0ff"; r.style.color = "#1d4ed8"; r.textContent = "🔁 再聽一次";
+        r.onclick = function(){ var t = teachText(); r.disabled = true; teachSay(t, function(){}, function(){ r.disabled = false; }) || (r.disabled = false); };
+        b.parentNode.insertBefore(r, b);
+      }
+    };
+    var txt = teachText();
+    var countdown = function(){   // 這台不能唸：退回看 3 秒
+      var left = WAIT_WRONG, tick = function(){ lock("📖 先看懂解答（" + left + "）"); }; tick();
+      waitT = setInterval(function(){ left--; if (left > 0) return tick(); clearInterval(waitT); open(); }, 1000);
+    };
+    if (!txt || !window.speechSynthesis) return countdown();
+    var play = function(){
+      lock("🔊 AI 老師講解中，請專心聽…");
+      var h = teachSay(txt, function(){ lock("🔊 AI 老師講解中，請專心聽…"); }, open);
+      if (!h) return countdown();
+      setTimeout(function(){   // 2.5 秒還沒出聲：iPad 擋住了自動播放 → 讓小朋友自己按一下開始
+        if (h.stop || h.started) return;
+        h.stop = true; try{ speechSynthesis.cancel(); }catch(_){}
+        b.disabled = false; b.style.opacity = ""; b.textContent = "🔊 按這裡聽 AI 老師講解";
+        b.onTap = function(){ b.onTap = null; play(); };
+      }, 2500);
+    };
+    play();
   }
-  $("nextBtn").onclick = function(){ if (this.disabled) return; resumeSave(); do { cur.i++; } while (cur.i < cur.qs.length && cur.res[cur.i] && cur.res[cur.i].done); if (cur.i < cur.qs.length) renderQ(); else finish(); };
-  $("quitBtn").onclick = function(){ if (confirm("確定要放棄嗎？這次不會算分。")){ tStop(); resumeClear(); renderUnit(); } };
+  $("nextBtn").onclick = function(){ if (this.disabled) return; if (this.onTap) return this.onTap(); stopTeach(); resumeSave(); do { cur.i++; } while (cur.i < cur.qs.length && cur.res[cur.i] && cur.res[cur.i].done); if (cur.i < cur.qs.length) renderQ(); else finish(); };
+  $("quitBtn").onclick = function(){ if (confirm("確定要放棄嗎？這次不會算分。")){ stopTeach(); tStop(); resumeClear(); renderUnit(); } };
 
   // ── 數學答案比對 ──
   function gcd(a, b){ a = Math.abs(a); b = Math.abs(b); while (b){ var t = a % b; a = b; b = t; } return a || 1; }
@@ -2153,7 +2235,7 @@
     else gradeWork(q, ans, e.chk.ok, img).then(function(r){ e.r = r; }, function(err){ e.err = err.message; }).then(function(){ settle(e, tok); });
     renderWork(e);
     renderDots();
-    if (!e.chk.ok) cur.lastSc = 0;   // 答案算錯：一樣要先看解答 3 秒
+    if (!e.chk.ok) cur.lastSc = 0;   // 答案算錯：一樣要先聽 AI 老師唸解答
     showNext();
   };
   var METHOD_TXT = {right:"⭐ 過程正確", slip:"🟡 方法對，但計算有小錯", wrong:"❌ 方法不對", none:"⚪ 看不到計算過程"};
@@ -2291,6 +2373,7 @@
       return;
     }
     cur.gain = cur.gain || 0;
+    if (!cur.runDone){ cur.runDone = true; try{ runAddToday(cur.unit.id); }catch(_){} subCheckin(); }   // 完整考完：算一次、簽到
     renderScore(); renderReview();
     if (isMapLevel()) runTeacher(); else $("rTeacher").classList.add("hide");
     show("result");
@@ -2557,6 +2640,7 @@
     $("bzAns").textContent = BZ.in;
   }
   function bzStart(){
+    { var r0 = bzKid(), L0 = (bzLog[nameKey(r0.name)] || {})[today()], mx = dayMaxAll(); if (mx && L0 && L0.runs >= mx){ alert("⏰ 60 秒口算今天已經挑戰 " + L0.runs + " 次了\n\n每天最多 " + mx + " 次，明天再來刷新紀錄！"); return; } }
     BZ = {n: 0, combo: 0, max: 0, bonus: 0, wrong: [], t0: Date.now(), tok: Date.now(), done: false};
     $("bzStart").classList.add("hide"); $("bzEnd").classList.add("hide"); $("bzPlay").classList.remove("hide");
     $("bzScore").textContent = "✅ 0"; $("bzCombo").textContent = ""; bzShowQ();
@@ -2573,7 +2657,7 @@
     BZ.done = true; clearTimeout(BZ.timer);
     var r = bzKid(), nk = nameKey(r.name), d = today(), L = (bzLog[nk] = bzLog[nk] || {}), rec = L[d] = L[d] || {best: 0, runs: 0};
     timeAdd(60, "blitz");   // 口算 60 秒也算進測驗時間
-    var newBest = BZ.n > rec.best; rec.best = Math.max(rec.best, BZ.n); rec.runs++; store.set("subBlitz", bzLog);
+    var newBest = BZ.n > rec.best; rec.best = Math.max(rec.best, BZ.n); rec.runs++; store.set("subBlitz", bzLog); subCheckin();
     var mul = dailyMul("math"), raw = r1((BZ.n * rnum("blitzPt", 0.05, 0, 5) + BZ.bonus * rnum("blitzCombo", 0.1, 0, 5)) * mul);
     var key = bzKey(), got = +earned[key] || 0, cap = rnum("blitzCap", 1, 0, 100), amt = r1(Math.max(0, Math.min(raw, cap - got)));
     if (amt > 0){
@@ -2698,6 +2782,47 @@
   $("againBtn").onclick = function(){ startQuiz(buildQuiz(), false); };
   $("toUnit").onclick = renderUnit;
 
+  // ── 📅 每日簽到（2026-12-01 家長：每一種測驗都算，不只英文）：完整考完一次學科測驗或 60 秒口算就簽到 ──
+  // 跟英文 App 同一套：ref "ck:名字小寫:日期"（雲端靠它擋重複，兩邊不會重複簽到）、點數表 ptRules.ck、連續 chestDay 天得到 chestTier 寶箱（放進 🎒 背包）
+  var CK_DEF = "5,5,10,5,10,10,30", ckBusy = false;
+  function dkOf(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function subCheckin(){
+    if (!cloudOn() || ckBusy || !cur.kid) return;
+    var name = kidName(), nk = nameKey(name), d = today(), mark = store.get("subCkDone", {}) || {};
+    if (!name || mark[nk] === d) return;
+    ckBusy = true;
+    fetch(cloud.url + (cloud.url.indexOf("?") >= 0 ? "&" : "?") + "key=" + encodeURIComponent(cloud.key) + "&_=" + Date.now())
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (!j || !j.ok) return;
+        var ck = j.ckdays || {}, k = Object.keys(ck).filter(function(x){ return nameKey(x) === nk; })[0], days = {};
+        (k ? ck[k] : []).forEach(function(x){ days[x] = 1; });
+        if (days[d]){ mark[nk] = d; store.set("subCkDone", mark); return; }   // 今天英文 App 或別台已經簽過
+        var R = (j.settings && j.settings.rules) || store.get("ptRules", null) || {};
+        var base = String(R.ck || CK_DEF).split(/[,，、\s]+/).filter(function(x){ return x.trim() !== "" && isFinite(+x); }).map(Number).filter(function(x){ return x >= 0; });
+        if (!base.length) base = CK_DEF.split(",").map(Number);
+        var cd = R.chestDay == null ? 10 : Math.max(0, Math.round(+R.chestDay) || 0), L = cd || base.length;
+        var streak = 1, y = new Date(); y.setHours(12, 0, 0, 0);
+        for (;;){ y.setDate(y.getDate() - 1); if (days[dkOf(y)]) streak++; else break; }
+        var idx = (streak - 1) % L, amt = Math.max(0.1, base[idx % base.length]), big = idx === L - 1;
+        send({action: "earn", name: name, amt: amt, why: "📅 每日簽到 連續第 " + streak + " 天" + (big ? " 🎁 大獎" : ""), ref: "ck:" + nk + ":" + d});
+        mark[nk] = d; store.set("subCkDone", mark);
+        var ac = store.get("subAcctCache", null);   // 地圖的「今天簽到了沒」馬上變打勾
+        if (ac){ ac.ckdays = ac.ckdays || {}; var kk = Object.keys(ac.ckdays).filter(function(x){ return nameKey(x) === nk; })[0] || name; ac.ckdays[kk] = (ac.ckdays[kk] || []).concat([d]); store.set("subAcctCache", ac); }
+        var chest = "";
+        if (cd > 0 && streak % cd === 0 && window.ChestBag){
+          var t = ["green", "blue", "purple", "gold"].indexOf(R.chestTier) >= 0 ? R.chestTier : "green";
+          if (ChestBag.add(name, t, "簽到連續 " + streak + " 天", "chest:" + nk + ":" + d, "sub")) chest = ChestBag.TIER[t].name;
+        }
+        var p = document.createElement("div");
+        p.innerHTML = "📅 " + esc(name) + " 簽到成功！<br>連續第 " + streak + " 天 🔥　+" + amt + " 點" + (big ? "　🎉 大獎" : "") + (chest ? "<br>🎁 得到一個" + chest + "，放進寶箱背包了" : "");
+        p.style.cssText = "position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:999;background:#fff7e0;color:#5a3d00;border:3px solid #ffb300;font-weight:800;font-size:22px;line-height:1.5;text-align:center;padding:14px 26px;border-radius:22px;box-shadow:0 8px 24px #0004";
+        document.body.appendChild(p); setTimeout(function(){ p.remove(); }, 5000);
+      })
+      .catch(function(){})
+      .then(function(){ ckBusy = false; });
+  }
+
   // ── 送點數到雲端（自己的排隊）──
   var queue = store.get("subQueue", []), flushing = false;
   function send(obj){
@@ -2813,6 +2938,7 @@
       "只回傳 JSON：{\"questions\":[{\"t\":\"主題代號\",\"type\":\"tf\",\"q\":\"題目\",\"ans\":true,\"exp\":\"解析\"},{\"t\":\"主題代號\",\"type\":\"mc\",\"q\":\"題目\",\"o\":[\"選項1\",\"選項2\",\"選項3\",\"選項4\"],\"ans\":0,\"exp\":\"解析\"}]}，mc 的 ans 是正確選項的索引(0-3)。\n" + avoid;
   }
   $("aiBtn").onclick = function(){
+    if (cur.unit && overLimit(cur.unit.id, cur.unit.title)) return;
     var u = cur.unit, topics = scopeTopics(), N = qCount();
     var sample = shuffle(u.bank.filter(function(q){ return topics.indexOf(q.t) >= 0; })).slice(0, 5);
     $("aiBtn").disabled = true; $("aiNote").textContent = "✨ AI 正在出題，大約 10～30 秒…";
