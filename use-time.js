@@ -95,6 +95,23 @@
     var left = hwLeft(nm); return left.length ? {name: nm, left: left} : null;
   }
 
+  // ── 📌 家長指定今天先做的單元（2026-12-02）──
+  // 設定存在 subRules.assign = {名字小寫: {d: "yyyy-MM-dd", unit: "c6a-3", title: "國語 參、問題解決"}}（學科測驗家長區設定，會同步）
+  // 做完＝那個單元今天有完整考完一次（subMap 的 hist 有今天的紀錄，或這台 subRuns 今天 ≥ 1）。
+  // 還沒做完：英文 App 整個蓋住；學科測驗只能考指定的單元；地圖顯示提醒。家長密碼可以今天先解除。
+  function assign(name){
+    var nm = String(name || kidName() || "").toLowerCase(); if (!nm) return null;
+    var a = ((get("subRules", {}) || {}).assign || {})[nm]; if (!a || a.d !== dk() || !a.unit) return null;
+    var mp = get("subMap", {}) || {}, mk = Object.keys(mp).filter(function(k){ return k.toLowerCase() === nm; })[0], rec = mk ? (mp[mk] || {})[a.unit] : null;
+    var done = !!(rec && (rec.hist || []).some(function(h){ return h && h.d === dk(); }));
+    var runs = (get("subRuns", {}) || {})[nm + "|" + a.unit]; if (runs && runs.d === dk() && +runs.n > 0) done = true;
+    var off = (get("assignUnlock", {}) || {})[nm] === dk();
+    return {name: nm, unit: a.unit, title: a.title || a.unit, done: done, off: off, pending: !done && !off};
+  }
+  function assignOff(name){ var u = get("assignUnlock", {}) || {}; u[String(name).toLowerCase()] = dk(); put("assignUnlock", u); }
+  var SUBPAGE = /(subjects|math-map|stats|points)\.html/i.test(location.pathname);
+  function assignBlock(){ if (SUBPAGE) return null; var a = assign(); return a && a.pending ? a : null; }
+
   var box = null, mode = "";
   function base(){
     if (!box){
@@ -147,6 +164,20 @@
       };
     });
   }
+  function showAssign(a){
+    if (!document.body) return;
+    if (mode === "asg" && box && box.style.display !== "none") return;
+    base(); mode = "asg";
+    var rid = get("reader", "") || "";
+    var bot = window.AIBot ? '<div style="color:#fff">' + AIBot.html("idle", 100) + "</div>" : '<div style="font-size:64px">📌</div>';
+    box.innerHTML = bot + '<div style="font-size:26px;font-weight:700">今天要先完成爸爸媽媽指定的單元喔！</div>' +
+      '<div style="background:rgba(255,255,255,.1);border-radius:16px;padding:14px 24px;font-size:22px">📌 <b style="color:#ffd84d">' + esc(a.title) + "</b><div style=\"font-size:16px;color:#cfd8ff;margin-top:6px\">整個單元的測驗做完一次，就可以練其他科目了</div></div>" +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
+      '<a id="asgGo" href="subjects.html?unit=' + encodeURIComponent(a.unit) + (rid ? "&kid=" + encodeURIComponent(rid) : "") + '" style="font-size:20px;padding:12px 24px;border-radius:14px;background:#2f9e44;color:#fff;text-decoration:none;font-weight:700">🚀 現在去做</a>' +
+      '<button id="useTimeOpen" style="' + BTN + '">🔓 家長密碼：今天先不用</button></div>' +
+      '<div id="useTimeNote" style="font-size:14px;color:#ff9aa8;min-height:20px"></div>';
+    document.getElementById("useTimeOpen").onclick = function(){ parentOpen(function(){ assignOff(a.name); }); };
+  }
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
   function hide(){ if (box) box.style.display = "none"; mode = ""; }
   function hash(pin){
@@ -166,6 +197,8 @@
     if (!allowed() && !unlocked()) return show();
     var b = hwBlock();
     if (b) return showHw(b);
+    var a = assignBlock();
+    if (a) return showAssign(a);
     hide();
   }
   // 有作業還沒確認：每 30 秒問一次雲端；其他時候每 5 分鐘更新一次
@@ -175,11 +208,12 @@
     if (need || age > 300e3 || get("hwServer", null) === null) hwFetch(!!need && age > 25000).then(check); else check();
   }
   window.UseTime = {allowed: allowed, cfg: cfg, text: text, check: check, DEF: DEF,
-    HW_DEF: HW_DEF, hwCfg: hwCfg, hwNeed: hwNeed, hwDone: hwDone, hwLeft: hwLeft, hwSave: hwSave, hwFetch: hwFetch, dayKey: dk};
+    HW_DEF: HW_DEF, assign: assign, assignOff: assignOff, hwCfg: hwCfg, hwNeed: hwNeed, hwDone: hwDone, hwLeft: hwLeft, hwSave: hwSave, hwFetch: hwFetch, dayKey: dk};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tick); else tick();
   setInterval(tick, 30000);
   var lastKid = "";
   setInterval(function(){ var k = kidName(); if (k !== lastKid){ lastKid = k; check(); } }, 3000);   // 換小朋友馬上檢查
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) tick(); });
-  window.addEventListener("storage", function(e){ if (/^(ptRules|useTimeUnlock|hwDone|hwUnlock|reader)$/.test(e.key || "")) check(); });
+  window.addEventListener("subsync", function(){ check(); });   // 學科紀錄同步回來（指定單元、做完了沒）
+  window.addEventListener("storage", function(e){ if (/^(ptRules|useTimeUnlock|hwDone|hwUnlock|reader|subRules|subMap|subRuns|assignUnlock)$/.test(e.key || "")) check(); });
 })();

@@ -1203,6 +1203,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
         <div class="row"><label for="ptWho">誰</label><select id="ptWho"></select></div>
         <div class="row"><label for="ptAmt">點數</label><input type="number" id="ptAmt" inputmode="decimal" min="0.1" step="0.1" placeholder="例如 100" style="max-width:140px"><input type="text" id="ptWhy" placeholder="用途，例如：換 Roblox 點數"></div>
         <div class="row"><button class="b primary" id="ptSpend">➖ 扣點（換獎勵）</button><button class="b" id="ptGive">➕ 加點（額外獎勵）</button><span class="muted" id="ptNote"></span></div>
+        <div class="row"><label for="ptCkDay">📅 補簽到</label><span class="muted">（給上面選的人）</span><input type="date" id="ptCkDay" style="max-width:170px"><button class="b" id="ptCkFix">補簽這一天</button><span class="muted" id="ptCkNote"></span></div>
         <div id="choreAdmin"></div>
         <details class="ptrules"><summary>⚙️ 給點規則</summary>
           <div class="row"><label>課本跟讀：每句拿到的星星</label><span>每顆星</span><input type="number" id="ptR_star" min="0" step="0.1" style="max-width:80px"><span>點（只算比以前多的星星）</span></div>
@@ -1442,7 +1443,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/1 第 65 版";
+  const APP_VER = "12/2 第 66 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -2250,6 +2251,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
         const r = await gemini({parts: [{inlineData: {mimeType: "audio/wav", data: b64}}], text:
 `你是英文口說教練，學生的母語是台灣的華語。請「聽」上面這段學生說英文的錄音，重點是聲音本身（語氣、語調、重音、節奏），不是文字內容。
 學生想說的句子：「${c.sentence}」
+${SPOKEN_RULE}
 ${c.context || ""}
 請分析：
 - emotion：聽起來的情緒或態度，2～6 字（例如「友善有禮」「平淡」「有自信」「緊張」「不耐煩」「生氣」「小聲沒精神」）
@@ -2694,10 +2696,19 @@ ${c.context || ""}
   }
   // 🤖 AI 在想的時候：AI 老師思考動畫（ai-bot.js），沒載到就用原本的小圓點
   function thinkDot(){ return window.AIBot ? AIBot.el("think", 44) : el("span","dot"); }
+  // 🤖 2026-12-02 家長：AI 老師在想、在看、在說明的時候都要有思考動畫（原本有些地方只有文字）
+  function thinkIn(box, msg){
+    if (!box) return;
+    let sp = box.querySelector(".thinkwrap .thinkmsg");
+    if (!sp){ box.innerHTML = ""; const w = el("span","thinkwrap"); w.style.cssText = "display:inline-flex;align-items:center;gap:8px"; sp = el("span","thinkmsg"); w.append(thinkDot(), sp); box.appendChild(w); }
+    sp.textContent = msg;
+  }
   function loadingIn(box, msg){ box.innerHTML = ""; const d = el("div","loading"); d.append(thinkDot(), el("span",null,msg)); box.appendChild(d); }
 
   // 同一句已經請 AI 分析過，重唸時只給基本提示，要按按鈕才再呼叫 AI（省額度）
   const aiDone = new Set();
+  // 🗣 2026-12-02 家長：學生的英文是「語音辨識」轉出來的，講話時不會唸標點符號，AI 不可以因為標點、大小寫被批評
+  const SPOKEN_RULE = "【重要】學生的句子是語音辨識轉出來的文字：標點符號（句點、逗號、問號、驚嘆號、引號、撇號）、大小寫、縮寫寫法（I'm／I am）、數字寫法都是辨識程式自動決定的，學生說話時不會唸出來。完全不要因為這些評論、扣分或列為要改進的地方，corrected 也不要只為了加標點或改大小寫而跟原句不同；只看用字、文法、時態、意思和發音。";
   const sentKey = s => s.toLowerCase().replace(/[^a-z0-9' ]/g,"").replace(/\s+/g," ").trim();
   async function runCoach(target, heard, alts, issues, force){
     $("coach").hidden = false;
@@ -3634,7 +3645,7 @@ ${c.context || ""}
     if (!$("gkey").value.trim()){ $("aiTopicsNote").textContent = "需要先在設定貼上 Gemini 金鑰"; return; }
     const btn = $("aiTopics");
     btn.disabled = true; btn.textContent = "⏳ AI 生成中…";
-    $("aiTopicsNote").textContent = "AI 正在想 10 個新情境…";
+    thinkIn($("aiTopicsNote"), "AI 正在想 10 個新情境…");
     try{
       const existing = allTopics();
       const have = new Set(existing.map(x => topicNorm(x.t)));
@@ -4027,6 +4038,7 @@ ${historyText()}
 - grammar：文法、用字、時態語意或邏輯上的問題，是「字串」陣列，每個字串用一句繁體中文說明（例如 "說持續到現在的狀態要用現在完成式 I have had"、"is on fire 是現在正在燒，說之前失火要用 There was a fire"）；沒有就給空陣列
 - pronunciation：可能唸錯的字。從辨識結果判斷，例如辨識出的字在語意上不合理、被列為不確定、或比對後沒唸好的字。每個給 word（學生在那個位置原本想說的字）、heard（辨識結果裡實際出現的那個字，必須是辨識結果中真的有的字；沒有就空字串）、how（繁體中文說明嘴型舌位怎麼唸，40 字內）。注意要用前後文對準位置：例如辨識結果是「I'll stay Fall 3 weeks」，學生想說的是 for，就是 word=for、heard=Fall，不要把 Fall 配給 3。沒有就給空陣列
 如果辨識結果明顯不是有意義的英文，請推測學生原本想說什麼。
+${SPOKEN_RULE}
 如果辨識出的字在句子裡不合理，很可能是學生唸不清楚被聽錯（例如 than 被聽成 language），要放進 pronunciation 說明怎麼唸，不要只當成文法錯誤。
 如果句子明顯沒說完，good 給 false，並在 praise 提醒學生把句子說完整。
 第二步，判斷目標進度，放在 goals_done。
@@ -4647,7 +4659,10 @@ ${chat.hints.map(h => "- " + h.en).join("\n") || "（沒有）"}
       if (heard && wordNorm.length && wordNorm.every(w => textNorm.includes(w)) && tokens(heard).map(t => t.norm).join(" ") !== wordNorm.join(" ")) heard = "";
       return {word: asText(p.word), heard, how: asText(p.how)};
     }) : [];
-    const gram = fb && Array.isArray(fb.grammar) ? fb.grammar.map(asText).filter(Boolean) : [];
+    const PUNC_RE = /標點|句號|句點|逗號|問號|驚嘆號|引號|撇號|大寫|小寫|punctuation|capital/i;
+    const gram0 = fb && Array.isArray(fb.grammar) ? fb.grammar.map(asText).filter(Boolean) : [];
+    const gram = gram0.filter(g => !PUNC_RE.test(g));   // 語音辨識不會有標點：只講標點、大小寫的不算錯
+    if (fb && !fb.good && gram0.length && !gram.length && !pron.length && sentKey(asText(fb.corrected)) === sentKey(said.text)){ fb.good = true; fb.grammar_score = Math.max(+fb.grammar_score || 0, 95); }
     said.stat.good = fb ? !!fb.good : null; said.stat.grammarN = gram.length; said.stat.pronN = pron.length;
     const gs = fb ? Number(fb.grammar_score) : NaN;
     if (Number.isFinite(gs)) said.stat.gScore = clamp(Math.round(fb.good ? Math.max(gs, 90) : Math.min(gs, 95)), 0, 100);
@@ -4812,6 +4827,7 @@ AI 給的回饋：學生原句照字面的意思「${asText(fb.literal)}」（${
     }catch(_){}
     try{
       const r = await gemini(`你是英文口說教練。學生（母語台灣華語）剛完成一段英文角色扮演對話。
+${SPOKEN_RULE}
 情境：${myChat.topic}；學生扮演：${myChat.meRole}；程度：${myChat.level}
 目標：${myChat.brief.goals.join("；")}
 對話內容：
@@ -5160,7 +5176,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   $("rScan").onclick = async () => {
     if (!rPhotos.length) return;
     if (!$("gkey").value.trim()){ $("rScanNote").textContent = "要先在下面「設定」貼上 Gemini 金鑰，才能辨識照片。"; return; }
-    const btn = $("rScan"); btn.disabled = true; $("rScanNote").textContent = "AI 正在看課本…（大約 5～15 秒）";
+    const btn = $("rScan"); btn.disabled = true; thinkIn($("rScanNote"), "AI 正在看課本…（大約 5～15 秒）");
     const prompt = "這是小朋友英文課本的照片（共 " + rPhotos.length + " 張，依照順序）。請把頁面上要讓小朋友跟著唸的英文找出來，依照閱讀順序排列。\n"
       + "規則：\n- 只要英文課文、對話、句型和單字；略過頁碼、中文說明、題目指示（例如 Listen and repeat、Look and say、Circle the answer）和版權文字。\n"
       + "- 對話裡說話者的名字（例如 Tom:）放在 who，不要放進句子。\n- 一句一筆；超過 15 個字的長句在逗號或連接詞處切開，比較好跟讀。\n"
@@ -5172,7 +5188,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
       + '回傳 JSON：{"title":"...","page":12,"unit":"...","items":[{"en":"...","zh":"...","who":"","kind":"sentence"}]}';
     try{
       const r = await gemini({parts: rPhotos.map(ph => ({inlineData: {mimeType: "image/jpeg", data: ph.b64}})), text: prompt},
-        txt => { $("rScanNote").textContent = "AI 正在看課本… 已讀到 " + ((txt.match(/"en"/g) || []).length) + " 句"; });
+        txt => { thinkIn($("rScanNote"), "AI 正在看課本… 已讀到 " + ((txt.match(/"en"/g) || []).length) + " 句"); });
       const items = (r.items || []).filter(it => it && it.en && /[A-Za-z]/.test(it.en)).map(it => ({en: String(it.en).trim(), zh: String(it.zh || "").trim(), who: String(it.who || "").trim()}));
       if (!items.length){ $("rScanNote").textContent = "這張照片裡沒找到英文句子，換一張清楚一點的再試試。"; return; }
       const pg = pageNum(r.page), un = asText(r.unit).trim();
@@ -6189,6 +6205,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
     return await gemini({parts: [{inlineData: {mimeType: "audio/wav", data: b64}}], text:
 `你是嚴格但溫柔的英文發音老師。台灣的國小小朋友要唸這句：「${en}」
 語音辨識聽到的是：「${said}」（辨識系統會自動修正，所以不能只看它）
+${SPOKEN_RULE}
 請仔細聽錄音，逐字判斷發音。明顯不標準就要指出，例如：th 唸成 s 或 d、字尾子音（d、t、s、k）沒唸出來、母音不對、漏字、多唸字、重音錯。只是輕微的台灣口音、但清楚聽得懂，不要扣分。
 stars：整體發音 1～5（5＝很標準，4＝有一個小地方，3＝有幾個字不標準，2＝很多字不清楚，1＝幾乎聽不出來）
 bad：不標準的字（word 用句子裡原本的字），issue_zh 說哪裡不對、怎麼唸（12 個字以內，小朋友聽得懂）
@@ -6230,7 +6247,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     if (L === 5){
       if (!$("gkey").value.trim()) note = "嚴格模式要先在「設定」貼上 Gemini 金鑰，這次先用標準評分。";
       else {
-        $("rResult").innerHTML = ""; $("rResult").appendChild(el("div","msg", "🔍 老師仔細聽你的發音…"));
+        $("rResult").innerHTML = ""; { const m = el("div","msg"); thinkIn(m, "老師仔細聽你的發音…"); $("rResult").appendChild(m); }
         readUI.status.textContent = "🔍 老師仔細聽你的發音…";
         try{
           const r = await aiPronCheck(target, said, takeP);
@@ -6473,10 +6490,10 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   $("hwScan").onclick = async () => {
     if (!hwPhotos.length) return;
     if (!$("gkey").value.trim()){ $("hwNote").textContent = "要先在下面「設定」貼上 Gemini 金鑰才能檢查。"; return; }
-    const btn = $("hwScan"); btn.disabled = true; $("hwNote").textContent = "老師正在改作業…（大約 10～30 秒）";
+    const btn = $("hwScan"); btn.disabled = true; thinkIn($("hwNote"), "老師正在改作業…（大約 10～30 秒）");
     try{
       const r = await gemini({parts: hwPhotos.map(ph => ({inlineData: {mimeType: "image/jpeg", data: ph.b64}})), text: HW_PROMPT(hwPhotos.length)},
-        txt => { $("hwNote").textContent = "老師正在改作業… 已看完 " + ((txt.match(/"status"/g) || []).length) + " 題"; });
+        txt => { thinkIn($("hwNote"), "老師正在改作業… 已看完 " + ((txt.match(/"status"/g) || []).length) + " 題"); });
       const secs = (Array.isArray(r.sections) ? r.sections : []).filter(x => x && Array.isArray(x.questions) && x.questions.length);
       if (!secs.length){ $("hwNote").textContent = "照片裡沒找到題目，換一張清楚一點、正面拍的再試試。"; return; }
       let unit = hwUnitOf(asText(r.unit)) || hwUnitOf(asText(r.title));
@@ -6560,7 +6577,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const go = el("button","b","問老師"); const out = el("div","hwqa");
     const send = async () => {
       const qtext = inp.value.trim(); if (!qtext) return;
-      go.disabled = true; out.textContent = "老師想一下…";
+      go.disabled = true; thinkIn(out, "老師想一下…");
       try{
         const r = await gemini(`你是溫柔的國小英文老師，用繁體中文（台灣用語）回答小學生的問題，簡單好懂，3～5 句以內，可以舉一個簡單的例子。
 這是他剛剛檢查的作業內容（JSON）：${JSON.stringify(d.sections).slice(0, 6000)}
@@ -6952,7 +6969,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   $("voScan").onclick = async () => {
     if (!voPhotos.length) return;
     if (!$("gkey").value.trim()){ $("voNote").textContent = "要先在下面「設定」貼上 Gemini 金鑰。"; return; }
-    const btn = $("voScan"); btn.disabled = true; $("voNote").textContent = "AI 正在找新單字…";
+    const btn = $("voScan"); btn.disabled = true; thinkIn($("voNote"), "AI 正在找新單字…");
     try{
       const r = await gemini({parts: voPhotos.map(ph => ({inlineData: {mimeType: "image/jpeg", data: ph.b64}})), text:
 `這是台灣小學生英文課本的照片（共 ${voPhotos.length} 張）。請找出這一課要學的「新單字和片語」：優先找 Vocabulary／單字表、有底色或被圈起來的字詞；也可以包含課本上特別標出來的慣用語（例如 It's raining cats and dogs.）。不要把整段課文或圖片裡的對話都抓進來。
@@ -6966,7 +6983,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
 - pic：照片裡「最能表現這個字意思」的那一格插圖位置，要拿來做單字卡的圖。img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0～1000 的比例座標。框住整個小圖格子（寧可大一點，不要切到人物），不要框單字表的文字。照片裡找不到對應的圖就給 null。
 另外給 title：這課的名稱（例如 Unit 2 Inside the House）；page：照片裡看得到的課本頁碼（印在頁面角落的數字，好幾張就給最小的，完全看不到就給 0，不要猜）；unit：課本上印的單元標題原文（例如 Unit Two—Inside the House、Review One；看不到就空字串）。
 只輸出 JSON：{"title":"","page":4,"unit":"","words":[{"en":"","zh":"","ipa":"","ex":"","exzh":"","emoji":"","pic":{"img":0,"box":[0,0,0,0]}}]}`},
-        t => { $("voNote").textContent = "AI 正在找新單字… 已找到 " + ((t.match(/"en"/g) || []).length) + " 個"; });
+        t => { thinkIn($("voNote"), "AI 正在找新單字… 已找到 " + ((t.match(/"en"/g) || []).length) + " 個"); });
       const raw = (r.words || []).filter(w => w && /[A-Za-z]/.test(w.en || ""));
       const words = raw.map(w => ({en: asText(w.en).trim(), zh: asText(w.zh), ipa: asText(w.ipa), ex: asText(w.ex), exzh: asText(w.exzh), emoji: asText(w.emoji).trim().slice(0, 8)}));
       if (!words.length){ $("voNote").textContent = "沒找到單字，換一張清楚一點的再試試。"; return; }
@@ -7340,7 +7357,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const w = voW(); let typed = $("voInput").value;
     if (!$("voPadBox").hidden){   // ✍️ 手寫：AI 老師照筆跡讀出字母，再照原本的方式對答案（AI 不會幫忙拼對）
       const img = voPad.jpeg(); if (!img){ $("voQRes").textContent = "⚠️ 先用筆寫在格子裡"; return; }
-      voQ.busy = true; $("voCheck").disabled = true; $("voQRes").textContent = "🔍 AI 老師在看你寫的字母…";
+      voQ.busy = true; $("voCheck").disabled = true; thinkIn($("voQRes"), "AI 老師在看你寫的字母…");
       try{ typed = await voReadHand(img); }catch(e){ typed = ""; }
       voQ.busy = false; $("voCheck").disabled = false;
       if (!voQ || voW() !== w) return;
@@ -7375,7 +7392,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   // ✍️ 英文造句（2026-12-01）：手寫一句，AI 老師照筆跡讀、改；對 1 分、小錯 0.5 分
   async function voCheckSent(){
     const w = voW(), img = voPad.jpeg(), res = $("voQRes"); if (!img){ res.textContent = "⚠️ 先用筆把句子寫在格子裡"; return; }
-    voQ.busy = true; $("voCheck").disabled = true; res.textContent = "🔍 AI 老師在看你的句子…";
+    voQ.busy = true; $("voCheck").disabled = true; thinkIn(res, "AI 老師在看你的句子…");
     let r = null;
     try{ r = await gemini({parts: [{inlineData: {mimeType: "image/jpeg", data: img}}], text: HAND_READ + "\n你是台灣國小英語老師。學生要用「" + w.en + "」（" + (w.zh || "") + "）寫一個英文句子。先照筆跡讀出句子，再評分：1＝有用到、文法大致正確、拼字正確、意思合理；0.5＝有用到但有小錯（拼錯 1～2 個字、少 s、開頭沒大寫、少句點）；0＝沒用到、看不懂或寫成中文。不要因為句子簡單就扣分。\n只回傳 JSON：{\"seen\":\"學生實際寫的句子\",\"sc\":1,\"comment\":\"1～2 句中文講評，拼錯的字要寫出正確拼法\",\"better\":\"不是滿分時，給一個改好的句子\"}"}); }catch(e){}
     voQ.busy = false; $("voCheck").disabled = false;
@@ -8463,6 +8480,21 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   // 這台以前的點數要不要搬上雲端：第一次連上時提供一個按鈕
   $("ptSpend").onclick = () => ptManual(-1);
   $("ptGive").onclick = () => ptManual(1);
+  // 📅 家長補簽到（2026-12-02）：漏掉的那天補一筆 0 點的簽到紀錄（ref ck:名字:日期），連續天數就接起來；點數另外用加點給
+  { const y = new Date(); y.setDate(y.getDate() - 1); $("ptCkDay").value = dayKey(y.getTime()); }
+  $("ptCkFix").onclick = () => {
+    const rid = $("ptWho").value, d = $("ptCkDay").value, note = $("ptCkNote"), nm = readerName(rid);
+    if (!rid || !/^\d{4}-\d{2}-\d{2}$/.test(d)){ note.textContent = "先選人和日期"; return; }
+    if (d > dayKey(Date.now())){ note.textContent = "不能補未來的日子"; return; }
+    if (ckDays(rid).has(d)){ note.textContent = "✅ " + nm + " " + d + " 已經有簽到了"; return; }
+    if (!confirm("幫 " + nm + " 補簽 " + d + "？（不加點，只把連續天數接起來）")) return;
+    const ref = "ck:" + nameKey(nm) + ":" + d;
+    ptLog.push({r: rid, t: Date.now(), amt: 0, why: "📅 家長補簽到 " + d, ref, kind: "earn"}); store.set("points", ptLog);
+    cloudSend({action: "earn", name: nm, amt: 0, why: "📅 家長補簽到 " + d, ref});
+    if (cloudCk){ const k = Object.keys(cloudCk).find(x => nameKey(x) === nameKey(nm)) || nm; cloudCk[k] = (cloudCk[k] || []).concat([d]); }
+    const st = ckState(rid); note.textContent = "✅ 補好了：" + nm + " 現在連續 " + st.streak + " 天、累計 " + st.total + " 天";
+    try{ ckRender(); }catch(_){} try{ ptRender(); }catch(_){}
+  };
   readers.forEach(x => { try{ lvCheck(x.id); }catch(_){} }); lvInit = true;
   try{ renderReaders(); }catch(_){} try{ voWhoFill(); }catch(_){} try{ hwWhoFill(); }catch(_){} try{ renderRHist(); }catch(_){}
   ptRender(); ptFlush(); try{ ptShowParent(); }catch(_){}

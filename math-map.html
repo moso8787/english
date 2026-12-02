@@ -475,6 +475,7 @@ function renderAcct(){
     var dI = window.SubSync && SubSync.daily ? SubSync.daily(kid.name, kidGrade()) : null;
     h += '<div class="dbar"><span class="dch" id="clockBar" style="background:rgba(77,171,247,.18);border-color:#4dabf7">' + clockTxt() + "</span></div>";
     h += '<div class="dbar">' + (dI ? '<span class="dch">🔥 今日挑戰：' + dI.zh + (dI.why ? "（" + dI.why + "）" : "") + "　點數 ×" + dI.x + "</span>" : "") +
+      (function(){ var aa = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; if (!aa) return ""; return '<span class="dch" style="background:' + (aa.done ? "rgba(64,192,87,.25);border-color:#40c057" : "rgba(255,212,59,.3);border-color:#fcc419") + '">' + (aa.done ? "📌 指定的「" + aa.title + "」完成了 ✅" : "📌 爸媽指定今天先做：" + aa.title + (aa.off ? "（今天先解除）" : "（做完才能練別科）")) + "</span>"; })() +
       (function(){ var hI = window.SubSync && SubSync.hot ? SubSync.hot(kid.name, kidGrade()) : null; return hI && hI.list.length ? '<span class="dch" style="background:rgba(255,146,43,.2);border-color:#ff922b" title="最近 7 天練很多、平均 ' + hI.cfg.stars + ' 顆星以上的科目，點數只有一半，去練別科吧！">📉 ' + hI.list.map(function(c){ return c.zh + "（7 天 " + c.n + " 次、" + c.stars + "★）"; }).join("、") + "練很多了：點數 ×" + hI.x + "</span>" : ""; })() +
       '<button class="bz" id="bzBtn">⚡ 60 秒口算挑戰</button>' + (window.ChestBag ? '<button class="bz" id="bagBtn" style="background:#7048e8">🎒 寶箱背包' + (function(){ var n = bagCount(); return n ? "（" + n + "）" : ""; })() + "</button>" : "") + "</div>";
   }catch(_){}
