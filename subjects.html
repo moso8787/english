@@ -224,6 +224,17 @@
       <div class="note" id="qPtNote"></div>
     </div>
     <div class="card">
+      <h2>📥 匯入題目</h2>
+      <div class="muted">用 ChatGPT、Gemini 出題：① 選單元，按「📋 複製出題指令」② 貼到 ChatGPT／Gemini，附上大綱或試卷的照片、PDF ③ 把它回的整段貼到下面，按「🔍 檢查」④ 抽查答案沒問題，按「📥 匯入」。題目存在雲端，每台 iPad 都會同步；跟題庫重複的、格式不對的會自動略過。</div>
+      <div class="starRow" style="flex-wrap:wrap"><span style="width:auto;color:var(--ink);font-size:19px">單元</span><select id="xqUnit" style="font-size:17px;padding:4px 6px;border-radius:8px;max-width:100%"></select><button class="btn2" id="xqCopy" type="button" style="padding:4px 12px">📋 複製出題指令</button></div>
+      <textarea id="xqText" rows="8" style="width:100%;box-sizing:border-box;font-size:15px;border-radius:10px;padding:8px" placeholder='把 ChatGPT 給的整段貼在這裡，例如：XBANK["m6a-6"] = (XBANK["m6a-6"] || []).concat([ … ]);（可以一次貼好幾個單元；沒有寫 XBANK 的話就放進上面選的單元）'></textarea>
+      <button class="btn2" id="xqCheck" type="button">🔍 檢查</button>
+      <div id="xqPrev"></div>
+      <div class="note" id="xqNote"></div>
+      <h3 style="margin:14px 0 4px">已經匯入的題目</h3>
+      <div id="xqList"></div>
+    </div>
+    <div class="card">
       <h2>⭐ 學習大冒險星星獎勵</h2>
       <div class="muted">每一關、每個星等「第一次」拿到時給點數；之後升星只補還沒給過的星等。地圖關卡每次 20 題，4 顆星以上算 1 次，累積 5 次過關。</div>
       <div id="starSet"></div>
@@ -493,6 +504,23 @@
     ]
   }];
 
+  // ── 📥 匯入題目（2026-12-03 家長）──
+  // 家長把 ChatGPT／Gemini 照「出題指令」產生的題目貼進家長區，檢查格式後存成一批：
+  //   localStorage "subXQ"[批次id] = {at, unit, title, n, items:[題目陣列，格式同 subj-bank.js], del, u}
+  //   會同步（sub-sync.js 的 subXQ），每台 iPad 都抓得到；刪除用 del:1 留紀錄，別台同步後也刪掉。
+  //   載入頁面時 xqMerge() 併進 XBANK，建單元時 xbAdd 一起加（題目文字重複、主題不存在的跳過）。
+  var XQ_TYPES = {m: "選擇", t: "是非", w: "填答", f: "填空", c: "複選", o: "排序", g: "配合"};
+  var xqDone = {};
+  function xqMerge(){
+    var X = window.XBANK = window.XBANK || {}, all = store.get("subXQ", {}) || {}, add = {};
+    Object.keys(all).forEach(function(id){
+      var b = all[id]; if (!b || b.del || !b.unit || !Array.isArray(b.items)) return;
+      b.items.forEach(function(a){ var k = b.unit + "|" + JSON.stringify(a); if (xqDone[k]) return; xqDone[k] = 1; (add[b.unit] = add[b.unit] || []).push(a); });
+    });
+    Object.keys(add).forEach(function(u){ X[u] = (X[u] || []).concat(add[u]); });
+    return add;
+  }
+  xqMerge();
   // ── 數學 6 上（翰林）：題目都是依單元重點自己出的練習題，不是課本原題 ──
   // 擴充題庫（subj-bank.js 的 window.XBANK[單元id]）：["m",主題,題目,[選項],答案序號,解說]／["t",主題,題目,true|false,解說]／["w",主題,題目,答案,單位,解說]
   function xbAdd(id, c){
@@ -2543,7 +2571,7 @@
     });
   }
   function drop(id){ store.set("subAppeals", store.get("subAppeals", []).filter(function(x){ return x.id !== id; })); renderParent(); }
-  $("parentBtn").onclick = function(){ if (askPin()){ renderParent(); renderQPt(); renderStarSet(); show("parent"); } };
+  $("parentBtn").onclick = function(){ if (askPin()){ renderParent(); renderQPt(); renderStarSet(); renderXQ(); show("parent"); } };
   $("parentBack").onclick = function(){ renderHome(); show("home"); };
 
   // ── 結果與點數 ──
@@ -2739,6 +2767,178 @@
     var L = Array.isArray(saved) ? saved.map(function(e){ var d = DEF_EXAMS.filter(function(x){ return x.id === e.id; })[0]; return Object.assign({}, e, {pre: e.pre || (d ? d.pre : "m6a"), name: d && /^期[中末]考$/.test(e.name) ? d.name : e.name}); }) : [];
     DEF_EXAMS.forEach(function(d){ if (!L.some(function(e){ return e.id === d.id; })) L.push(Object.assign({}, d)); });
     return L;
+  }
+  // ── 📥 匯入題目：家長區 ──
+  function xqUnits(){ return UNITS.filter(function(u){ return /^[cmns][46]a-\d+$/.test(u.id) && u.topicName && u.bank; }); }
+  function xqUnit(id){ return xqUnits().filter(function(u){ return u.id === id; })[0] || null; }
+  function xqTopics(u){ return Object.keys(u.topicName || {}).filter(function(k){ return k !== "hw"; }); }
+  function xqPrompt(u){
+    var math = u.subject === "math";
+    return "你是台灣國小老師。請根據附件的範圍，幫我出「" + u.id + " " + u.subjName + " " + u.title + "」的練習題，給 " + u.grade + " 年級上學期的小朋友（課本：" + (u.book || "") + "）。\n\n" +
+      "這個單元只能用這些主題代號：\n" + xqTopics(u).map(function(k){ return k + "=" + u.topicName[k]; }).join("、") + "\n\n" +
+      "規則：\n1. 出 30 題，每個主題都要有，難易混合" + (math ? "，應用題至少 1/3" : "") + "。\n" +
+      "2. 依照附件的重點自己改寫題目，不要照抄原題。\n" +
+      "3. 每一題都要自己" + (math ? "算過" : "查證") + "、確認答案正確。" + (math ? "數學答案只寫數字（分數寫成 3/4，帶分數寫成 2又1/3，比寫成 3:4），單位另外放。" : "") + "\n" +
+      "4. 解說用小學生聽得懂的話" + (math ? "，應用題要一步一步寫：題目問什麼 → 已知什麼 → 怎麼列式 → 怎麼算" : "") + "。\n" +
+      "5. 只能用這幾種格式，每題一行：\n" +
+      "   選擇題 [\"m\",\"主題代號\",\"題目\",[\"選項1\",\"選項2\",\"選項3\",\"選項4\"],正確選項序號(從0開始),\"解說\"]\n" +
+      "   是非題 [\"t\",\"主題代號\",\"題目\",true,\"解說\"]（錯的寫 false）\n" +
+      (math ? "   填答題 [\"w\",\"主題代號\",\"題目\",\"答案\",\"單位\",\"解說\"]\n" : "") +
+      "   填空題 [\"f\",\"主題代號\",\"題目，空格寫（　）\",[\"可以接受的答案1\",\"答案2\"],\"解說\"]\n" +
+      "6. 字串裡不要用英文雙引號 \"，要引用請用「」。\n" +
+      "7. 最後整段只輸出一個程式碼區塊，格式如下，不要加其他說明：\n\n" +
+      "XBANK[\"" + u.id + "\"] = (XBANK[\"" + u.id + "\"] || []).concat([\n [\"m\",\"" + xqTopics(u)[0] + "\",\"題目…\",[\"…\",\"…\",\"…\",\"…\"],0,\"解說…\"],\n [\"t\",\"" + xqTopics(u)[0] + "\",\"題目…\",true,\"解說…\"]\n]);";
+  }
+  // 從 i 開始（text[i] 是 "["）找到對應的 "]"；字串裡的括號不算
+  function xqClose(s, i){
+    var d = 0, inS = false;
+    for (var j = i; j < s.length; j++){
+      var ch = s.charAt(j);
+      if (inS){ if (ch === "\\") j++; else if (ch === '"') inS = false; continue; }
+      if (ch === '"') inS = true; else if (ch === "[") d++; else if (ch === "]"){ d--; if (!d) return j; }
+    }
+    return -1;
+  }
+  // 一個陣列裡的每一題（第一層的 [ … ]）
+  function xqElems(arr){
+    var out = [], i = 1;
+    while (i < arr.length - 1){
+      var k = arr.indexOf("[", i); if (k < 0 || k >= arr.length - 1) break;
+      var e = xqClose(arr, k); if (e < 0){ out.push({raw: arr.slice(k, k + 60), bad: "括號沒有配對（少了 ]）"}); break; }
+      out.push({raw: arr.slice(k, e + 1)}); i = e + 1;
+    }
+    return out;
+  }
+  function xqParse(text, defUnit){
+    text = String(text || "").replace(/```[a-zA-Z]*/g, "");
+    var blocks = [], re = /XBANK\s*\[\s*["']([a-z]\d[a-z]-\d+)["']\s*\]\s*=/g, m, starts = [];
+    while ((m = re.exec(text))) starts.push({unit: m[1], at: re.lastIndex});
+    if (!starts.length){
+      var k0 = text.indexOf("["); if (k0 < 0) return [];
+      var t2 = text.slice(k0).trim(), inner = /^\[\s*\[/.test(t2) ? t2.slice(0, xqClose(t2, 0) + 1) : "[" + t2.replace(/;\s*$/, "") + "]";
+      return [{unit: defUnit, els: xqElems(inner)}];
+    }
+    starts.forEach(function(s){
+      var rest = text.slice(s.at), c = rest.search(/\.concat\s*\(/), from = c >= 0 && c < 80 ? rest.indexOf("(", c) + 1 : 0;
+      var k = rest.indexOf("[", from); if (k < 0) return;
+      var e = xqClose(rest, k); if (e < 0){ blocks.push({unit: s.unit, els: [{raw: rest.slice(k, k + 60), bad: "整段的括號沒有配對，可能沒有貼完整"}]}); return; }
+      blocks.push({unit: s.unit, els: xqElems(rest.slice(k, e + 1))});
+    });
+    return blocks;
+  }
+  function xqStr(x){ return typeof x === "string" && x.trim() !== ""; }
+  function xqCheck(raw, u){
+    var a;
+    try{ a = JSON.parse(raw.replace(/,\s*([\]}])/g, "$1")); }
+    catch(e){ return {err: /'/.test(raw) && !/"/.test(raw.slice(1, 4)) ? "要用英文雙引號 \" 包字串" : "格式不對（可能少了逗號、引號，或字串裡有英文雙引號）"}; }
+    if (!Array.isArray(a) || !XQ_TYPES[a[0]]) return {err: "第一格要是題型 m／t／w／f／c／o／g"};
+    var tp = a[0];
+    if (!u.topicName[a[1]] || a[1] === "hw") return {err: "主題代號「" + a[1] + "」不是這個單元的（可以用：" + xqTopics(u).join("、") + "）"};
+    if (!xqStr(a[2])) return {err: "沒有題目"};
+    if (tp === "m" || tp === "c"){
+      if (!Array.isArray(a[3]) || a[3].length < 2 || !a[3].every(function(o){ return xqStr(String(o)); })) return {err: "選項要是至少 2 個的陣列"};
+      a[3] = a[3].map(String);
+      var ix = tp === "m" ? [a[4]] : a[4];
+      if (!Array.isArray(ix) || !ix.length || !ix.every(function(n){ return n === Math.floor(n) && n >= 0 && n < a[3].length; })) return {err: "正確選項序號不對（從 0 開始，最大 " + (a[3].length - 1) + "）"};
+      if (new Set(a[3]).size !== a[3].length) return {err: "選項有重複"};
+    }
+    if (tp === "t" && typeof a[3] !== "boolean") return {err: "是非題答案要寫 true 或 false"};
+    if (tp === "w"){
+      if (u.subject !== "math") return {err: "填答題（w）只有數學可以用"};
+      a[3] = String(a[3] == null ? "" : a[3]).trim(); a[4] = String(a[4] == null ? "" : a[4]);
+      if (!parseAns(a[3])) return {err: "答案「" + a[3] + "」的寫法看不懂（例如 56.52、3/4、2又1/3、3:4）"};
+    }
+    if (tp === "f"){ if (typeof a[3] === "string") a[3] = [a[3]]; if (!Array.isArray(a[3]) || !a[3].length || !a[3].every(xqStr)) return {err: "填空題答案要是陣列，例如 [\"答案\"]"}; }
+    if (tp === "o" && (!Array.isArray(a[3]) || a[3].length < 2)) return {err: "排序題要列出照順序的項目"};
+    if (tp === "g" && (!Array.isArray(a[3]) || !a[3].every(function(p){ return Array.isArray(p) && p.length === 2; }))) return {err: "配合題要寫成 [[左,右],…]"};
+    var ei = tp === "w" ? 5 : tp === "o" || tp === "g" ? 4 : tp === "t" || tp === "f" ? 4 : 5;
+    if (!xqStr(a[ei])) return {err: "沒有解說"};
+    a.length = ei + 1;
+    return {a: a};
+  }
+  function xqShow(a){
+    var tp = a[0], h = "【" + XQ_TYPES[tp] + "】" + esc(a[2]);
+    if (tp === "m" || tp === "c"){ var ix = tp === "m" ? [a[4]] : a[4]; h += "<br>" + a[3].map(function(o, i){ return (ix.indexOf(i) >= 0 ? "✔️" : "　") + esc(o); }).join("　"); }
+    else if (tp === "t") h += "　答案：" + (a[3] ? "⭕ 對" : "❌ 錯");
+    else if (tp === "w") h += "　答案：" + esc(a[3]) + " " + esc(a[4]);
+    else if (tp === "f") h += "　答案：" + a[3].map(esc).join("／");
+    else if (tp === "o") h += "　順序：" + a[3].map(esc).join(" → ");
+    else if (tp === "g") h += "　" + a[3].map(function(p){ return esc(p[0]) + "—" + esc(p[1]); }).join("、");
+    return h + '<div class="muted" style="font-size:14px">💡 ' + esc(a[a.length - 1]) + "</div>";
+  }
+  var xqPending = [];
+  function renderXQ(){
+    var sel = $("xqUnit"), keep = sel.value;
+    sel.innerHTML = xqUnits().map(function(u){ return '<option value="' + u.id + '">' + u.id + " " + esc(u.subjName + " " + u.title) + "</option>"; }).join("");
+    if (keep) sel.value = keep;
+    var all = store.get("subXQ", {}) || {}, ids = Object.keys(all).filter(function(id){ return all[id] && !all[id].del; }).sort(function(x, y){ return (all[y].at || 0) - (all[x].at || 0); });
+    $("xqList").innerHTML = ids.length ? ids.map(function(id){
+      var b = all[id], d = new Date(b.at || 0), u = xqUnit(b.unit);
+      return '<details style="margin:6px 0;background:#faf6ef;border-radius:10px;padding:6px 10px"><summary style="font-size:17px">' + (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2) + "　" + esc(b.unit + " " + (u ? u.subjName + " " + u.title : b.title || "")) + "：<b>" + b.items.length + " 題</b></summary>" +
+        b.items.map(function(a, i){ return '<div style="border-top:1px solid #eadfce;padding:6px 0">' + (i + 1) + ". " + xqShow(a) + ' <button class="btn2" data-xqdel="' + id + "|" + i + '" style="padding:2px 10px;font-size:14px">🗑️ 刪這題</button></div>'; }).join("") +
+        '<button class="btn2" data-xqdelall="' + id + '" style="margin-top:6px">🗑️ 整批刪除</button></details>';
+    }).join("") : '<div class="muted">還沒有匯入過題目</div>';
+  }
+  function xqSave(all){ store.set("subXQ", all); syncSoon(500); }
+  $("xqCopy").onclick = function(){
+    var u = xqUnit($("xqUnit").value); if (!u) return;
+    var p = xqPrompt(u), n = $("xqNote");
+    var ok = function(){ n.textContent = "✅ 已複製「" + u.id + "」的出題指令，貼到 ChatGPT／Gemini，記得附上大綱或試卷"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(p).then(ok, function(){ $("xqText").value = p; n.textContent = "沒辦法自動複製：指令放在下面的框裡，請自己全選複製"; });
+    else { $("xqText").value = p; n.textContent = "指令放在下面的框裡，請自己全選複製"; }
+  };
+  $("xqCheck").onclick = function(){
+    var blocks = xqParse($("xqText").value, $("xqUnit").value), h = "", total = 0;
+    xqPending = [];
+    if (!blocks.length){ $("xqPrev").innerHTML = '<div class="note" style="color:#d9480f">找不到題目。請把 ChatGPT 給的整段（從 XBANK 開始到最後的 ]);）貼進來。</div>'; return; }
+    blocks.forEach(function(B){
+      var u = xqUnit(B.unit);
+      if (!u){ h += '<div class="note" style="color:#d9480f">❌ 找不到單元「' + esc(B.unit) + "」</div>"; return; }
+      var seen = {}; u.bank.forEach(function(q){ seen[q.q] = 1; });
+      var good = [], dup = 0, errs = [], tc = {};
+      B.els.forEach(function(E, i){
+        if (E.bad){ errs.push((i + 1) + "：" + E.bad); return; }
+        var r = xqCheck(E.raw, u);
+        if (r.err){ errs.push("第 " + (i + 1) + " 題：" + r.err + '　<span style="color:#888">' + esc(E.raw.slice(0, 40)) + "…</span>"); return; }
+        var key = r.a[0] === "c" ? r.a[2] + "（複選）" : r.a[0] === "g" ? r.a[2] + "（配合題）" : r.a[2];
+        if (seen[key] || seen[r.a[2]]){ dup++; return; }
+        seen[key] = 1; good.push(r.a); tc[r.a[1]] = (tc[r.a[1]] || 0) + 1;
+      });
+      total += good.length;
+      if (good.length) xqPending.push({unit: u.id, title: u.subjName + " " + u.title, items: good});
+      h += '<div style="margin:10px 0;padding:8px 12px;border-radius:10px;background:#f6f1e8"><b>' + esc(u.id + " " + u.subjName + " " + u.title) + "</b><br>" +
+        "✅ 可以匯入 <b>" + good.length + "</b> 題" + (good.length ? "（" + Object.keys(tc).map(function(k){ return u.topicName[k] + " " + tc[k]; }).join("、") + "）" : "") +
+        (dup ? "<br>⏭️ 跟題庫重複 " + dup + " 題（會略過）" : "") +
+        (errs.length ? '<div style="color:#d9480f;margin-top:4px">❌ 有問題的 ' + errs.length + " 題（不會匯入，可以請 ChatGPT 修正後再貼）：<br>" + errs.slice(0, 15).join("<br>") + (errs.length > 15 ? "<br>…" : "") + "</div>" : "") +
+        (good.length ? '<details style="margin-top:4px"><summary>👀 先看看題目（請抽查答案）</summary>' + good.map(function(a, i){ return '<div style="border-top:1px solid #eadfce;padding:6px 0">' + (i + 1) + ". " + xqShow(a) + "</div>"; }).join("") + "</details>" : "") + "</div>";
+    });
+    $("xqPrev").innerHTML = h + (total ? '<button class="btn" id="xqGo">📥 匯入 ' + total + " 題</button>" : "");
+    if (total) $("xqGo").onclick = function(){
+      var all = store.get("subXQ", {}) || {}, now = Date.now(), add = 0;
+      xqPending.forEach(function(P, i){ var id = "x" + now.toString(36) + i; all[id] = {at: now, unit: P.unit, title: P.title, n: P.items.length, items: P.items, by: "家長區"}; add += P.items.length; });
+      xqSave(all); xqLive();
+      $("xqText").value = ""; $("xqPrev").innerHTML = ""; xqPending = [];
+      $("xqNote").textContent = "✅ 匯入了 " + add + " 題，這台馬上可以考；其他 iPad 同步後就有（大約下次打開學科測驗時）";
+      renderXQ();
+    };
+  };
+  $("xqList").addEventListener("click", function(e){
+    var t = e.target, all = store.get("subXQ", {}) || {};
+    if (t.getAttribute("data-xqdelall")){
+      var id = t.getAttribute("data-xqdelall"), b = all[id]; if (!b || !confirm("整批 " + b.items.length + " 題都刪掉？")) return;
+      all[id] = {del: 1, at: b.at, unit: b.unit, title: b.title, n: 0, items: [], u: Date.now()}; xqSave(all); renderXQ();
+      $("xqNote").textContent = "已刪除（重新打開學科測驗後就不會再出這些題目）";
+    } else if (t.getAttribute("data-xqdel")){
+      var p = t.getAttribute("data-xqdel").split("|"), b2 = all[p[0]]; if (!b2 || !confirm("刪掉這一題？")) return;
+      b2.items.splice(+p[1], 1); b2.n = b2.items.length; b2.u = Date.now();
+      if (!b2.items.length) all[p[0]] = {del: 1, at: b2.at, unit: b2.unit, title: b2.title, n: 0, items: [], u: Date.now()};
+      xqSave(all); renderXQ(); $("xqNote").textContent = "已刪除（重新打開學科測驗後生效）";
+    }
+  });
+  // 別台匯入的題目同步過來：馬上加進單元題庫（刪除的要重新打開才會拿掉）
+  function xqLive(){
+    var add = xqMerge();
+    Object.keys(add).forEach(function(id){ UNITS.forEach(function(u){ if (u.id === id && u.bank) xbAdd(id, u); }); });
   }
   // 家長區：星星獎勵設定
   function renderStarSet(){
@@ -3436,6 +3636,7 @@
   // ── 學科紀錄雲端同步（sub-sync.js）──
   function syncSoon(ms){ if (window.SubSync) SubSync.soon(ms); }
   addEventListener("subsync", function(){   // 收到別台的紀錄：記憶體裡的也換成新的
+    try{ xqLive(); }catch(e){}   // 📥 別台匯入的題目
     wrongBook = store.get("subWrong", {}); stats = store.get("mathStats", {}); wrongLog = store.get("subWrongLog", {}); paidQ = store.get("subPaidQ", {}); seenLog = store.get("subSeen", {});
     starRules = Object.assign({pts:[0,0,0,1,1,1], chest:5, unitBox:"green", reviewBox:"blue"}, store.get("subStarRules", {}));
     rules = Object.assign({pass:8, qPt:{math:0.3, chi:0.1, sci:0.1, soc:0.1, eng:0.1}, donePt:2, donePtRed:1, donePtNone:1, mapQMath:10, dailyX:1.5, blitzPt:0.05, blitzCombo:0.1, blitzCap:1}, store.get("subRules", {})); rulesMig();
