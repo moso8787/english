@@ -9,6 +9,8 @@
 // 存在 localStorage "hwDone"（名字小寫），英文 App 的每日任務也讀它。機器人還沒更新（回傳沒有 hw）就不鎖。
 // 2026-12-03：作業鎖畫面加「📷 拍照檢查作業」（hw-check.js，拍聯絡簿＋作業，AI 檢查後送 LINE 給家長確認），
 //   還有「今天先做」：家長指定的單元，沒有就是系統推薦的今日挑戰科目（學校正在上的單元）。
+// 👨‍👩‍👧 我是家長（2026-12-04 家長）：每個鎖畫面都有「我是家長」，輸入家長密碼後這台 30 分鐘內所有鎖都不擋
+//   （不會解除小朋友今天的作業／指定單元），右下角顯示「家長模式 剩幾分」和「結束」。存 localStorage parentUntil。
 (function(){
   if (window.UseTime) return;
   var DEF = {on: true, from: "09:00", to: "22:30"};
@@ -108,7 +110,7 @@
     var done = !!(rec && (rec.hist || []).some(function(h){ return h && h.d === dk(); }));
     var runs = (get("subRuns", {}) || {})[nm + "|" + a.unit]; if (runs && runs.d === dk() && +runs.n > 0) done = true;
     var off = (get("assignUnlock", {}) || {})[nm] === dk();
-    return {name: nm, unit: a.unit, title: a.title || a.unit, done: done, off: off, pending: !done && !off};
+    return {name: nm, unit: a.unit, title: a.title || a.unit, done: done, off: off, parent: parentOn(), pending: !done && !off && !parentOn()};   // 家長模式：學科測驗也不限單元
   }
   function assignOff(name){ var u = get("assignUnlock", {}) || {}; u[String(name).toLowerCase()] = dk(); put("assignUnlock", u); }
   var SUBPAGE = /(subjects|math-map|stats|points)\.html/i.test(location.pathname);
@@ -126,15 +128,38 @@
     try{ Array.prototype.forEach.call(document.querySelectorAll("audio,video"), function(a){ a.pause(); }); }catch(_){}
   }
   var BTN = "margin-top:10px;font-size:16px;padding:10px 18px;border-radius:12px;border:1px solid #8aa0ff;background:transparent;color:#cfd8ff";
+  var PARENT_MIN = 30;
+  function parentOn(){ return +get("parentUntil", 0) > Date.now(); }
+  var PBTN = '<button id="useTimeParent" style="margin-top:10px;font-size:16px;padding:10px 18px;border-radius:12px;border:1px solid #ffd84d;background:rgba(255,216,77,.12);color:#ffd84d;font-weight:700">👨‍👩‍👧 我是家長</button>';
+  function bindParent(){
+    var b = document.getElementById("useTimeParent");
+    if (b) b.onclick = function(){ parentOpen(function(){ put("parentUntil", Date.now() + PARENT_MIN * 60e3); }); };
+  }
+  var badge = null, badgeT = 0;
+  function showBadge(){
+    if (!document.body) return;
+    if (!badge){
+      badge = document.createElement("div"); badge.id = "parentBadge";
+      badge.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483001;background:#ffd84d;color:#3a2a00;border-radius:14px;padding:8px 12px;font:600 14px system-ui,-apple-system,'PingFang TC',sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3);display:flex;gap:8px;align-items:center";
+      document.body.appendChild(badge);
+    }
+    var left = Math.max(1, Math.ceil((+get("parentUntil", 0) - Date.now()) / 60e3));
+    badge.innerHTML = '👨‍👩‍👧 家長模式（剩 ' + left + ' 分）<button id="parentEnd" style="font:600 13px inherit;padding:4px 10px;border-radius:10px;border:0;background:#3a2a00;color:#ffd84d">結束</button>';
+    badge.style.display = "flex";
+    document.getElementById("parentEnd").onclick = function(){ put("parentUntil", 0); check(); };
+    clearTimeout(badgeT); badgeT = setTimeout(check, 30000);
+  }
+  function hideBadge(){ if (badge) badge.style.display = "none"; }
   function show(){
     if (!document.body) return;
     base(); mode = "time";
     var bot = window.AIBot ? '<div style="color:#fff">' + AIBot.html("sad", 110) + "</div>" : '<div style="font-size:72px">🌙</div>';
     box.innerHTML = bot + '<div style="font-size:26px;font-weight:700">現在是休息時間</div>' +
       '<div style="font-size:18px;line-height:1.7;color:#cfd8ff">每天 <b style="color:#ffd84d">' + text() + "</b> 才可以使用喔。<br>早點睡，明天再來練習、拿點數！</div>" +
-      '<button id="useTimeOpen" style="' + BTN + '">🔓 家長解鎖 1 小時</button>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button id="useTimeOpen" style="' + BTN + '">🔓 家長解鎖 1 小時</button>' + PBTN + '</div>' +
       '<div id="useTimeNote" style="font-size:14px;color:#ff9aa8;min-height:20px"></div>';
     document.getElementById("useTimeOpen").onclick = function(){ parentOpen(function(){ put("useTimeUnlock", Date.now() + 3600e3); }); };
+    bindParent();
   }
   // 📋 今天先做的課程（2026-12-03 家長）：家長指定的單元優先，沒有就用系統推薦的「今日挑戰科目」（點數 ×1.5）
   //   推薦科目有學校進度（subSchool）就直接連到學校正在上的單元
@@ -184,10 +209,11 @@
       '爸媽在 LINE 打 <b style="color:#ffd84d">' + esc(cmd) + "</b> 確認後，這裡會自動打開（大約 30 秒內）。</div>" +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
       '<button id="hwRecheck" style="' + BTN + '">🔄 爸媽確認了，再檢查一次</button>' +
-      '<button id="useTimeOpen" style="' + BTN + '">🔓 家長密碼：今天直接打開</button></div>' +
+      '<button id="useTimeOpen" style="' + BTN + '">🔓 家長密碼：今天直接打開</button>' + PBTN + '</div>' +
       (others.length ? '<div style="font-size:14px;color:#9fb0e8;margin-top:6px">不是 ' + esc(b.name) + "？ " + others.map(function(r){ return '<button data-kid="' + esc(r.id) + '" style="font-size:14px;padding:6px 12px;border-radius:10px;border:1px solid #556;background:transparent;color:#cfd8ff;margin:2px">我是 ' + esc(r.name) + "</button>"; }).join("") + "</div>" : "") +
       '<div id="useTimeNote" style="font-size:14px;color:#ff9aa8;min-height:20px"></div>';
     document.getElementById("useTimeOpen").onclick = function(){ parentOpen(function(){ var u = get("hwUnlock", {}) || {}; u[b.name.toLowerCase()] = dk(); put("hwUnlock", u); }); };
+    bindParent();
     document.getElementById("hwPhoto").onclick = function(){ loadHwCheck(function(){ HWCheck.open(b.name); }); };
     document.getElementById("hwRecheck").onclick = function(){
       var n = document.getElementById("useTimeNote"); n.style.color = "#cfd8ff"; n.textContent = "檢查中…";
@@ -210,9 +236,10 @@
       '<div style="background:rgba(255,255,255,.1);border-radius:16px;padding:14px 24px;font-size:22px">📌 <b style="color:#ffd84d">' + esc(a.title) + "</b><div style=\"font-size:16px;color:#cfd8ff;margin-top:6px\">整個單元的測驗做完一次，就可以練其他科目了</div></div>" +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
       '<a id="asgGo" href="subjects.html?unit=' + encodeURIComponent(a.unit) + (rid ? "&kid=" + encodeURIComponent(rid) : "") + '" style="font-size:20px;padding:12px 24px;border-radius:14px;background:#2f9e44;color:#fff;text-decoration:none;font-weight:700">🚀 現在去做</a>' +
-      '<button id="useTimeOpen" style="' + BTN + '">🔓 家長密碼：今天先不用</button></div>' +
+      '<button id="useTimeOpen" style="' + BTN + '">🔓 家長密碼：今天先不用</button>' + PBTN + '</div>' +
       '<div id="useTimeNote" style="font-size:14px;color:#ff9aa8;min-height:20px"></div>';
     document.getElementById("useTimeOpen").onclick = function(){ parentOpen(function(){ assignOff(a.name); }); };
+    bindParent();
   }
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
   function hide(){ if (box) box.style.display = "none"; mode = ""; try{ window.HWCheck && document.getElementById("hwcBox") && document.getElementById("hwcBox").style.display !== "none" && HWCheck.close(); }catch(_){} }
@@ -230,6 +257,8 @@
     });
   }
   function check(){
+    if (parentOn()){ hide(); showBadge(); return; }
+    hideBadge();
     if (!allowed() && !unlocked()) return show();
     var b = hwBlock();
     if (b) return showHw(b);
@@ -244,7 +273,7 @@
     if (need || age > 300e3 || get("hwServer", null) === null) hwFetch(!!need && age > 25000).then(check); else check();
   }
   window.UseTime = {allowed: allowed, cfg: cfg, text: text, check: check, DEF: DEF,
-    HW_DEF: HW_DEF, assign: assign, assignOff: assignOff, hwCfg: hwCfg, hwNeed: hwNeed, hwDone: hwDone, hwLeft: hwLeft, hwSave: hwSave, hwFetch: hwFetch, dayKey: dk};
+    HW_DEF: HW_DEF, parentOn: parentOn, assign: assign, assignOff: assignOff, hwCfg: hwCfg, hwNeed: hwNeed, hwDone: hwDone, hwLeft: hwLeft, hwSave: hwSave, hwFetch: hwFetch, dayKey: dk};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tick); else tick();
   setInterval(tick, 30000);
   var lastKid = "";
@@ -255,5 +284,5 @@
   }, 3000);
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) tick(); });
   window.addEventListener("subsync", function(){ check(); });   // 學科紀錄同步回來（指定單元、做完了沒）
-  window.addEventListener("storage", function(e){ if (/^(ptRules|useTimeUnlock|hwDone|hwUnlock|reader|subRules|subMap|subRuns|assignUnlock)$/.test(e.key || "")) check(); });
+  window.addEventListener("storage", function(e){ if (/^(ptRules|useTimeUnlock|hwDone|hwUnlock|reader|subRules|subMap|subRuns|assignUnlock|parentUntil)$/.test(e.key || "")) check(); });
 })();
