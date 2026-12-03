@@ -393,7 +393,7 @@
       try{ p[decodeURIComponent(i < 0 ? kv : kv.slice(0, i))] = i < 0 ? "" : decodeURIComponent(kv.slice(i + 1).replace(/\+/g, " ")); }catch(e){}
     });
     var back = /^[\w.\-]+\.html$/.test(p.back || "") ? p.back : "";
-    return {unit: p.unit || "", scope: p.scope || "all", kid: p.kid || "", back: back, blitz: p.blitz != null};
+    return {unit: p.unit || "", scope: p.scope || "all", kid: p.kid || "", back: back, blitz: p.blitz != null, parent: p.parent != null};
   })();
   // 題目裡的 3/4、1又3/4 顯示成上下排的分數
   function frac(n, d){ return '<span class="fr"><span>' + n + '</span><span>' + d + '</span></span>'; }
@@ -3024,7 +3024,7 @@
     rules = Object.assign({}, rules, {assign: asg});
     store.set("subRules", rules); syncSoon(500);
     var ks = Object.keys(asg);
-    $("asgNote").textContent = ks.length ? "✅ 已儲存：" + ks.map(function(k){ var r = readers.filter(function(x){ return nameKey(x.name) === k; })[0]; return (r ? r.name : k) + " 先做 " + asg[k].title; }).join("；") : "✅ 已儲存：今天沒有指定";
+    $("asgNote").innerHTML = esc(ks.length ? "✅ 已儲存：" + ks.map(function(k){ var r = readers.filter(function(x){ return nameKey(x.name) === k; })[0]; return (r ? r.name : k) + " 先做 " + asg[k].title; }).join("；") : "✅ 已儲存：今天沒有指定") + (MAP.parent && MAP.back ? ' <a href="' + esc(MAP.back) + '" style="font-weight:800">🗺️ 回學習大冒險</a>' : "");
   };
   $("qPtSave").onclick = function(){
     var q = {};
@@ -3707,6 +3707,7 @@
   var mapUnit = MAP.unit && UNITS.filter(function(u){ return u.id === MAP.unit; })[0];
   if (mapUnit){ cur.unit = mapUnit; cur.scope = MAP.scope; renderUnit(); }
   else if (MAP.blitz) blitzOpen();
+  else if (MAP.parent) setTimeout(function(){ $("parentBtn").click(); }, 300);   // 地圖右上「📌 指定今天先做」按鈕直接開家長區（2026-12-04）
 })();
 </script>
 </body>
