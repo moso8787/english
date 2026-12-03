@@ -190,6 +190,13 @@
 
   <!-- 家長區 -->
   <div id="parent" class="hide">
+    <div class="card" style="background:#fff8db;border:3px solid #ffd43b">
+      <h2>📌 今天指定先做的單元</h2>
+      <div class="muted">指定後，小朋友今天要先把那個單元整個測驗做完一次，才能考其他單元、玩 60 秒口算、用英文 App。只限今天，明天自動取消。選好後按下面的「📌 儲存指定」才會生效。</div>
+      <div id="qpAsg" style="display:flex;flex-wrap:wrap;margin-top:6px"></div>
+      <button class="btn" id="asgSave" style="margin-top:8px">📌 儲存指定</button>
+      <div class="note" id="asgNote"></div>
+    </div>
     <div class="card">
       <h2>🙋 小朋友的申訴</h2>
       <div class="muted">小朋友覺得 AI 看錯算式時會送到這裡。看原圖決定要不要補分。</div>
@@ -209,8 +216,6 @@
       <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">📉 練很多的科目點數</span><label style="display:inline-flex;align-items:center;gap:4px;font-size:17px"><input type="checkbox" id="qpHotOn">開啟</label>×<input type="number" min="0" max="1" step="0.1" id="qpHotX"> 倍</div>
       <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">　條件：最近 7 天至少</span><input type="number" min="1" max="50" step="1" id="qpHotMin"> 次，是其他科平均的<input type="number" min="1" max="10" step="0.5" id="qpHotRatio"> 倍以上，平均<input type="number" min="0" max="5" step="0.5" id="qpHotStars"> 顆星以上</div>
       <div class="muted">符合條件的科目，考試前會跳出提醒，建議去練比較少練的科目；那一科的每題點數、做完獎勵、地圖星星獎勵都乘上這個倍數（寶箱、簽到不影響）。</div>
-      <div class="starRow" style="flex-wrap:wrap"><span style="width:auto;color:var(--ink);font-size:19px">📌 今天指定先做</span><span id="qpAsg"></span></div>
-      <div class="muted">指定後，小朋友今天要先把那個單元整個測驗做完一次，才能考其他單元、玩 60 秒口算、用英文 App。只限今天，明天自動取消。按「儲存」才會生效。</div>
       <div class="starRow"><span style="width:auto;color:var(--ink);font-size:19px">🔊 AI 老師講解語速</span><input type="number" min="0.5" max="2" step="0.1" id="qpTtsRate"> 倍
         <select id="qpTtsVoice" style="font-size:17px;padding:4px 6px;border-radius:8px"><option value="zh-TW-HsiaoChenNeural">曉臻（女聲）</option><option value="zh-TW-HsiaoYuNeural">曉雨（女聲）</option><option value="zh-TW-YunJheNeural">雲哲（男聲）</option></select>
         <button class="btn2" id="qpTtsTry" type="button" style="padding:4px 12px">▶ 試聽</button></div>
@@ -2996,7 +3001,7 @@
     $("qpDone").value = donePt(); $("qpDoneRed").value = donePt("r"); $("qpDoneNone").value = donePt("none");
     $("qpMathQ").value = Math.round(rnum("mapQMath", 10, 5, 20)); $("qpDailyX").value = rnum("dailyX", 1.5, 1, 5);
     $("qpBlitz").value = rnum("blitzPt", 0.05, 0, 5); $("qpBlitzCombo").value = rnum("blitzCombo", 0.1, 0, 5); $("qpBlitzCap").value = rnum("blitzCap", 1, 0, 100);
-    $("qPtNote").textContent = "";
+    $("qPtNote").textContent = ""; $("asgNote").textContent = "";
     var hc = (window.SubSync && SubSync.hot) ? SubSync.hot("", 6).cfg : {on: true, x: 0.5, stars: 4, min: 5, ratio: 2};
     $("qpHotOn").checked = hc.on; $("qpHotX").value = hc.x; $("qpHotMin").value = hc.min; $("qpHotRatio").value = hc.ratio; $("qpHotStars").value = hc.stars;
     var tc = ttsCfg(); $("qpTtsRate").value = tc.rate; $("qpTtsVoice").value = tc.voice;
@@ -3009,6 +3014,18 @@
     var hk = handKids();
     $("qpHandKids").innerHTML = readers.filter(function(r){ return gradeOf(r); }).map(function(r){ return '<label style="display:inline-flex;align-items:center;gap:4px;font-size:18px;margin-right:12px"><input type="checkbox" class="qpHand" value="' + esc(r.id) + '"' + (hk.indexOf(r.id) >= 0 ? " checked" : "") + ">" + esc(r.name) + "</label>"; }).join("");
   }
+  // 📌 指定單元自己一個儲存鈕（2026-12-03 家長：放家長區最上面）
+  function asgRead(){ var asg = {}; Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(x){
+      var u = UNITS.filter(function(z){ return z.id === x.value; })[0];
+      if (u) asg[x.getAttribute("data-kid")] = {d: today(), unit: u.id, title: u.subjName + "「" + u.title + "」", t: Date.now()};
+    }); return asg; }
+  $("asgSave").onclick = function(){
+    var asg = asgRead();
+    rules = Object.assign({}, rules, {assign: asg});
+    store.set("subRules", rules); syncSoon(500);
+    var ks = Object.keys(asg);
+    $("asgNote").textContent = ks.length ? "✅ 已儲存：" + ks.map(function(k){ var r = readers.filter(function(x){ return nameKey(x.name) === k; })[0]; return (r ? r.name : k) + " 先做 " + asg[k].title; }).join("；") : "✅ 已儲存：今天沒有指定";
+  };
   $("qPtSave").onclick = function(){
     var q = {};
     Object.keys(SUBJ_ZH).forEach(function(k){ var v = Math.max(0, Math.round((+$("qp_" + k).value || 0) * 100) / 100); q[k] = v; });
@@ -3018,11 +3035,7 @@
     rules = Object.assign({}, rules, {qPt: q, donePt: dn, donePtRed: dr, donePtNone: dz, mapQMath: Math.round(num("qpMathQ", 5, 20, 10)), dailyX: num("qpDailyX", 1, 5, 1.5), blitzPt: num("qpBlitz", 0, 5, 0.05), blitzCombo: num("qpBlitzCombo", 0, 5, 0.1), blitzCap: num("qpBlitzCap", 0, 100, 1)}); delete rules.passPt; delete rules.fullPt;
     rules.hot = {on: $("qpHotOn").checked, x: num("qpHotX", 0, 1, 0.5), min: Math.round(num("qpHotMin", 1, 50, 5)), ratio: num("qpHotRatio", 1, 10, 2), stars: num("qpHotStars", 0, 5, 4)};
     rules.tts = {rate: num("qpTtsRate", 0.5, 2, 1.2), voice: $("qpTtsVoice").value};
-    var asg = {}; Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(x){
-      var u = UNITS.filter(function(z){ return z.id === x.value; })[0];
-      if (u) asg[x.getAttribute("data-kid")] = {d: today(), unit: u.id, title: u.subjName + "「" + u.title + "」", t: Date.now()};
-    });
-    rules.assign = asg;
+    rules.assign = asgRead();
     rules.hand = Array.prototype.filter.call(document.querySelectorAll(".qpHand"), function(x){ return x.checked; }).map(function(x){ return x.value; });
     store.set("subRules", rules); syncSoon(500);
     $("qPtNote").textContent = (rules.hot.on ? "📉 練很多的科目 ×" + rules.hot.x + "（7 天 ≥ " + rules.hot.min + " 次、其他科 " + rules.hot.ratio + " 倍、平均 " + rules.hot.stars + " 星）；" : "📉 練很多的科目減點：關閉；") + "✍️ 手寫：" + (rules.hand.length ? rules.hand.join("、") : "沒有人") + "；" + "✅ 已儲存：" + Object.keys(q).map(function(k){ return SUBJ_ZH[k] + " " + q[k]; }).join("、") + "；做完測驗 黃心 " + dn + "／紅心 " + dr + "／沒拿到心 " + dz + " 點；數學每次 " + rules.mapQMath + " 題；今日挑戰 ×" + rules.dailyX + "；口算每題 " + rules.blitzPt + "、連擊 " + rules.blitzCombo + "、每天最多 " + rules.blitzCap + " 點";
