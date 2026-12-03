@@ -539,7 +539,7 @@
         a[0] === "g" ? {t: a[1], type: "match", q: a[2] + "（配合題）", pairs: a[3], ans: a[3].map(function(p){ return p[0] + "—" + p[1]; }).join("、"), exp: a[4]} :   // 配合題：["g",主題,題目,[[左,右],…],解說]
         a[0] === "h" ? handQ(a) :   // ✍️ 手寫題：["h",主題,方式,題目資料,答案,解說]，方式 zy 看注音寫國字／py 寫注音／rad 寫部首／ci 造詞／en 看中文寫英文單字／ens 英文造句
         a[0] === "d" ? {t: a[1], type: "draw", q: a[2], rubric: a[3], ans: a[4] || "", exp: a[5] || "", sayZh: a[6] || ""} : null;   // 畫圖題：["d",主題,題目,AI 批改標準,參考答案,解說,(聽寫要唸的中文)]   // 英語聽力：["l",主題,要唸的英文,題目,[選項],答案序號,解說]   // 造句：["s",主題,詞語,例句,詞義提示]
-      var fg = a[0] === "t" ? a[5] : a[6];
+      var fg = a[0] === "t" || a[0] === "f" ? a[5] : a[6];   // 填空題（f）的圖放在解說後面那一格（2026-12-03）
       if (typeof fg === "string" && fg.charAt(0) === "@") fg = (window.XFIG || {})[fg.slice(1)];   // 共用的圖放在 XFIG（subj-fig.js）
       if (q && fg) q.fig = typeof fg === "string" ? {svg: fg} : fg;   // 看圖題：最後多一格圖（SVG 字串）
       if (q && !seen[q.q] && (!c.topicName || c.topicName[q.t])){ seen[q.q] = 1; c.bank.push(q); }
@@ -2788,6 +2788,10 @@
       (math ? "   填答題 [\"w\",\"主題代號\",\"題目\",\"答案\",\"單位\",\"解說\"]\n" : "") +
       "   填空題 [\"f\",\"主題代號\",\"題目，空格寫（　）\",[\"可以接受的答案1\",\"答案2\"],\"解說\"]\n" +
       "6. 字串裡不要用英文雙引號 \"，要引用請用「」。\n" +
+      (math || u.subject === "sci" ? "6-1. 需要看圖的題目（例如圖形、放大縮小圖、圓、角度、統計圖、實驗裝置），在這一題最後多加一格 SVG 圖：\n" +
+        "   例如 [\"f\",\"主題\",\"題目\",[\"答案\"],\"解說\",\"<svg width='300' height='180' viewBox='0 0 300 180' xmlns='http://www.w3.org/2000/svg'>…</svg>\"]\n" +
+        "   SVG 規定：寬不超過 340；屬性一律用單引號 '；只用 line、polygon、polyline、rect、circle、path、text；線用黑色或深灰、字 14px 以上；不要用圖片、連結、script。\n" +
+        "   圖要自己重新畫、數字可以改，不要照抄考卷的圖；一題有好幾個小題時，拆成好幾題，每題都附同一張圖。\n" : "") +
       "7. 最後整段只輸出一個程式碼區塊，格式如下，不要加其他說明：\n\n" +
       "XBANK[\"" + u.id + "\"] = (XBANK[\"" + u.id + "\"] || []).concat([\n [\"m\",\"" + xqTopics(u)[0] + "\",\"題目…\",[\"…\",\"…\",\"…\",\"…\"],0,\"解說…\"],\n [\"t\",\"" + xqTopics(u)[0] + "\",\"題目…\",true,\"解說…\"]\n]);";
   }
@@ -2828,6 +2832,13 @@
     });
     return blocks;
   }
+  // 題目附的圖（ChatGPT 畫的 SVG）：拿掉 script、事件、外部連結，寬度不超過螢幕
+  function xqSvg(x){
+    x = String(x || "").trim(); if (!/^<svg[\s>]/i.test(x) || !/<\/svg>\s*$/i.test(x) || x.length > 30000) return "";
+    x = x.replace(/<(script|foreignObject|iframe|image|use|a)\b[\s\S]*?(<\/\1>|\/>)/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/(href|src)\s*=\s*("[^"]*"|'[^']*')/gi, "").replace(/javascript:/gi, "");
+    if (!/style=/.test(x.slice(0, x.indexOf(">")))) x = x.replace(/^<svg/i, "<svg style='max-width:100%;height:auto;font-family:system-ui,sans-serif'");
+    return x;
+  }
   function xqStr(x){ return typeof x === "string" && x.trim() !== ""; }
   function xqCheck(raw, u){
     var a;
@@ -2855,7 +2866,13 @@
     if (tp === "g" && (!Array.isArray(a[3]) || !a[3].every(function(p){ return Array.isArray(p) && p.length === 2; }))) return {err: "配合題要寫成 [[左,右],…]"};
     var ei = tp === "w" ? 5 : tp === "o" || tp === "g" ? 4 : tp === "t" || tp === "f" ? 4 : 5;
     if (!xqStr(a[ei])) return {err: "沒有解說"};
+    var fig = a[ei + 1];
     a.length = ei + 1;
+    if (fig != null && fig !== ""){
+      if (!/^(m|t|w|f)$/.test(tp)) return {err: "只有選擇、是非、填答、填空題可以附圖"};
+      fig = xqSvg(fig); if (!fig) return {err: "圖要是 <svg …>…</svg>"};
+      a.push(fig);
+    }
     return {a: a};
   }
   function xqShow(a){
@@ -2866,7 +2883,8 @@
     else if (tp === "f") h += "　答案：" + a[3].map(esc).join("／");
     else if (tp === "o") h += "　順序：" + a[3].map(esc).join(" → ");
     else if (tp === "g") h += "　" + a[3].map(function(p){ return esc(p[0]) + "—" + esc(p[1]); }).join("、");
-    return h + '<div class="muted" style="font-size:14px">💡 ' + esc(a[a.length - 1]) + "</div>";
+    var hasFig = typeof a[a.length - 1] === "string" && /^<svg/i.test(a[a.length - 1]), ex = a[a.length - (hasFig ? 2 : 1)];
+    return (hasFig ? '<div style="max-width:360px;background:#fff;border-radius:8px;padding:4px;margin:4px 0">' + a[a.length - 1] + "</div>" : "") + h + '<div class="muted" style="font-size:14px">💡 ' + esc(ex) + "</div>";
   }
   var xqPending = [];
   function renderXQ(){
