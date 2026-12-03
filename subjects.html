@@ -373,6 +373,8 @@
     get: function(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
     set: function(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
   };
+  // 頭像：英文 App 可以換成照片（data:image…），照片要用 <img> 顯示，不能當文字（2026-12-03 修正）
+  function avHtml(r){ var a = String((r && r.avatar) || "🙂"); return /^(data:image\/|https?:)/.test(a) ? '<img src="' + esc(a) + '" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle">' : esc(a); }
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
   function shuffle(a){ a = a.slice(); for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function today(){ var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
@@ -1481,7 +1483,7 @@
     kids.forEach(function(r){
       var b = document.createElement("button");
       b.className = "kid" + (r.id === cur.kid ? " on" : "");
-      b.textContent = (r.avatar || "🙂") + " " + r.name + "（" + gradeOf(r) + " 年級）";
+      b.innerHTML = avHtml(r) + " " + esc(r.name + "（" + gradeOf(r) + " 年級）");
       b.onclick = function(){ cur.kid = r.id; store.set("reader", r.id); renderHome(); };   // 跟英文口說練習、地圖同一個人
       box.appendChild(b);
     });
@@ -3494,7 +3496,7 @@
     var box = $("stKids"); box.innerHTML = "";
     readers.filter(function(r){ return gradeOf(r) === 6; }).forEach(function(r){
       var b = document.createElement("button"); b.className = "kid" + (r.id === cur.kid ? " on" : "");
-      b.textContent = (r.avatar || "🙂") + " " + r.name;
+      b.innerHTML = avHtml(r) + " " + esc(r.name);
       b.onclick = function(){ cur.kid = r.id; renderStats(); };
       box.appendChild(b);
     });
