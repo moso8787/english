@@ -226,7 +226,7 @@
     <div class="card">
       <h2>📥 匯入題目</h2>
       <div class="muted">用 ChatGPT、Gemini 出題：① 選單元，按「📋 複製出題指令」② 貼到 ChatGPT／Gemini，附上大綱或試卷的照片、PDF ③ 把它回的整段貼到下面，按「🔍 檢查」④ 抽查答案沒問題，按「📥 匯入」。題目存在雲端，每台 iPad 都會同步；跟題庫重複的、格式不對的會自動略過。</div>
-      <div class="starRow" style="flex-wrap:wrap"><span style="width:auto;color:var(--ink);font-size:19px">單元</span><select id="xqUnit" style="font-size:17px;padding:4px 6px;border-radius:8px;max-width:100%"></select><button class="btn2" id="xqCopy" type="button" style="padding:4px 12px">📋 複製出題指令</button></div>
+      <div class="starRow" style="flex-wrap:wrap"><span style="width:auto;color:var(--ink);font-size:19px">單元</span><select id="xqUnit" style="font-size:17px;padding:4px 6px;border-radius:8px;max-width:100%"></select><button class="btn2" id="xqCopy" type="button" style="padding:4px 12px">📋 這個單元的出題指令</button><button class="btn2" id="xqCopyAll" type="button" style="padding:4px 12px">📋 期中／期末考（這一科好幾個單元）</button></div>
       <textarea id="xqText" rows="8" style="width:100%;box-sizing:border-box;font-size:15px;border-radius:10px;padding:8px" placeholder='把 ChatGPT 給的整段貼在這裡，例如：XBANK["m6a-6"] = (XBANK["m6a-6"] || []).concat([ … ]);（可以一次貼好幾個單元；沒有寫 XBANK 的話就放進上面選的單元）'></textarea>
       <button class="btn2" id="xqCheck" type="button">🔍 檢查</button>
       <div id="xqPrev"></div>
@@ -2774,11 +2774,17 @@
   function xqUnits(){ return UNITS.filter(function(u){ return /^[cmns][46]a-\d+$/.test(u.id) && u.topicName && u.bank; }); }
   function xqUnit(id){ return xqUnits().filter(function(u){ return u.id === id; })[0] || null; }
   function xqTopics(u){ return Object.keys(u.topicName || {}).filter(function(k){ return k !== "hw"; }); }
-  function xqPrompt(u){
-    var math = u.subject === "math";
-    return "你是台灣國小老師。請根據附件的範圍，幫我出「" + u.id + " " + u.subjName + " " + u.title + "」的練習題，給 " + u.grade + " 年級上學期的小朋友（課本：" + (u.book || "") + "）。\n\n" +
-      "這個單元只能用這些主題代號：\n" + xqTopics(u).map(function(k){ return k + "=" + u.topicName[k]; }).join("、") + "\n\n" +
-      "規則：\n1. 出 30 題，每個主題都要有，難易混合" + (math ? "，應用題至少 1/3" : "") + "。\n" +
+  function xqPrompt(u, multi){
+    var math = u.subject === "math", us = multi ? xqUnits().filter(function(x){ return x.subject === u.subject && x.grade === u.grade; }) : [u];
+    var head = multi
+      ? "你是台灣國小老師。附件是「" + u.subjName + "」的考試範圍（可能是期中考、期末考或總複習，包含好幾個單元），給 " + u.grade + " 年級上學期的小朋友（課本：" + (u.book || "") + "）。\n" +
+        "請先看附件的範圍包含下面哪幾個單元，只出範圍內的單元，每個範圍內的單元出 20 題，並把每一題放到它所屬的單元。\n\n" +
+        "各單元的單元代號和可以用的主題代號（每題的主題代號一定要用它所屬單元的）：\n" + us.map(function(x){ return "・" + x.id + " " + x.title + "：" + xqTopics(x).map(function(k){ return k + "=" + x.topicName[k]; }).join("、"); }).join("\n") + "\n\n" +
+        "規則：\n1. 每個單元的每個主題都要有，難易混合" + (math ? "，應用題至少 1/3" : "") + "。\n"
+      : "你是台灣國小老師。請根據附件的範圍，幫我出「" + u.id + " " + u.subjName + " " + u.title + "」的練習題，給 " + u.grade + " 年級上學期的小朋友（課本：" + (u.book || "") + "）。\n\n" +
+        "這個單元只能用這些主題代號：\n" + xqTopics(u).map(function(k){ return k + "=" + u.topicName[k]; }).join("、") + "\n\n" +
+        "規則：\n1. 出 30 題，每個主題都要有，難易混合" + (math ? "，應用題至少 1/3" : "") + "。\n";
+    return head +
       "2. 依照附件的重點自己改寫題目，不要照抄原題。\n" +
       "3. 每一題都要自己" + (math ? "算過" : "查證") + "、確認答案正確。" + (math ? "數學答案只寫數字（分數寫成 3/4，帶分數寫成 2又1/3，比寫成 3:4），單位另外放。" : "") + "\n" +
       "4. 解說用小學生聽得懂的話" + (math ? "，應用題要一步一步寫：題目問什麼 → 已知什麼 → 怎麼列式 → 怎麼算" : "") + "。\n" +
@@ -2792,8 +2798,8 @@
         "   例如 [\"f\",\"主題\",\"題目\",[\"答案\"],\"解說\",\"<svg width='300' height='180' viewBox='0 0 300 180' xmlns='http://www.w3.org/2000/svg'>…</svg>\"]\n" +
         "   SVG 規定：寬不超過 340；屬性一律用單引號 '；只用 line、polygon、polyline、rect、circle、path、text；線用黑色或深灰、字 14px 以上；不要用圖片、連結、script。\n" +
         "   圖要自己重新畫、數字可以改，不要照抄考卷的圖；一題有好幾個小題時，拆成好幾題，每題都附同一張圖。\n" : "") +
-      "7. 最後整段只輸出一個程式碼區塊，格式如下，不要加其他說明：\n\n" +
-      "XBANK[\"" + u.id + "\"] = (XBANK[\"" + u.id + "\"] || []).concat([\n [\"m\",\"" + xqTopics(u)[0] + "\",\"題目…\",[\"…\",\"…\",\"…\",\"…\"],0,\"解說…\"],\n [\"t\",\"" + xqTopics(u)[0] + "\",\"題目…\",true,\"解說…\"]\n]);";
+      (multi ? "7. 最後整段只輸出一個程式碼區塊，每個單元一段，格式如下，不要加其他說明（題目太多一次寫不完，就先寫完幾個單元，我說「繼續」再寫下一個單元）：\n\n" : "7. 最後整段只輸出一個程式碼區塊，格式如下，不要加其他說明：\n\n") +
+      us.slice(0, multi ? 2 : 1).map(function(x){ return "XBANK[\"" + x.id + "\"] = (XBANK[\"" + x.id + "\"] || []).concat([\n [\"m\",\"" + xqTopics(x)[0] + "\",\"題目…\",[\"…\",\"…\",\"…\",\"…\"],0,\"解說…\"],\n [\"t\",\"" + xqTopics(x)[0] + "\",\"題目…\",true,\"解說…\"]\n]);"; }).join("\n");
   }
   // 從 i 開始（text[i] 是 "["）找到對應的 "]"；字串裡的括號不算
   function xqClose(s, i){
@@ -2900,13 +2906,15 @@
     }).join("") : '<div class="muted">還沒有匯入過題目</div>';
   }
   function xqSave(all){ store.set("subXQ", all); syncSoon(500); }
-  $("xqCopy").onclick = function(){
+  $("xqCopy").onclick = function(){ xqCopy(false); };
+  $("xqCopyAll").onclick = function(){ xqCopy(true); };
+  function xqCopy(multi){
     var u = xqUnit($("xqUnit").value); if (!u) return;
-    var p = xqPrompt(u), n = $("xqNote");
-    var ok = function(){ n.textContent = "✅ 已複製「" + u.id + "」的出題指令，貼到 ChatGPT／Gemini，記得附上大綱或試卷"; };
+    var p = xqPrompt(u, multi), n = $("xqNote");
+    var ok = function(){ n.textContent = "✅ 已複製" + (multi ? "「" + u.subjName + " 整本（期中、期末考範圍）」" : "「" + u.id + "」") + "的出題指令，貼到 ChatGPT／Gemini，記得附上大綱或試卷"; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(p).then(ok, function(){ $("xqText").value = p; n.textContent = "沒辦法自動複製：指令放在下面的框裡，請自己全選複製"; });
     else { $("xqText").value = p; n.textContent = "指令放在下面的框裡，請自己全選複製"; }
-  };
+  }
   $("xqCheck").onclick = function(){
     var blocks = xqParse($("xqText").value, $("xqUnit").value), h = "", total = 0;
     xqPending = [];
