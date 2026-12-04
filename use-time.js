@@ -11,6 +11,8 @@
 //   還有「今天先做」：家長指定的單元，沒有就是系統推薦的今日挑戰科目（學校正在上的單元）。
 // 👨‍👩‍👧 我是家長（2026-12-04 家長）：每個鎖畫面都有「我是家長」，輸入家長密碼後這台 30 分鐘內所有鎖都不擋
 //   （不會解除小朋友今天的作業／指定單元），右下角顯示「家長模式 剩幾分」和「結束」。存 localStorage parentUntil。
+// 2026-12-05 家長：一早自己要用一直被鎖 → 輸入密碼後可以選 30 分／2 小時／到今天結束／「💻 這台是家長的（一直不鎖）」。
+//   最後一個存 localStorage parentDevice = true（只有這台），要按右下角「結束」才會恢復上鎖。
 (function(){
   if (window.UseTime) return;
   var DEF = {on: true, from: "09:00", to: "22:30"};
@@ -129,11 +131,26 @@
   }
   var BTN = "margin-top:10px;font-size:16px;padding:10px 18px;border-radius:12px;border:1px solid #8aa0ff;background:transparent;color:#cfd8ff";
   var PARENT_MIN = 30;
-  function parentOn(){ return +get("parentUntil", 0) > Date.now(); }
+  function parentDev(){ return get("parentDevice", false) === true; }
+  function parentOn(){ return parentDev() || +get("parentUntil", 0) > Date.now(); }
   var PBTN = '<button id="useTimeParent" style="margin-top:10px;font-size:16px;padding:10px 18px;border-radius:12px;border:1px solid #ffd84d;background:rgba(255,216,77,.12);color:#ffd84d;font-weight:700">👨‍👩‍👧 我是家長</button>';
   function bindParent(){
     var b = document.getElementById("useTimeParent");
-    if (b) b.onclick = function(){ parentOpen(function(){ put("parentUntil", Date.now() + PARENT_MIN * 60e3); }); };
+    if (b) b.onclick = function(){ parentOpen(pickTime, true); };
+  }
+  // 輸完密碼：選家長模式要多久
+  var picking = 0;
+  function pickTime(){
+    picking = Date.now(); var end = new Date(); end.setHours(23, 59, 59, 0);
+    var opts = [["30 分鐘", Date.now() + PARENT_MIN * 60e3], ["2 小時", Date.now() + 120 * 60e3], ["到今天結束", +end], ["💻 這台是家長的（一直不鎖）", "dev"]];
+    box.innerHTML = '<div style="font-size:24px;font-weight:700">👨‍👩‍👧 家長模式要多久？</div>' +
+      '<div style="display:flex;flex-direction:column;gap:10px;min-width:260px">' + opts.map(function(o, i){ return '<button data-i="' + i + '" class="ptPick" style="font-size:18px;padding:12px 18px;border-radius:12px;border:1px solid #ffd84d;background:rgba(255,216,77,' + (i === 3 ? ".3" : ".12") + ');color:#ffd84d;font-weight:700">' + o[0] + '</button>'; }).join("") + '</div>' +
+      '<div style="font-size:14px;color:#cfd8ff;line-height:1.6;max-width:420px">「這台是家長的」適合爸媽自己的電腦／手機：這台以後都不上鎖，要上鎖時按右下角「結束」。<br>小朋友今天的作業、指定單元還是要做。</div>' +
+      '<button id="ptPickCancel" style="' + BTN + '">取消</button>';
+    Array.prototype.forEach.call(box.querySelectorAll(".ptPick"), function(bt){
+      bt.onclick = function(){ var v = opts[+bt.getAttribute("data-i")][1]; picking = 0; if (v === "dev") put("parentDevice", true); else put("parentUntil", v); check(); };
+    });
+    document.getElementById("ptPickCancel").onclick = function(){ picking = 0; check(); };
   }
   var badge = null, badgeT = 0;
   function showBadge(){
@@ -144,9 +161,13 @@
       document.body.appendChild(badge);
     }
     var left = Math.max(1, Math.ceil((+get("parentUntil", 0) - Date.now()) / 60e3));
-    badge.innerHTML = '👨‍👩‍👧 家長模式（剩 ' + left + ' 分）<button id="parentEnd" style="font:600 13px inherit;padding:4px 10px;border-radius:10px;border:0;background:#3a2a00;color:#ffd84d">結束</button>';
+    var lt = parentDev() ? "家長的裝置" : left > 90 ? "家長模式（剩 " + Math.floor(left / 60) + " 小時 " + (left % 60) + " 分）" : "家長模式（剩 " + left + " 分）";
+    badge.innerHTML = '👨‍👩‍👧 ' + lt + '<button id="parentEnd" style="font:600 13px inherit;padding:4px 10px;border-radius:10px;border:0;background:#3a2a00;color:#ffd84d">結束</button>';
     badge.style.display = "flex";
-    document.getElementById("parentEnd").onclick = function(){ put("parentUntil", 0); check(); };
+    document.getElementById("parentEnd").onclick = function(){
+      if (parentDev() && !confirm("這台要恢復成小朋友模式（會上鎖）嗎？")) return;
+      put("parentUntil", 0); put("parentDevice", false); check();
+    };
     clearTimeout(badgeT); badgeT = setTimeout(check, 30000);
   }
   function hideBadge(){ if (badge) badge.style.display = "none"; }
@@ -247,16 +268,18 @@
     try{ return crypto.subtle.digest("SHA-256", new TextEncoder().encode("eng-pt|" + pin)).then(function(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""); }); }
     catch(_){ return Promise.resolve("p" + pin); }
   }
-  function parentOpen(ok){
+  function parentOpen(ok, keep){
     var saved = get("ptPin", "") || ((get("subAcctCache", null) || {}).settings || {}).pin || "", note = document.getElementById("useTimeNote");
     if (!saved){ note.textContent = "這台還沒有家長密碼：請先在英文 App「🎁 點數 → 家長專區」設定。"; return; }
     var p = prompt("請輸入家長密碼"); if (!p) return;
     hash(p).then(function(h){
       if (h !== saved){ note.textContent = "密碼不對"; return; }
-      ok(); check();
+      ok(); if (!keep) check();
     });
   }
   function check(){
+    if (picking && Date.now() - picking < 120e3) return;   // 正在選家長模式多久：2 分鐘內不要重畫
+    picking = 0;
     if (parentOn()){ hide(); showBadge(); return; }
     hideBadge();
     if (!allowed() && !unlocked()) return show();
@@ -284,5 +307,5 @@
   }, 3000);
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) tick(); });
   window.addEventListener("subsync", function(){ check(); });   // 學科紀錄同步回來（指定單元、做完了沒）
-  window.addEventListener("storage", function(e){ if (/^(ptRules|useTimeUnlock|hwDone|hwUnlock|reader|subRules|subMap|subRuns|assignUnlock|parentUntil)$/.test(e.key || "")) check(); });
+  window.addEventListener("storage", function(e){ if (/^(ptRules|useTimeUnlock|hwDone|hwUnlock|reader|subRules|subMap|subRuns|assignUnlock|parentUntil|parentDevice)$/.test(e.key || "")) check(); });
 })();

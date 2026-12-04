@@ -133,7 +133,8 @@
     <button class="btn big2 hide" id="mapBtn" style="width:100%; margin:0 0 14px; background:#1f8fd0">🗺️ 學習大冒險地圖</button>
     <button class="btn big2" id="blitzBtn" style="width:100%; margin:0 0 14px; background:#ff8a3d">⚡ 60 秒口算挑戰</button>
     <div class="card" id="unitsCard">
-      <h2 id="unitsTitle">選單元</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 id="unitsTitle" style="margin:0">選單元</h2><button class="btn2" id="unitCtlBtn" style="font-size:15px;padding:6px 12px;margin:0">⚙️ 家長調整單元</button></div>
+      <div id="unitCtlNote" class="muted" style="margin:6px 0 10px"></div>
       <div id="units"></div>
     </div>
     <button class="btn2" id="parentBtn">👨‍👩‍👧 家長區</button>
@@ -437,8 +438,20 @@
   }
   function hotSnap(){ cur.hotSnap = null; if (cur.unit){ var x = hotMul(cur.unit.subject); cur.hotSnap = {subj: cur.unit.subject, x: x}; } }
   // 這一科這次的點數倍數：今日挑戰 ×1.5、熱門科目 ×0.5（兩個不會同時發生：今日挑戰選的是練最少的科目）
-  function dailyMul(subj){ return Math.round(dailyOnly(subj) * hotMul(subj) * 100) / 100; }
-  function mulTag(m){ return m > 1 ? "（🔥 ×" + m + "）" : m < 1 ? "（📉 練很多的科目 ×" + m + "）" : ""; }
+  // ⚙️ 家長調整單元（2026-12-05 家長：時間有限，要能控制每個單元做不做、點數幾倍）
+  //   subRules.unitCtl = {單元id: {off: true 先不做, x: 點數倍數 0.5～3}}，會同步到每台
+  function unitCtl(id){ return ((rules.unitCtl || {})[id]) || {}; }
+  function unitOff(id){ return !!unitCtl(id).off; }
+  function unitX(id){ var v = +unitCtl(id).x; return v > 0 && v <= 5 ? v : 1; }
+  function unitCtlSet(id, o){
+    var all = Object.assign({}, rules.unitCtl || {}), c = Object.assign({}, all[id] || {}, o);
+    if (!c.off) delete c.off; if (!(+c.x > 0) || +c.x === 1) delete c.x;
+    if (Object.keys(c).length) all[id] = c; else delete all[id];
+    rules = Object.assign({}, rules, {unitCtl: all}); store.set("subRules", rules); syncSoon(500);
+  }
+  // noUnit：60 秒口算不是單元，不乘單元倍數
+  function dailyMul(subj, noUnit){ var ux = !noUnit && cur.unit && cur.unit.subject === subj ? unitX(cur.unit.id) : 1; return Math.round(dailyOnly(subj) * hotMul(subj) * ux * 100) / 100; }
+  function mulTag(m){ return m > 1 ? "（🔥 ×" + m + "）" : m < 1 ? "（📉 ×" + m + "）" : ""; }
   function donePt(kind){   // 做完一次測驗的獎勵；地圖關卡依愛心：y 黃心（預設 2）、r 紅心（預設 1）、none 沒拿到心（預設 1）
     var k = kind === "r" ? "donePtRed" : kind === "none" ? "donePtNone" : "donePt", d = kind === "r" || kind === "none" ? 1 : 2, v = +rules[k];
     return rules[k] != null && rules[k] !== "" && isFinite(v) && v >= 0 ? v : d;
@@ -1501,13 +1514,40 @@
     var list = UNITS.filter(function(u){ return u.grade === g && !u.hidden; });
     if (!list.length){ ub.innerHTML = '<div class="muted">' + g + ' 年級的題目還在準備中 🛠️</div>'; }
     var order = list.map(function(u){ return u.id; }), hI0 = hotInfo(), hotL = (hI0 && hI0.list) || [];
+    var ed = !!cur.unitEdit;
+    $("unitCtlBtn").textContent = ed ? "✅ 調整完成" : "⚙️ 家長調整單元";
+    $("unitCtlBtn").onclick = function(){
+      if (!ed && !(window.UseTime && UseTime.parentOn && UseTime.parentOn()) && !askPin()) return;
+      cur.unitEdit = !ed; renderHome();
+    };
+    var offN = list.filter(function(u){ return unitOff(u.id); }).length;
+    $("unitCtlNote").textContent = ed ? "👨‍👩‍👧 家長調整中：每個單元可以設定「要做／先不做」和點數倍數，改了馬上儲存、同步到每台。" : offN ? "⛔ 有 " + offN + " 個單元爸媽設定先不用做" : "";
+    if (ed){
+      var XS = [0.5, 1, 1.5, 2, 3];
+      list.forEach(function(u){
+        var d = document.createElement("div"), off = unitOff(u.id), x = unitX(u.id);
+        d.className = "unit" + (u.subject === "math" ? " math" : ""); d.style.cursor = "default"; d.style.padding = "14px 16px"; d.style.borderRadius = "16px";
+        if (off) d.style.opacity = ".6";
+        d.innerHTML = '<span class="tag">' + esc(u.subjName) + '</span><span class="tag">' + esc(u.book) + '</span><div style="font-weight:800;font-size:20px;margin-top:6px">' + esc(u.title) + '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">' +
+          '<button class="ucOn" style="font-size:16px;padding:6px 12px;border-radius:10px;border:2px solid ' + (off ? "#ced4da;background:#fff;color:#868e96" : "#40c057;background:#40c057;color:#fff") + ';font-weight:700">✅ 要做</button>' +
+          '<button class="ucOff" style="font-size:16px;padding:6px 12px;border-radius:10px;border:2px solid ' + (off ? "#e03131;background:#e03131;color:#fff" : "#ced4da;background:#fff;color:#868e96") + ';font-weight:700">⛔ 先不做</button>' +
+          '<span style="margin-left:6px">點數</span>' + XS.map(function(v){ return '<button class="ucX" data-x="' + v + '" style="font-size:15px;padding:5px 10px;border-radius:10px;border:2px solid ' + (v === x ? "#7048e8;background:#7048e8;color:#fff" : "#d0bfff;background:#fff;color:#5f3dc4") + ';font-weight:700">×' + v + '</button>'; }).join("") + '</div>';
+        d.querySelector(".ucOn").onclick = function(){ unitCtlSet(u.id, {off: false}); renderHome(); };
+        d.querySelector(".ucOff").onclick = function(){ unitCtlSet(u.id, {off: true}); renderHome(); };
+        Array.prototype.forEach.call(d.querySelectorAll(".ucX"), function(bt){ bt.onclick = function(){ unitCtlSet(u.id, {x: +bt.getAttribute("data-x")}); renderHome(); }; });
+        ub.appendChild(d);
+      });
+      list = [];
+    }
     list.forEach(function(u){
-      var b = document.createElement("button"), lk = schoolLock(u.id, order);   // 🔒 學校還沒教到的單元先不能玩（2026-11-30）
+      var b = document.createElement("button"), lk = schoolLock(u.id, order), uo = unitOff(u.id), ux = unitX(u.id);   // 🔒 學校還沒教到的單元先不能玩（2026-11-30）
       b.className = "unit" + (u.subject === "math" ? " math" : "");
       if (lk) b.style.opacity = ".55";
       var hC = hotL.filter(function(c){ return c.subj === u.subject; })[0];
-      b.innerHTML = '<span class="tag">' + esc(u.subjName) + '</span><span class="tag">' + esc(u.book) + '</span>' + (hC ? '<span class="tag" style="background:#ffe8cc;color:#d9480f">📉 練很多了，點數 ×' + hI0.x + '</span>' : '') + '<div style="font-weight:800;font-size:22px;margin-top:6px">' + esc(u.title) + '</div><div class="muted">' + esc(u.desc) + '</div>';
-      if (lk){ b.innerHTML = '<span class="tag" style="background:#868e96;color:#fff">🔒 學校還沒教到</span>' + b.innerHTML; b.onclick = function(){ alert("學校還沒教到「" + u.title + "」，先不能練習喔！等學校上到這裡再來。"); }; }
+      b.innerHTML = '<span class="tag">' + esc(u.subjName) + '</span><span class="tag">' + esc(u.book) + '</span>' + (hC ? '<span class="tag" style="background:#ffe8cc;color:#d9480f">📉 練很多了，點數 ×' + hI0.x + '</span>' : '') + (!uo && ux !== 1 ? '<span class="tag" style="background:' + (ux > 1 ? "#fff3bf;color:#e67700" : "#e9ecef;color:#495057") + '">' + (ux > 1 ? "⭐ 爸媽加碼" : "爸媽設定") + '：點數 ×' + ux + '</span>' : '') + '<div style="font-weight:800;font-size:22px;margin-top:6px">' + esc(u.title) + '</div><div class="muted">' + esc(u.desc) + '</div>';
+      if (uo){ b.style.opacity = ".45"; b.innerHTML = '<span class="tag" style="background:#e03131;color:#fff">⛔ 爸媽設定先不用做</span>' + b.innerHTML; b.onclick = function(){ alert("「" + u.title + "」爸媽設定現在先不用做，去練別的單元吧！"); }; }
+      else if (lk){ b.innerHTML = '<span class="tag" style="background:#868e96;color:#fff">🔒 學校還沒教到</span>' + b.innerHTML; b.onclick = function(){ alert("學校還沒教到「" + u.title + "」，先不能練習喔！等學校上到這裡再來。"); }; }
       else b.onclick = function(){ cur.unit = u; cur.scope = "all"; renderUnit(); };
       ub.appendChild(b);
     });
@@ -1554,9 +1594,9 @@
     var w = (wrongBook[wbKey()] || []).length;
     $("wrongNote").textContent = w ? "📌 之前錯的 " + w + " 題，這次會優先再出現" : "";
     $("startBtn").textContent = "✏️ 開始 " + qCount() + " 題";
-    var lkU = schoolLock(u.id, unitOrder(u));   // 🔒 學校還沒教到：開始、AI 出題、繼續上次都不能按
+    var offU = unitOff(u.id), lkU = offU || schoolLock(u.id, unitOrder(u));   // 🔒 學校還沒教到／⛔ 爸媽設定先不做：開始、AI 出題、繼續上次都不能按
     ["startBtn","aiBtn"].forEach(function(id){ $(id).disabled = lkU; $(id).style.opacity = lkU ? ".5" : ""; });
-    $("aiNote").textContent = lkU ? "🔒 學校還沒教到這個單元，先不能練習。等學校上到這裡，爸媽在地圖上按「📍 學校上到這裡」就會打開。" : "";
+    $("aiNote").textContent = offU ? "⛔ 爸媽設定這個單元現在先不用做，去練別的單元吧！" : lkU ? "🔒 學校還沒教到這個單元，先不能練習。等學校上到這裡，爸媽在地圖上按「📍 學校上到這裡」就會打開。" : "";
     var rsm = resumeGet(), rb = $("resumeBtn");
     if (!rb){ rb = document.createElement("button"); rb.id = "resumeBtn"; rb.className = "btn"; rb.style.cssText = "flex:1 1 100%;background:#2f9e44;margin-bottom:8px"; $("startBtn").parentNode.insertBefore(rb, $("startBtn")); }
     if (rsm){
@@ -1567,7 +1607,7 @@
     } else rb.classList.add("hide");
     var got = earnedToday(), need = needScore(qCount());
     var dI = dailyInfo(), dM = dailyMul(u.subject), hC = hotOf(u.subject), hI = hC && hotInfo();
-    $("ruleNote").textContent = (hC ? "📉 " + u.subjName + "最近 7 天已經考了 " + hC.n + " 次、平均 " + hC.stars + " 顆星，練很多了！這科現在點數 ×" + hI.x + "。" + (hI.alt ? "去練「" + hI.alt.zh + "」點數比較多喔" + (hI.altDaily ? "（今日挑戰 ×" + hI.dailyX + "）" : "") + "。" : "") + "\n" : "") + (dM > 1 ? "🔥 今天的挑戰科目是" + u.subjName + (dI && dI.why ? "（" + dI.why + "）" : "") + "：點數 ×" + dM + "！\n" : dI ? "🔥 今天的挑戰科目是" + dI.zh + "（點數 ×" + rnum("dailyX", 1.5, 1, 5) + "）\n" : "") +
+    $("ruleNote").textContent = (hC ? "📉 " + u.subjName + "最近 7 天已經考了 " + hC.n + " 次、平均 " + hC.stars + " 顆星，練很多了！這科現在點數 ×" + hI.x + "。" + (hI.alt ? "去練「" + hI.alt.zh + "」點數比較多喔" + (hI.altDaily ? "（今日挑戰 ×" + hI.dailyX + "）" : "") + "。" : "") + "\n" : "") + (unitX(u.id) !== 1 ? (unitX(u.id) > 1 ? "⭐ 爸媽加碼：這個單元點數 ×" : "這個單元爸媽設定點數 ×") + unitX(u.id) + "\n" : "") + (dailyOnly(u.subject) > 1 ? "🔥 今天的挑戰科目是" + u.subjName + (dI && dI.why ? "（" + dI.why + "）" : "") + "：點數 ×" + dailyOnly(u.subject) + "！\n" : dI ? "🔥 今天的挑戰科目是" + dI.zh + "（點數 ×" + rnum("dailyX", 1.5, 1, 5) + "）\n" : "") +
       "每" + (u.subject === "math" ? "得 1 分" : "答對 1 題") + " +" + r1(qRate(u.subject) * dM) + " 點" + (fm ? "（每一題只有第一次答對給點）" : "（每個單元每天只有第一次考完會給點）" + (got ? "。今天這個單元已經拿到 " + got + " 點 👍，再練習不會加點，但會更熟喔" : "")) +
       (fm ? (cur.scope === "all" ? "\n🗺️ 考完 AI 老師會講評、給 0～5 顆星。4 顆星以上得 1 顆心（答對 90% 以上是黃心），集滿 10 顆心過關；5 顆心開綠寶箱、10 顆心開藍寶箱。這關每次 " + qCount() + " 題。目前 " + passCount(mapRec(u.id)) + " / 10 顆心。" + (wrongFocus() ? "\n🎯 這次是第 " + (passCount(mapRec(u.id)) + 1) + " 顆心：題目以前面錯過的為主！" : "") : "\n🏝️ 及格就有星星（及格 1 顆、90% 以上 2 顆、滿分 3 顆）。小關全部通過會得到綠色寶箱。") : "") +
       (u.subject === "math" ? "\n計算題：答案對、過程也對才算 1 分；答案對但過程有問題，或方法對但算錯，算 0.5 分。" : "");
@@ -2073,7 +2113,7 @@
       P[id] = Math.min(1, sc); store.set("subPaidQ", paidQ); syncSoon();
       var mul = dailyMul(cur.unit.subject), amt = r1(add * qRate(cur.unit.subject) * mul); if (amt <= 0) return;
       cur.gain = r1((cur.gain || 0) + amt);
-      send({action:"earn", name: kidName(), amt: amt, why: cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」第 " + (cur.qs.indexOf(q) + 1) + " 題答對 " + (SUBJ_EMOJI[cur.unit.subject] || "📚") + (mul > 1 ? "（🔥 今日挑戰 ×" + mul + "）" : mulTag(mul)), ref: "subq:" + k + ":" + cur.unit.subject + ":" + id + ":" + Math.round(Math.min(1, sc) * 100)});
+      send({action:"earn", name: kidName(), amt: amt, why: cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」第 " + (cur.qs.indexOf(q) + 1) + " 題答對 " + (SUBJ_EMOJI[cur.unit.subject] || "📚") + mulTag(mul), ref: "subq:" + k + ":" + cur.unit.subject + ":" + id + ":" + Math.round(Math.min(1, sc) * 100)});
       var t = document.createElement("div"); t.textContent = "+" + amt + " 點" + (mul > 1 ? " 🔥" : mul < 1 ? " 📉½" : "");
       t.style.cssText = "position:fixed;top:14px;right:14px;z-index:99;background:#ff8a3d;color:#fff;font-weight:700;font-size:22px;padding:6px 16px;border-radius:20px;box-shadow:0 3px 10px #0003;animation:pop .4s";
       document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 1600);
@@ -2731,7 +2771,7 @@
     } rv.newChest = (cur.prevHearts.length < 5 && H.length >= 5) ? "green" : (cur.prevHearts.length < 10 && H.length >= 10) ? "blue" : "";
     var gain = 0, title = cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "");
     for (var t = rec.paid + 1; t <= rec.best; t++){
-      var hm = hotMul(cur.unit.subject), p = r1((+starRules.pts[t] || 0) * hm);   // 📉 熱門科目星星獎勵也減半
+      var hm = r1(hotMul(cur.unit.subject) * unitX(cur.unit.id)), p = r1((+starRules.pts[t] || 0) * hm);   // 📉 熱門科目星星獎勵也減半
       if (p > 0){ gain += p; send({action:"earn", name: kidName(), amt: p, why: "學習大冒險「" + title + "」" + t + " 顆星 ⭐" + mulTag(hm), ref: "sub:" + cur.unit.subject + ":map:" + key + ":" + kidName() + ":star" + t}); }
     }
     rec.paid = Math.max(rec.paid, rec.best);
@@ -3081,7 +3121,7 @@
   function blitzOpen(){
     cur.hotSnap = null;
     var r = bzKid(); if (!r){ alert("先選一個小朋友"); return; }
-    var got = +earned[bzKey()] || 0, cap = rnum("blitzCap", 1, 0, 100), best = ((bzLog[nameKey(r.name)] || {})[today()] || {}).best || 0, mul = dailyMul("math");
+    var got = +earned[bzKey()] || 0, cap = rnum("blitzCap", 1, 0, 100), best = ((bzLog[nameKey(r.name)] || {})[today()] || {}).best || 0, mul = dailyMul("math", true);
     $("bzRule").textContent = r.name + "，60 秒內答越多越好！\n每答對 1 題 +" + r1(rnum("blitzPt", 0.05, 0, 5) * mul) + " 點，連續答對 5 題再 +" + r1(rnum("blitzCombo", 0.1, 0, 5) * mul) + " 點" + (mul > 1 ? "（🔥 今天數學 ×" + mul + "）" : mul < 1 ? "（📉 數學這週練很多，點數 ×" + mul + "）" : "") +
       "\n每天最多拿 " + cap + " 點，今天已經拿 " + got + " 點" + (best ? "；今天最佳 " + best + " 題" : "") + (got >= cap ? "\n（今天的點數拿滿了，還是可以練習刷新紀錄！）" : "");
     ["bzStart"].forEach(function(id){ $(id).classList.remove("hide"); }); $("bzPlay").classList.add("hide"); $("bzEnd").classList.add("hide");
@@ -3121,7 +3161,7 @@
     var r = bzKid(), nk = nameKey(r.name), d = today(), L = (bzLog[nk] = bzLog[nk] || {}), rec = L[d] = L[d] || {best: 0, runs: 0};
     timeAdd(60, "blitz");   // 口算 60 秒也算進測驗時間
     var newBest = BZ.n > rec.best; rec.best = Math.max(rec.best, BZ.n); rec.runs++; store.set("subBlitz", bzLog); subCheckin();
-    var mul = dailyMul("math"), raw = r1((BZ.n * rnum("blitzPt", 0.05, 0, 5) + BZ.bonus * rnum("blitzCombo", 0.1, 0, 5)) * mul);
+    var mul = dailyMul("math", true), raw = r1((BZ.n * rnum("blitzPt", 0.05, 0, 5) + BZ.bonus * rnum("blitzCombo", 0.1, 0, 5)) * mul);
     var key = bzKey(), got = +earned[key] || 0, cap = rnum("blitzCap", 1, 0, 100), amt = r1(Math.max(0, Math.min(raw, cap - got)));
     if (amt > 0){
       earned[key] = r1(got + amt); store.set("subEarned", earned);
@@ -3421,6 +3461,7 @@
   };
 
   $("startBtn").onclick = function(){
+    if (cur.unit && unitOff(cur.unit.id)){ alert("「" + cur.unit.title + "」爸媽設定現在先不用做喔！"); return; }   // ⛔ 地圖直接連進來也擋
     if (cur.unit && schoolLock(cur.unit.id, unitOrder(cur.unit))){ alert("學校還沒教到「" + cur.unit.title + "」，先不能練習喔！"); return; }   // 🔒 地圖直接連進來也擋
     if (asgGate()) return;
     hotGate(function(){ startQuiz(buildQuiz(), false); }) || startQuiz(buildQuiz(), false);
