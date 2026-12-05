@@ -3740,6 +3740,38 @@
   addEventListener("storage", function(e){ if (e.key === "reader") syncSharedKid(); });
   if (window.SubSync){ SubSync.run(); document.addEventListener("visibilitychange", function(){ if (!document.hidden && Date.now() - (SubSync.state.last || 0) > 30000) SubSync.run(); }); }
 
+  // 📊 各科章節進度用的題庫索引（2026-12-05 家長）：地圖頁的「各科章節進度」要知道每個單元有幾題、小朋友練過幾題
+  //   localStorage "subBankIdx" = {sig, at, u: {單元id: {n: 題數, h: "題目指紋,…"} 或 {n, of: [組成的單元id…]}}}（只存這台，不同步）
+  //   指紋＝qKey 冒號後面那段（題目文字的 hash），綜合複習換了主題代號也對得起來；題目有增減（sig 變了）才重寫
+  function bankIdx(){
+    try{
+      var tot = 0; UNITS.forEach(function(u){ tot += (u.bank || []).length; });
+      var sig = UNITS.length + ":" + tot, old = store.get("subBankIdx", null);
+      if (old && old.sig === sig) return;
+      var H = {}, owner = {};
+      UNITS.forEach(function(u){
+        var seen = {}, list = [];
+        (u.bank || []).forEach(function(q){ var h = qKey(q).split(":").pop(); if (!seen[h]){ seen[h] = 1; list.push(h); } });
+        H[u.id] = list;
+      });
+      var leaf = UNITS.filter(function(u){ return !/-(r\d+|all)$/.test(u.id); });
+      leaf.forEach(function(u){ H[u.id].forEach(function(h){ (owner[h] = owner[h] || {})[u.id] = 1; }); });
+      var out = {};
+      UNITS.forEach(function(u){
+        var list = H[u.id], isLeaf = leaf.indexOf(u) >= 0, of = {}, ok = !isLeaf && list.length > 0;
+        if (ok){   // 綜合複習：找出題目大部分（一半以上）都在這份複習裡的單元；每一題都要有著落，不然就直接存指紋
+          var inR = {}, cnt = {};
+          list.forEach(function(h){ inR[h] = 1; Object.keys(owner[h] || {}).forEach(function(id){ cnt[id] = (cnt[id] || 0) + 1; }); });
+          Object.keys(cnt).forEach(function(id){ if (cnt[id] * 2 >= H[id].length) of[id] = 1; });
+          list.forEach(function(h){ if (!Object.keys(owner[h] || {}).some(function(id){ return of[id]; })) ok = false; });
+        }
+        out[u.id] = ok ? {n: list.length, of: Object.keys(of)} : {n: list.length, h: list.join(",")};
+      });
+      store.set("subBankIdx", {sig: sig, at: Date.now(), u: out});
+    }catch(_){}
+  }
+  setTimeout(bankIdx, 1500);
+
   // 測試用
   window.__sub = {parseAns: parseAns, checkAns: checkAns, UNITS: UNITS, pad: pad, stats: function(){ return stats; }, cur: function(){ return cur; }, renderQ: function(){ renderQ(); }};
 

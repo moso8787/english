@@ -126,7 +126,7 @@ button.kid.on{border-color:#ffdb56;background:rgba(255,255,255,.28)}
 .setup label{display:block;margin-top:8px;font-weight:700}
 .setup input{width:100%;font:inherit;font-size:17px;padding:10px;border:2px solid #eadfce;border-radius:10px;margin-top:4px}
 .setup button{margin-top:10px;width:100%}
-.radar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:rgba(255,255,255,.1);border-radius:18px;padding:10px 14px;margin:0 0 12px;position:relative}
+.radar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:rgba(255,255,255,.1);border-radius:18px;padding:10px 14px;margin:0 0 12px;position:relative;z-index:20}
 .radar svg{width:min(100%,440px);height:auto;display:block;flex:0 0 auto;margin:auto}
 .radar .vx{cursor:pointer}
 .radar .vx:hover .dot,.radar .vx.on .dot{stroke-width:4.5}
@@ -135,7 +135,7 @@ button.kid.on{border-color:#ffdb56;background:rgba(255,255,255,.28)}
 .rsum{flex:1 1 220px;font-weight:500;font-size:16px;line-height:1.6}
 .rsum b{font-size:20px}
 .rsum .big{font-size:34px;color:#ffdb56;font-weight:800}
-.rtip{position:absolute;z-index:7;width:290px;background:#fffaf0;color:#3b2a14;border-radius:14px;padding:10px 14px;box-shadow:0 8px 22px #0006;font-size:15px;font-weight:500;line-height:1.55;display:none}
+.rtip{position:absolute;z-index:50;width:290px;background:#fffaf0;color:#3b2a14;border-radius:14px;padding:10px 14px;box-shadow:0 8px 22px #0006;font-size:15px;font-weight:500;line-height:1.55;display:none}
 .rtip h3{margin:0 0 2px;font-size:18px}
 .rtip .st{color:#f0b400;font-size:20px;letter-spacing:2px}
 .rtip button{width:100%;min-height:46px;margin-top:8px;background:#ff8a3d;color:#fff;font-size:17px}
@@ -1176,7 +1176,7 @@ function renderRadar(){
   Array.prototype.forEach.call(svg.querySelectorAll(".vx"), function(el){
     var i = +el.getAttribute("data-i");
     el.addEventListener("pointerenter", function(e){ if (e.pointerType === "mouse") showRtip(i, el); });
-    el.addEventListener("pointerleave", function(e){ if (e.pointerType === "mouse") hideRtip(); });
+    el.addEventListener("pointerleave", function(e){ if (e.pointerType === "mouse") rtipHideSoon(); });   // 慢一點收，滑鼠才移得進說明框按按鈕
     el.addEventListener("click", function(){
       var mouse = matchMedia("(hover:hover)").matches;
       if (mouse || tipFor === i) gotoSubject(i); else showRtip(i, el);   // 手指：第一次點看說明，再點一次才去地圖
@@ -1188,9 +1188,11 @@ function renderRadar(){
   $("rsum").innerHTML = "<b>" + esc(kid.name) + " 的六科能力</b><div><span class=\"big\">" + all.toFixed(1) + '</span> / 5 顆星（做過的 ' + ready.length + " 科平均）</div>" +
     "<div>每一科的成績 = 這一科每次測驗拿到的星星平均（沒做過的關卡不算）</div><div>圓點越大 = 做得越多（完成的關卡和集到的心）</div>" +
     (low && ready.length > 1 ? "<div>👉 最需要加油：" + SUBJECTS[stats.indexOf(low)].emoji + " " + SUBJECTS[stats.indexOf(low)].name + "</div>" : "") +
-    '<button id="wkBtn" style="margin:8px 0 4px;background:#ffdb56;color:#3b2a00;border:0;border-radius:12px;font-size:17px;font-weight:800;padding:9px 16px;cursor:pointer">📝 本週檢討（AI 老師講評）</button>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><button id="progBtn" style="background:#4dabf7;color:#0b1a2a;border:0;border-radius:12px;font-size:17px;font-weight:800;padding:9px 16px;cursor:pointer">📊 各科章節進度</button>' +
+    '<button id="wkBtn" style="background:#ffdb56;color:#3b2a00;border:0;border-radius:12px;font-size:17px;font-weight:800;padding:9px 16px;cursor:pointer">📝 本週檢討（AI 老師講評）</button></div>' +
     '<div style="opacity:.75;font-size:14px">' + (matchMedia("(hover:hover)").matches ? "滑鼠移到角上看說明，點下去到那一科的地圖" : "點一下角看說明，再點一次到那一科的地圖") + "</div>";
   $("wkBtn").onclick = function(){ weekReview(false); };
+  $("progBtn").onclick = function(){ showProgress(); };
   // 動畫：從上次的形狀長到新的形狀
   var from = radarShown.slice(), t0 = performance.now();
   cancelAnimationFrame(radarAnim);
@@ -1202,6 +1204,7 @@ function renderRadar(){
   })();
 }
 function showRtip(i, el){
+  clearTimeout(rtipT);
   var sj = SUBJECTS[i], s = subjStat(sj), tip = $("rtip"), h = '<h3><img src="' + sj.icon + '" alt="" style="width:34px;height:34px;vertical-align:-10px;margin-right:4px">' + sj.name + '　<span style="font-size:14px;color:#7a6650">' + (s.world ? s.world.emoji + " " + s.world.name : "") + "</span></h3>";
   if (!s.n) h += "<div>🚧 這一科的題目還在準備中。</div>";
   else {
@@ -1218,6 +1221,7 @@ function showRtip(i, el){
       if (s.n - s.tried > 0) h += "<div>還有 " + (s.n - s.tried) + " 關沒挑戰過</div>";
     }
   }
+  if (s.n) h += '<button id="rProg" style="background:#4dabf7;color:#0b1a2a">📊 看' + sj.name + '每個單元的進度</button>';
   if (!matchMedia("(hover:hover)").matches) h += '<button id="rGo">🗺️ 去' + sj.name + "的地圖</button>";
   tip.innerHTML = h; tip.style.display = "block"; tipFor = i;
   var box = $("radar").getBoundingClientRect(), r = el.getBoundingClientRect(), x = r.left - box.left + r.width / 2 + 14, y = r.top - box.top + r.height / 2;
@@ -1226,14 +1230,87 @@ function showRtip(i, el){
   tip.style.left = x + "px"; tip.style.top = y + "px";
   Array.prototype.forEach.call($("radarSvg").querySelectorAll(".vx"), function(v){ v.classList.toggle("on", +v.getAttribute("data-i") === i); });
   var go = $("rGo"); if (go) go.onclick = function(){ gotoSubject(i); };
+  var pg = $("rProg"); if (pg) pg.onclick = function(){ showProgress(i); };
 }
-function hideRtip(){ $("rtip").style.display = "none"; tipFor = -1; Array.prototype.forEach.call($("radarSvg").querySelectorAll(".vx"), function(v){ v.classList.remove("on"); }); }
+var rtipT = 0;
+function rtipHideSoon(){ clearTimeout(rtipT); rtipT = setTimeout(hideRtip, 350); }
+$("rtip").addEventListener("pointerenter", function(){ clearTimeout(rtipT); });
+$("rtip").addEventListener("pointerleave", function(e){ if (e.pointerType === "mouse") rtipHideSoon(); });
+function hideRtip(){ clearTimeout(rtipT);  $("rtip").style.display = "none"; tipFor = -1; Array.prototype.forEach.call($("radarSvg").querySelectorAll(".vx"), function(v){ v.classList.remove("on"); }); }
 document.addEventListener("pointerdown", function(e){ if (tipFor >= 0 && !e.target.closest("#radar")) hideRtip(); });
 function gotoSubject(i){
   var s = subjStat(SUBJECTS[i]); hideRtip();
   if (s.w < 0) return;
   $("book").scrollIntoView({behavior:"smooth", block:"start"});
   if (s.w !== wi) setTimeout(function(){ flipTo(s.w); }, 250);
+}
+
+// ── 📊 各科章節進度（2026-12-05 家長）：雷達圖上的說明要滑鼠移上去才看得到、常常找不到 → 改成一個按鈕打開的大視窗，蓋在最上層 ──
+//   每一科、每一個單元：題庫有幾題、這個小朋友練過幾題（subSeen）、答對過幾題（subPaidQ 拿滿分）
+//   題庫題數來自 subjects.html 存的 "subBankIdx"（這台打開過一次學科測驗才有）
+function progData(){
+  var idx = store.get("subBankIdx", null), k = nameKey(kid.name);
+  var seen = {}, right = {};
+  Object.keys((store.get("subSeen", {}) || {})[k] || {}).forEach(function(q){ seen[q.split(":").pop()] = 1; });
+  var P = (store.get("subPaidQ", {}) || {})[k] || {};
+  Object.keys(P).forEach(function(q){ if (+P[q] >= 1) right[q.split(":").pop()] = 1; });
+  function hashes(uid){
+    var e = idx && idx.u && idx.u[uid]; if (!e) return null;
+    if (e.h != null) return e.h ? e.h.split(",") : [];
+    var u = {}; (e.of || []).forEach(function(id){ var x = idx.u[id]; if (x && x.h) x.h.split(",").forEach(function(h){ u[h] = 1; }); });
+    return Object.keys(u);
+  }
+  return {idx: idx, unit: function(uid){
+    var hs = hashes(uid); if (!hs) return null;   // 綜合複習：用組成單元的題目來算（組成單元的題目就是複習的題目）
+    var s = 0, r = 0; hs.forEach(function(h){ if (seen[h]) s++; if (right[h]) r++; });
+    return {n: hs.length, seen: s, right: r};
+  }};
+}
+function showProgress(only){
+  hideRtip();
+  var old = $("progPop"); if (old) old.remove();
+  var p = document.createElement("div"); p.id = "progPop";
+  p.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(20,16,40,.82);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px";
+  p.onclick = function(e){ if (e.target === p || e.target.closest("[data-close]")) p.remove(); };
+  var D = progData(), bar = function(v, c){ return '<div style="height:10px;border-radius:99px;background:#343a40;overflow:hidden;margin-top:4px"><div style="height:100%;width:' + Math.round(Math.min(1, v) * 100) + "%;background:" + c + ';border-radius:99px"></div></div>'; };
+  var h = '<div style="background:#1d1f27;color:#f1f3f5;border-radius:20px;max-width:720px;width:100%;padding:18px 18px 20px;box-shadow:0 12px 40px #000a;font-weight:600;line-height:1.5">' +
+    '<div style="display:flex;align-items:center;gap:10px"><div style="font-size:24px;font-weight:800">📊 ' + esc(kid.name) + " 的各科章節進度</div>" +
+    '<button data-close style="margin-left:auto;background:#343a40;color:#fff;border:0;border-radius:12px;font-size:18px;padding:8px 14px;cursor:pointer">✕ 關閉</button></div>' +
+    '<div style="color:#adb5bd;font-size:14px;margin:4px 0 8px">練過＝這一題作答過（同一題做很多次只算一次）；答對＝這一題拿過滿分。綜合複習的題目就是前面幾個單元的題目，練過的會一起算。</div>';
+  if (!D.idx) h += '<div style="background:#3b2f0b;border:1px solid #fab005;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:15px">📌 題庫題數要先在這台打開一次「學科測驗」才算得出來。先打開任何一關再回來看就有了。</div>';
+  SUBJECTS.forEach(function(sj, si){
+    if (only != null && only !== si) return;
+    var s = subjStat(sj), L = s.world ? s.world.levels.filter(function(l){ return l.uid; }) : [];
+    var rows = "", tn = 0, ts = 0, tr = 0;
+    L.forEach(function(l){
+      var b = bestU(l.uid), st = b ? '<span style="color:#ffd43b">' + "★".repeat(Math.min(5, b)) + '</span><span style="color:#495057">' + "★".repeat(Math.max(0, 5 - b)) + "</span>" : '<span style="color:#868e96">還沒挑戰</span>';
+      var info, v = 0;
+      if (l.uid.indexOf("eng:") === 0){
+        var r = recU(l.uid), mx = (r && r.max) || l.heartMax || 5, got = r ? Math.min(r.best || 0, mx) : 0;
+        v = got / mx; info = "❤️ " + got + " / " + mx + " 顆心（英文口說練習）";
+      } else {
+        var u = D.unit(l.uid);
+        if (!u) info = "題庫題數還不知道";
+        else {
+          v = u.n ? u.seen / u.n : 0;
+          info = "題庫 <b>" + u.n + "</b> 題・練過 <b style=\"color:#74c0fc\">" + u.seen + "</b> 題（" + Math.round(v * 100) + "%）・答對 <b style=\"color:#8ce99a\">" + u.right + "</b> 題";
+          if (!l.review){ tn += u.n; ts += u.seen; tr += u.right; }
+        }
+      }
+      rows += '<div style="padding:8px 0;border-top:1px solid #343a40"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="background:' + sj.color + ';color:#1d1f27;border-radius:8px;padding:0 8px;font-size:13px;font-weight:800">' + esc(l.tag) + "</span>" +
+        '<span style="font-size:16px">' + esc(l.title || l.name || "") + '</span><span style="margin-left:auto;font-size:15px;letter-spacing:1px">' + st + "</span></div>" +
+        '<div style="font-size:14px;color:#ced4da;margin-top:2px">' + info + "</div>" + bar(v, sj.color) + "</div>";
+    });
+    h += '<div style="border:1px solid #343a40;border-radius:14px;padding:10px 14px;margin:12px 0;background:#25272f">' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><img src="' + sj.icon + '" alt="" style="width:36px;height:36px"><span style="font-size:20px;font-weight:800">' + sj.name + "</span>" +
+      '<span style="color:#adb5bd;font-size:14px">' + (s.world ? s.world.emoji + " " + esc(s.world.name) : "") + "</span>" +
+      (tn ? '<span style="margin-left:auto;font-size:14px;color:#e9ecef">全部單元：題庫 ' + tn + " 題・練過 " + ts + " 題（" + Math.round(ts / tn * 100) + "%）・答對 " + tr + " 題</span>" : "") + "</div>" +
+      (L.length ? rows : '<div style="color:#adb5bd;font-size:15px;margin-top:6px">🚧 ' + kidGrade() + " 年級的關卡還在準備中</div>") + "</div>";
+  });
+  if (only != null) h += '<button id="progAll" style="width:100%;background:#4dabf7;color:#0b1a2a;border:0;border-radius:12px;font-size:17px;font-weight:800;padding:10px;cursor:pointer">📊 看全部科目</button>';
+  h += "</div>";
+  p.innerHTML = h; document.body.appendChild(p);
+  if ($("progAll")) $("progAll").onclick = function(){ showProgress(); };
 }
 
 function teacherHTML(r){

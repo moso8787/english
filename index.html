@@ -72,6 +72,11 @@ h2{font-size:13px;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-w
 #target{width:100%;min-width:0;resize:none;overflow:hidden;font:inherit;font-size:16px;line-height:1.5;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-height:42px}
 #target:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
 .target-row .trow{justify-content:flex-end}
+.tline{display:flex;align-items:flex-start;gap:8px}
+.tline #target{flex:1}
+#targetBot{flex:none;color:var(--fg);margin-top:-2px}
+.msg .who.whobot{display:flex;align-items:center;gap:6px}
+.msg .who.whobot .aibot{color:var(--fg)}
 .marked{width:100%;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
 .marked .sent{font-size:22px;line-height:2.1;word-break:break-word}
 .w{display:inline-block;padding:0 4px;margin:0 1px;border-radius:6px;line-height:1.5;cursor:pointer}
@@ -956,7 +961,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
   <section class="card stage">
     <div class="target-row">
       <label for="target">練習句子（選填；填了就會逐字對照）</label>
-      <textarea id="target" rows="1" placeholder="例如：I think three people are coming.（長句子也可以，會自動換行）"></textarea>
+      <div class="tline"><span id="targetBot"></span><textarea id="target" rows="1" placeholder="例如：I think three people are coming.（長句子也可以，會自動換行）"></textarea></div>
       <div class="row trow">
         <button class="b" id="dice">🎲 隨機一句</button>
         <button class="b" id="listenT">🔊 先聽</button>
@@ -1443,7 +1448,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/2 第 66 版";
+  const APP_VER = "12/5 第 67 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -1904,8 +1909,10 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (since < 550) wait = Math.max(wait, 550 - since);
     if (wait) await new Promise(r => setTimeout(r, wait));
   }
+  let nowSay = "";   // 最近一次要念的句子（AI 老師動畫找「是哪一句在念」用）
   async function speakAsync(text, rate, my, onStart, opts){
     if (!text) return;
+    nowSay = text;
     opts = opts || {};
     await micQuiet();
     if (my !== playId) return;
@@ -1963,8 +1970,22 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (my === playId){ setBtn(btn, null); cur = null; }
   }
   function speak(text, rate){ if (text) playItems([{text, rate}], text + "|" + (rate || "")); }
-  // 🗣 AI 老師念句子（Azure／Gemini 音檔或裝置語音）時，右下角的 AI 老師嘴巴跟著動
-  if (window.AIBot) AIBot.speaker(() => (synth && synth.speaking) || (!ttsAudio.paused && !ttsAudio.ended && ttsAudio.currentTime > 0 && ttsAudio.src !== SILENT), 120);   // 120：避開下方的麥克風列
+  // 🗣 AI 老師念句子（Azure／Gemini 音檔或裝置語音）時，AI 老師嘴巴跟著動
+  //   2026-12-05 家長：對話裡念的是哪一句，就讓那一句上面角色名字（例如「超市店員」）旁邊的 AI 老師動；練習句子就是句子左邊那個；都不是才出現在右下角
+  const sayNorm = t => String(t || "").toLowerCase().replace(/[^a-z0-9']+/g, " ").trim();
+  function speakHost(){
+    const t = sayNorm(nowSay); if (!t) return null;
+    if (!$("tabChat").hidden){
+      const ms = document.querySelectorAll("#tabChat .msg.ai");
+      for (let i = ms.length - 1; i >= 0; i--){ const en = ms[i].querySelector(".en"); if (en && sayNorm(en.textContent) === t) return ms[i].querySelector(".who .aibot"); }
+    }
+    if (!$("tabEcho").hidden){ const tv = sayNorm($("target").value); if (tv && tv.includes(t)) return $("targetBot").querySelector(".aibot"); }
+    return null;
+  }
+  if (window.AIBot){
+    $("targetBot").append(AIBot.el("idle", 40));
+    AIBot.speaker(() => (synth && synth.speaking) || (!ttsAudio.paused && !ttsAudio.ended && ttsAudio.currentTime > 0 && ttsAudio.src !== SILENT), 120, speakHost);   // 120：避開下方的麥克風列
+  }
   function showWarn(html){ const w = $("warn"); w.innerHTML = html; w.hidden = false; }
 
   // ---------- 錄下自己的聲音 ----------
@@ -4228,7 +4249,9 @@ ${prev}
     chat.turns.push({who:"ai", text: line});
     lastAiLine = line; lastText = line; chat.aiDoneAt = null;
     const m = el("div","msg ai");
-    m.appendChild(el("div","who", chat.aiRole));
+    const who = el("div","who whobot");   // 🤖 角色名字旁邊放 AI 老師：念這句的時候嘴巴會動，像店員在講話（2026-12-05 家長）
+    if (window.AIBot) who.append(AIBot.el("idle", 36));
+    who.append(document.createTextNode(chat.aiRole)); m.appendChild(who);
     const bub = el("div","bubble" + ($("listenFirst").checked ? " hide" : ""));
     const zhNode = el("div","zh", zh);
     bub.append(el("div","en", line), zhNode);
