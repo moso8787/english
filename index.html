@@ -1448,7 +1448,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/5 第 67 版";
+  const APP_VER = "12/6 第 68 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -5531,7 +5531,10 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
     const box = $("rLessons"); box.innerHTML = "";
     $("rLessonsWrap").hidden = !lessons.length;
     unitBar(box);
-    const mine = lessons.filter(l => isMine(l) && inUnitF(l)), others = lessons.filter(l => !isMine(l) && inUnitF(l));
+    // 2026-12-06 家長：Yuna 換成 Tree House 9，以前 Tree House 8 的課文不用練了 → 收到最下面「以前的課本」，不刪紀錄
+    const oldBk = (() => { try{ const r = readers.find(x => x.id === curReader), B = r && BOOK_SEED && BOOK_SEED[bookKey(r)]; if (!B || B.book !== "Tree House 9") return null; const since = new Date(2026, 10, 26).getTime(); return l => l.book ? l.book !== B.book : (+l.at || 0) < since; }catch(_){ return null; } })();
+    const oldL = oldBk ? lessons.filter(l => isMine(l) && inUnitF(l) && oldBk(l)) : [];
+    const mine = lessons.filter(l => isMine(l) && inUnitF(l) && oldL.indexOf(l) < 0), others = lessons.filter(l => !isMine(l) && inUnitF(l) && !(oldBk && oldBk(l)));
     if (!mine.length) box.appendChild(el("p","muted", bookUnitF ? "這個單元還沒有" + readerName(curReader) + "的課文。" : readerName(curReader) + " 還沒有課文。拍一課課本，或從下面「其他人的課文」挑一課來唸。"));
     mine.forEach(l => {
       const row = el("div","rlesson");
@@ -5553,6 +5556,11 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
       if (isBookItem(l)){ pinGuard(ed); pinGuard(del); t.appendChild(el("div","rl-others", "📚 " + (l.book || "課本") + (l.page ? "・第 " + l.page + " 頁" : ""))); }
       row.append(t, go, ed, del); box.appendChild(row);
     });
+    if (oldL.length){
+      const det = el("details","rothers"); det.appendChild(el("summary", null, "📦 以前的課本（Tree House 8）" + oldL.length + " 課：現在不用練了，紀錄還留著"));
+      oldL.forEach(l => { const row = el("div","rlesson"), t = el("div","rl-t"), me = sc(l), done = Object.keys(me.stars).length; t.appendChild(el("b", null, l.title)); t.appendChild(el("span","muted", "唸過 " + done + " / " + l.items.length + " 句" + (done ? "・平均 ⭐ " + fmtAvg(avgOf(me.stars)) : ""))); const go = el("button","b","▶ 練習"); go.onclick = () => openLesson(l); row.append(t, go); det.appendChild(row); });
+      box.appendChild(det);
+    }
     if (others.length){
       const det = el("details","rothers"); det.appendChild(el("summary", null, "👀 其他人的課文（" + others.length + " 課）——唸過就會變成" + readerName(curReader) + "的"));
       others.forEach(l => {

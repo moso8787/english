@@ -783,7 +783,7 @@
   var TH9S = [
     {h:1, name:"📘 單字・認識", desc:"看中文選英文、看英文選中文、聽發音選字", topics:["voc","vocL"], mix:{voc:11, vocL:4}, n:15, from:1},
     {h:2, name:"🗣️ 單字・口說", desc:"在英文 App 單字小考「唸」：答對 85% 拿心", app:true, from:2},
-    {h:3, name:"✏️ 單字・拼寫", desc:"看中文寫出英文片語，動詞要會寫過去式（跟補習班 Spelling 一樣）", topics:["spell","past"], mix:{spell:6, past:4}, n:10, from:3},
+    {h:3, name:"✏️ 單字・拼寫", desc:"看中文寫出英文片語，後面括號寫詞性和過去式，例如 put on a play (v.)(put)", topics:["spell"], n:10, from:3},
     {h:4, name:"💬 跟讀・對話", desc:"在英文 App 跟讀課本對話頁：平均 4 星拿心", app:true, from:1},
     {h:5, name:"🎯 錯題複習", desc:"前面錯過的題目為主，不夠再補新題", wrong:true, n:15, from:5},
     {h:6, name:"📖 閱讀＋聽音辨字", desc:"讀短文回答問題，再聽字圈出聽到的那一個", topics:["read","snd"], n:13, from:4},
@@ -807,8 +807,9 @@
         LQ(M("voc", "How do you say「" + w[1] + "」in English?", [w[0]].concat(others(w, 0)), 0, w[0] + "＝" + w[1] + "（" + w[2] + "）"), w[4]);
         LQ(M("voc", "What does “" + w[0] + "” mean?", [w[1]].concat(others(w, 1)), 0, w[0] + "＝" + w[1]), w[4]);
         LQ(Object.assign(M("vocL", "🎧 Listen and choose the word you hear.", [w[0]].concat(others(w, 0)), 0, "唸的是 " + w[0] + "（" + w[1] + "）"), {say: noPar(w[0])}), w[4]);
-        LQ({t:"spell", type:"fill", q:"Write it in English：" + w[1] + "（" + w[2] + "）", acc: accOf(w[0]), ans: w[0], exp: w[0] + "＝" + w[1]}, w[4]);
-        if (w[3]) LQ({t:"past", type:"fill", q:"Write the past tense：" + verb(w[0]) + " →　（" + w[0] + "）", acc: [w[3]], ans: w[3], exp: verb(w[0]) + " 的過去式是 " + w[3] + "：" + w[0].replace(verb(w[0]), w[3])}, w[4]);
+        // 2026-12-06 家長：補習班拼寫要順便寫詞性和過去式，例如 put on a play (v.)(put)；慣用語只寫句子
+        var full = w[0] + (w[2] === "idiom" ? "" : " (" + w[2] + ")" + (w[3] ? "(" + w[3] + ")" : ""));
+        LQ({t:"spell", type:"fill", spellPOS: {phrase: accOf(w[0]), pos: w[2] === "idiom" ? "" : w[2], past: w[3] || ""}, q:"Write it in English：" + w[1] + (w[2] === "idiom" ? "" : "\n（後面加括號寫詞性" + (w[3] ? "和過去式" : "") + "）"), acc: [full], ans: full, exp: "完整寫法：" + full + "（" + w[1] + "）"}, w[4]);
       });
       (d.syn || []).forEach(function(y){ var w = W.filter(function(x){ return x[0] === y[0]; })[0]; LQ(M("voc", "Which one means the same as “" + y[1] + "”?", [y[0]].concat(others(w || [y[0], "", ""], 0)), 0, y[1] + "＝" + y[0]), w ? w[4] : 0); });
       (d.gram || []).forEach(function(a){
@@ -830,6 +831,23 @@
         topicName: tn, scopes: [{id: "all", name: "全部", topics: Object.keys(tn)}], bank: bank, gramTopics: Object.keys(d.gramName || {})});
     });
   })();
+  // 拼寫＋詞性＋過去式的批改：片語 60%、詞性 20%、過去式 20%（沒有過去式的：片語 80%、詞性 20%；慣用語只看句子）
+  function th9Spell(q, v){
+    var sp = q.spellPOS, raw = String(v || "").replace(/（/g, "(").replace(/）/g, ")"), groups = [], m, re = /\(([^()]*)\)/g;
+    while ((m = re.exec(raw))) groups.push(m[1].trim());
+    var nz = function(x){ return String(x || "").toLowerCase().replace(/[^a-z]/g, ""); };
+    var posG = groups.filter(function(g){ return /^(v|n|adj|adv|prep|phr|conj|pron)\.?$/i.test(g); })[0] || "";
+    var pastG = sp.past ? groups.filter(function(g){ return g !== posG && !/^(someone|something)$/i.test(g) && nz(g) === nz(sp.past); })[0] || groups.filter(function(g){ return g !== posG && !/^(someone|something)$/i.test(g); }).pop() || "" : "";
+    var base = raw; [posG, pastG].forEach(function(g){ if (g) base = base.replace("(" + g + ")", " "); });
+    var okP = sp.phrase.some(function(a){ return nz(a) === nz(base) || nz(a.replace(/\(someone\)/i, "")) === nz(base.replace(/\(?someone\)?/i, "")); });
+    var okPos = !sp.pos || nz(posG) === nz(sp.pos), okPast = !sp.past || nz(pastG) === nz(sp.past);
+    var wP = sp.pos ? (sp.past ? 0.6 : 0.8) : 1, sc = (okP ? wP : 0) + (sp.pos && okPos ? 0.2 : 0) + (sp.past && okPast ? 0.2 : 0);
+    sc = Math.round(sc * 10) / 10;
+    var bits = ["片語 " + (okP ? "✅" : "❌")];
+    if (sp.pos) bits.push("詞性 " + (okPos ? "✅" : "❌（要寫 (" + sp.pos + ")）"));
+    if (sp.past) bits.push("過去式 " + (okPast ? "✅" : "❌（要寫 (" + sp.past + ")）"));
+    return {sc: sc, comment: bits.join("、")};
+  }
   function th9Lesson(u){   // 補習班上到第幾堂：家長設定過就用家長的，不然照日期算
     var set = (store.get("th9Lesson", {}) || {})[u.id];
     if (set && set.n) return set.n;
@@ -862,7 +880,7 @@
       var wr = P.bank.filter(function(q){ return q.t === "qW"; }), half = Math.ceil(wr.length / 2);
       var ws = B ? wr.slice(half).concat(wr.slice(0, half)) : wr.slice();
       ws = ws.slice(0, 4);
-      qs = take(["snd"], 3, B).concat(take(["spell"], 6, B), take(["past"], 2, B), ws);
+      qs = take(["snd"], 3, B).concat(take(["spell"], 8, B), ws);
       cur.th9Paper = true;
       return qs.map(prepQ);
     }
@@ -1963,7 +1981,7 @@
     $("qTopic").textContent = (cur.unit.topicName[q.t] || "") + (cur.unit.stage && q.L ? "・Lesson " + q.L : "") + (cur.ai ? "・AI 出題" : "");
     $("qBar").style.width = (cur.i / n * 100) + "%";
     renderDots();
-    $("qText").innerHTML = (q.pas ? '<div style="font-size:19px;line-height:1.6;background:#fffbe8;border:2px solid #f1d57a;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:400">📖 ' + esc(q.pas) + "</div>" : "") + (q.type === "tf" ? "（是非）" : "") + (q.enW ? fmt(q.q).replace(/\n/g, "<br>") : fmt(q.q));
+    $("qText").innerHTML = (q.pas ? '<div style="font-size:19px;line-height:1.6;background:#fffbe8;border:2px solid #f1d57a;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:400">📖 ' + esc(q.pas) + "</div>" : "") + (q.type === "tf" ? "（是非）" : "") + (q.enW || q.spellPOS ? fmt(q.q).replace(/\n/g, '<br><span style="font-size:.75em;font-weight:400;color:#7a6650">').replace(/$/, q.spellPOS && /\n/.test(q.q) ? "</span>" : "") : fmt(q.q));
     $("qFig").innerHTML = figSVG(q.fig);
     $("qExp").innerHTML = ""; $("nextBtn").classList.add("hide");
     setupHint(q);
@@ -1988,6 +2006,7 @@
   // ── 💡 提示（2026-11-28）：不扣分。選擇題刪掉一個錯的選項；填充題說字數、遮住答案的解說；造句給詞義和句子開頭；計算題給解題方向 ──
   function maskAns(txt, q){ var s = String(txt || ""); (q.acc || []).concat(q.word ? [q.word] : []).forEach(function(a){ if (a) s = s.split(a).join(Array(String(a).length + 1).join("○")); }); return s; }
   function hintOf(q){
+    if (q.spellPOS){ var hq = Object.assign({}, q, {acc: [q.spellPOS.phrase[1] || q.spellPOS.phrase[0]], spellPOS: null}); return hintOf(hq) + (q.spellPOS.pos ? "<br>格式：片語 (詞性)" + (q.spellPOS.past ? "(過去式)" : "") + "，例如 put on a play (v.)(put)" : ""); }
     if (q.type === "fill" && /^[\x00-\x7F]+$/.test(String(q.acc[0])) && /[A-Za-z]/.test(String(q.acc[0]))){   // 英文填空：露出一半左右的字母（2026-12-06 家長：提示多幾個字母）
       var A = String(q.acc[0]).replace(/\s*\((someone|something)\)\s*/g, " ").trim(), k0 = 0, nL = A.replace(/[^A-Za-z]/g, "").length;
       var shown = A.split("").map(function(c, i){ if (!/[A-Za-z]/.test(c)) return c === " " ? "　" : c; var first = i === 0 || !/[A-Za-z]/.test(A.charAt(i - 1)); k0++; return first || k0 % 2 === 1 ? c : "_"; }).join(" ");
@@ -2113,8 +2132,10 @@
       "給分：1＝有用到這個詞、詞義和用法正確、句子通順完整、意思合理、沒有錯字；0.5＝有用到但不太通順、太短、或有 1～2 個錯字；0＝沒用到這個詞（照筆跡看，寫錯字的詞不算有用到）、詞義用錯、句子不合理或看不出來。不要因為句子簡單就扣分。\n" + JS + ",\"better\":\"不是滿分時，給一個改好的句子\"}";
     else p = "你是台灣國小" + g + "年級的" + ((cur.unit && cur.unit.subjName) || "國語") + "老師，在批改填充題。題目：" + q.q + "\n可以接受的答案：「" + acc.join("」或「") + "」" + (en ? "（英文，大小寫不拘）" : "（繁體字）") + "。\n" + READ +
       "給分：1＝和可以接受的答案之一完全一樣" + (en ? "（拼字完全正確）" : "（每個字都寫對，錯字、別字、同音字、簡體字、用注音代替都算錯）") + "；0.5＝答案有兩個字以上，一半以上寫對；0＝其他。\n" + JS + "}";
+    if (q.spellPOS) p = "你是台灣補習班的英語老師。學生看中文「" + q.q.split("\n")[0].replace(/^Write it in English：/, "") + "」，要寫出英文片語，後面用括號寫詞性和動詞過去式，例如 put on a play (v.)(put)。\n" + READ + "請把學生寫的內容（包括括號和裡面的字）一字不漏照抄在 seen。\n只回傳 JSON：{\"seen\":\"學生寫的內容\",\"sc\":0,\"comment\":\"\"}";
     var norm = function(x){ return en ? String(x || "").toLowerCase().replace(/[^a-z]/g, "") : normTxt(x); };
     return callGemini([{inlineData:{mimeType:"image/jpeg", data: img}}, {text: p}], {think: "low", temp: 0.1, timeout: 40000}).then(function(j){
+      if (q.spellPOS){ var sp0 = String(j.seen || "").slice(0, 120), g0 = th9Spell(q, sp0); return {sc: g0.sc, seen: sp0, comment: g0.comment.replace(/<br>/g, "　"), better: g0.sc < 1 ? q.ans : ""}; }
       var sc = +j.sc; if (!(sc === 0 || sc === 0.5 || sc === 1)) sc = sc >= 0.75 ? 1 : sc >= 0.25 ? 0.5 : 0;
       var seen = String(j.seen || "").slice(0, 120);
       if (acc.length && md !== "py"){   // 有標準答案的：照 AI 看到的字再對一次，看到的跟答案不一樣就不能滿分
@@ -2205,6 +2226,7 @@
     $("txtGo").onclick = function(){
       var v = inp.value.trim(); if (!v){ inp.focus(); return; }
       inp.disabled = true; $("txtGo").disabled = true;
+      if (!sent && q.spellPOS){ var gr = th9Spell(q, v); finishText(q, gr.sc, v, gr.comment); return; }
       if (!sent){
         var ok = q.acc.some(function(a){ return normTxt(a) === normTxt(v); }), note = "";
         if (!ok && cur.unit && cur.unit.subject !== "chi"){   // 不是國語：只差同音字也算對
