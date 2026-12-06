@@ -227,7 +227,7 @@ window.TH9 = {
         var key = "th9-" + u.key + "-L" + H.L + "-" + H.kind;
         var les = d.L.filter(function(x){ return x.bookId === key && (!x.owner || x.owner === kidId); })[0];
         var rd = les ? lessonAvg(les, kidId) : null, rdSt = rd ? rd.avg : 0;
-        var v = {link: les ? "#lesson=" + les.id : "", has: !!les, read: rdSt, readInfo: !les ? "跟讀課文還沒放進英文 App（請爸媽貼上）" : rd.done ? "跟讀平均 " + rdSt.toFixed(1) + " 星" : "跟讀還沒開始"};
+        var v = {link: les ? "#lesson=" + les.id : "", has: !!les, read: rdSt, readInfo: !les ? "跟讀課文還沒放（請爸媽在這頁上面按「📂 上傳課文檔」）" : rd.done ? "跟讀平均 " + rdSt.toFixed(1) + " 星" : "跟讀還沒開始"};
         var avg;
         if (H.kind === "w"){
           var vs = d.V.filter(function(x){ return x.bookId === u.key + "-L" + H.L + "-voc" && (!x.owner || x.owner === kidId); })[0], sayP = 0;

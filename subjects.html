@@ -827,10 +827,13 @@
       });
       bank.forEach(function(q){ q.uid = id; q.ot = q.t; });
       UNITS.push({id: id, grade: 6, subject: "eng", subjName: "英語", book: B.book, n: 15, th9: d, kidOnly: B.kid,
-        title: "🏠 Tree House 9｜" + d.title, desc: "補習班 " + d.title + "（課本 " + d.pages + "）：照補習班每堂課 2 顆心（單字心、跟讀心），最後兩顆是單元小考。",
+        title: "🏠 Tree House 9｜" + d.title, desc: "補習班 " + d.title + "（課本 " + d.pages + "）" + th9Span(d) + "：照補習班每堂課 2 顆心（單字心、跟讀心），最後兩顆是單元小考。",
         topicName: tn, scopes: [{id: "all", name: "全部", topics: Object.keys(tn)}], bank: bank, gramTopics: Object.keys(d.gramName || {})});
     });
   })();
+  // 2026-12-07 家長：日期寫出來（例：12/7（一））
+  function th9MD(x){ if (!x) return ""; var p = x.split("-"), w = "日一二三四五六".charAt(new Date(+p[0], +p[1] - 1, +p[2]).getDay()); return (+p[1]) + "/" + (+p[2]) + "（" + w + "）"; }
+  function th9Span(d){ var a = d.lessons || []; return a.length ? "，上課 " + th9MD(a[0]) + "～" + th9MD(a[a.length - 1]) : ""; }
   // 拼寫＋詞性＋過去式的批改：片語 60%、詞性 20%、過去式 20%（沒有過去式的：片語 80%、詞性 20%；慣用語只看句子）
   function th9Spell(q, v){
     var sp = q.spellPOS, raw = String(v || "").replace(/（/g, "(").replace(/）/g, ")"), groups = [], m, re = /\(([^()]*)\)/g;
@@ -937,6 +940,28 @@
       : "還差一點點！要 4 顆星（" + (paper ? "85 分" : "答對 85%") + " 以上）才拿得到這顆心，看看下面錯的題目再來一次 💪";
     box.innerHTML = (paper ? '<div class="center" style="font-size:30px;font-weight:900;color:#c2410c">考卷分數 ' + paper.got + " / " + paper.full + "</div>" : "") + '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + msg + '</div><div class="center muted">這個單元目前 ' + (rec.hearts || []).length + " / " + HN + " 顆心</div>";
   }
+  // 跟讀課文檔匯入（格式跟英文 App 一樣：## TH9|u1|1|w|標題|頁碼，下面每行「英文|中文」），寫進英文 App 的課文（lessons）
+  function th9Import(txt, owner){
+    var blocks = [], b = null;
+    String(txt).replace(/\r/g, "").split("\n").forEach(function(line){
+      var m = line.match(/^\s*##\s*TH9\|([a-z0-9]+)\|(\d+)\|([wr])\|([^|]*)\|?(\d*)/i);
+      if (m){ b = {unit: m[1], L: +m[2], kind: m[3], title: m[4].trim(), page: +m[5] || 0, items: []}; blocks.push(b); return; }
+      if (!b || !line.trim() || /^\s*#/.test(line)) return;
+      var p = line.split("|"); if (p[0] && /[A-Za-z]/.test(p[0])) b.items.push({who: "", en: p[0].trim(), zh: (p[1] || "").trim()});
+    });
+    if (!blocks.length) return {err: "這個檔案不是跟讀課文檔（找不到「## TH9|」開頭的段落）"};
+    var lessons = store.get("lessons", []) || [], add = 0, upd = 0, same = 0;
+    var hid = function(s){ var h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return 7e12 + (h % 1e9); };   // 跟英文 App 的 bookId() 一樣
+    blocks.forEach(function(bk){
+      if (!bk.items.length) return;
+      var bid = "th9-" + bk.unit + "-L" + bk.L + "-" + bk.kind, old = lessons.filter(function(l){ return l.bookId === bid && l.owner === owner; })[0];
+      if (old){ if (JSON.stringify(old.items.map(function(i){ return i.en; })) !== JSON.stringify(bk.items.map(function(i){ return i.en; }))){ old.items = bk.items; old.title = bk.title; old.at = Date.now(); upd++; } else same++; return; }
+      lessons.unshift({id: hid(owner + "|" + bid), bookId: bid, book: "Tree House 9", th9: {unit: bk.unit, L: bk.L, kind: bk.kind}, title: bk.title, items: bk.items, scores: {}, scale: 5, at: Date.now(), owner: owner, page: bk.page, unit: bk.unit});
+      add++;
+    });
+    store.set("lessons", lessons.slice(0, 120));
+    return {add: add, upd: upd, same: same};
+  }
   function th9Page(u){   // 單元頁：照補習班每堂課 2 顆心（2026-12-07 家長），最後兩顆是單元小考
     var app = {}; try{ app = (window.TH9 && TH9.syncApp ? TH9.syncApp(cur.kid, kidName()) : {})[u.id] || {}; }catch(_){}
     var rec = th9Rec(u), stg = rec.stages || {}, L = th9Lesson(u), par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn());
@@ -946,16 +971,27 @@
     $("scopes").previousElementSibling.textContent = "❤️ 這個單元的 " + HS.length + " 顆心（" + ((rec.hearts || []).length) + " / " + HS.length + "）";
     $("startBtn").parentNode.classList.add("hide"); $("wrongNote").textContent = "";
     var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
-    var dates = u.th9.lessons || [], md = function(x){ return x ? x.slice(5).replace("-", "/") : ""; };
+    var dates = u.th9.lessons || [], md = th9MD;
     var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
-    info.textContent = "📅 補習班現在上到第 " + L + " 堂（第 " + (nL + 1) + " 堂 Review 上完開小考，第 " + (nL + 2) + " 堂考 Quiz" + (dates[nL + 1] ? "，預估 " + md(dates[nL + 1]) : "") + "）。上完哪一堂，那一堂的 2 顆心就打開，下一堂上課前做完最好。";
+    var ov = (store.get("th9Lesson", {})[u.id] || {}).n;
+    info.innerHTML = "📅 今天 " + esc(md(today())) + "，補習班" + (L ? "上到第 <b>" + L + "</b> 堂" + (L <= nL + 2 && dates[L - 1] ? "（" + esc(md(dates[L - 1])) + "）" : "") : "還沒開始上這個單元") + (ov ? "（家長調整的）" : "（照上課日期每天自動算）") +
+      "。<br>第 " + (nL + 1) + " 堂 Review " + esc(md(dates[nL] || "")) + " 上完開小考，第 " + (nL + 2) + " 堂 " + esc(md(dates[nL + 1] || "")) + " 在補習班考 Quiz。上完哪一堂，那一堂的 2 顆心就打開，下一堂上課前做完最好。";
     sb.appendChild(info);
     var btn = function(txt, cls, fn, dis){ var b = document.createElement("button"); b.className = cls; b.style.cssText = "font-size:17px;padding:9px 12px;margin:4px 6px 0 0"; b.textContent = txt; if (dis) b.disabled = true; else b.onclick = fn; return b; };
+    // 2026-12-07 家長：跟讀課文檔（Claude 整理的 .txt）在這裡上傳，不用再到英文 App
+    var nLes = 0; try{ var allL = (store.get("lessons", []) || []).concat(Object.keys((store.get("subEngCloud", {}) || {}).lesson || {}).map(function(k){ return store.get("subEngCloud", {}).lesson[k]; })), seenL = {};
+      allL.forEach(function(x){ if (x && x.owner === cur.kid && x.th9 && x.th9.unit === u.th9.key && !seenL[x.bookId]){ seenL[x.bookId] = 1; nLes++; } }); }catch(_){}
+    var up = document.createElement("div"); up.className = "note"; up.style.cssText = "margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px";
+    up.innerHTML = '<span>' + (nLes >= nL * 2 ? "✅ 跟讀課文已放好（" + nLes + " 份）" : "📂 跟讀課文" + (nLes ? "只放了 " + nLes + " / " + nL * 2 + " 份" : "還沒放") + "，家長上傳 Claude 給的「跟讀課文 Unit " + u.th9.no + ".txt」") + "</span>";
+    var fi = document.createElement("input"); fi.type = "file"; fi.accept = ".txt,text/plain"; fi.hidden = true;
+    var ub = btn(nLes >= nL * 2 ? "📂 重新上傳" : "📂 上傳課文檔（.txt）", "btn2", function(){ if (!par && !askPin()) return; fi.click(); });
+    fi.onchange = function(){ var f = fi.files[0]; fi.value = ""; if (!f) return; f.text().then(function(t){ var r = th9Import(t, cur.kid); alert(r.err || "✅ 放進 " + kidName() + " 的跟讀課文：新增 " + r.add + " 份" + (r.upd ? "、更新 " + r.upd + " 份" : "") + (r.same ? "、" + r.same + " 份本來就有" : "") + "。\n打開英文 App 時會自動同步到雲端。"); renderUnit(); }, function(e){ alert("讀不到這個檔案：" + e.message); }); };
+    up.appendChild(ub); up.appendChild(fi); sb.appendChild(up);
     var f1 = function(x){ return (Math.round((x || 0) * 10) / 10).toFixed(1); };
     HS.forEach(function(H){
       if (H.kind === "w" || H.kind === "q" && H.quiz === 0){
         var t = document.createElement("div"); t.style.cssText = "font-size:19px;font-weight:900;margin:14px 0 2px;color:#7a4b10";
-        t.textContent = H.kind === "q" ? "📄 Lesson " + H.L + " Review：單元小考" : "📘 Lesson " + H.L + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "");
+        t.textContent = H.kind === "q" ? "📄 Lesson " + H.L + " Review" + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "") + "：單元小考" + (dates[H.L] ? "，補習班 " + md(dates[H.L]) + " 考 Quiz" : "") : "📘 Lesson " + H.L + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "");
         sb.appendChild(t);
       }
       var o = stg[H.h] || {}, got = (o.st || 0) >= 4, lock = H.L > L && !par, a = app[H.h] || {}, hwLock = H.kind === "q" && !hw.ok && !par && !lock;
@@ -967,7 +1003,7 @@
       if (H.kind === "w") det = "✏️ 考寫 " + f1(a.write) + "　🎤 考唸 " + f1(a.say) + "　📖 跟讀 " + f1(a.read) + "　→ 平均 <b>" + f1(a.avg) + "</b> 星" + (a.has ? "" : '<br><span class="muted">' + esc(a.readInfo || "") + "</span>");
       else if (H.kind === "r") det = "📖 跟讀平均 <b>" + f1(a.avg) + "</b> 星" + (a.has ? "" : '<br><span class="muted">' + esc(a.readInfo || "") + "</span>");
       var right = document.createElement("div"); right.style.flex = "1";
-      right.innerHTML = '<div style="font-size:19px;font-weight:800">' + esc(H.name) + '</div><div class="muted" style="font-size:15px">' + esc(H.desc) + '</div><div style="font-size:15px;margin-top:3px">' + stars + (stars && det ? "　" : "") + det + "</div>" +
+      right.innerHTML = '<div style="font-size:19px;font-weight:800">' + esc(H.name) + '</div><div class="muted" style="font-size:15px">' + esc(H.desc) + '</div>' + (H.kind === "q" && dates[H.L - 1] ? '<div style="font-size:15px;color:#7a4b10">📅 ' + esc(md(dates[H.L - 1])) + " 上完 Review 開放" + (dates[H.L] ? "，" + esc(md(dates[H.L])) + " 補習班考試前做完" : "") + "</div>" : "") + '<div style="font-size:15px;margin-top:3px">' + stars + (stars && det ? "　" : "") + det + "</div>" +
         (hwLock ? '<div style="color:#c2410c;font-size:15px">📝 ' + (hw.n ? "作業小幫手還有 " + hw.bad + " 題要訂正，訂正到全對才能考小考" : "要先用英文 App 的作業小幫手檢查這個單元的作業，訂正到全對才能考小考") + "</div>" : "");
       var bx = document.createElement("div");
       if (lock) bx.appendChild(btn("🔒 第 " + H.L + " 堂上完才開" + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + "）" : ""), "btn2", null, true));
