@@ -1088,6 +1088,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
       <div class="row" id="rAddRow" hidden>
         <button class="b primary" id="rPhotoBtn">📷 拍照／選照片</button><input type="file" id="rPhotos" accept="image/*" multiple hidden>
         <button class="b" id="rPasteBtn">✍️ 直接貼上課文</button>
+        <button class="b" id="rFileBtn">📂 上傳課文檔（.txt）</button><input type="file" id="rFile" accept=".txt,text/plain" hidden>
       </div>
       <div class="thumbs" id="rThumbs"></div>
       <textarea id="rPaste" class="rpaste" hidden placeholder="把課文貼在這裡，一行一句（也可以整段貼上，會自動依句號切開）"></textarea>
@@ -1449,7 +1450,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/7 第 69 版";
+  const APP_VER = "12/7 第 70 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -5230,6 +5231,14 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
     saveLessons(); renderLessons();
     alert("✅ 放進 " + readerName(r.id) + " 的課文：新增 " + add + " 份" + (upd ? "、更新 " + upd + " 份" : "") + "。");
   }
+  // 2026-12-07 家長：課文檔（Claude 整理的 .txt）直接上傳，不用複製貼上
+  $("rFileBtn").onclick = () => $("rFile").click();
+  $("rFile").onchange = async () => {
+    const f = $("rFile").files[0]; $("rFile").value = ""; if (!f) return;
+    let t = ""; try{ t = await f.text(); }catch(e){ alert("讀不到這個檔案：" + e.message); return; }
+    if (/^\s*##\s*TH9\|/m.test(t)) th9Import(t);
+    else { const items = splitText(t).map(en => ({en, zh:"", who:""})); if (!items.length){ alert("檔案裡找不到英文課文"); return; } openEditor({title: f.name.replace(/\.txt$/i, ""), items}); }
+  };
   // 課本頁碼：只留正整數（「p.12」「12」都可以），其他當 0
   const pageNum = v => { const n = parseInt(String(v == null ? "" : v).replace(/[^0-9]/g, ""), 10); return n > 0 && n < 1000 ? n : 0; };
   function splitText(t){
