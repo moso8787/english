@@ -217,6 +217,7 @@ window.TH9 = {
       var H = []; for (var h = 1; h <= 10; h++) if ((sg[h] || {}).st >= 4) H.push(sg[h].c || "r");
       if (JSON.stringify(H) !== JSON.stringify(rec.hearts || [])) changed = true;
       rec.hearts = H; rec.passN = H.length; rec.pass = H.length >= 10; rec.chest = H.length >= 5; rec.chest2 = H.length >= 10;
+      if (!rec.last && H.length){ var t2 = new Date(); rec.last = {d: t2.getFullYear() + "-" + ("0" + (t2.getMonth() + 1)).slice(-2) + "-" + ("0" + t2.getDate()).slice(-2), st: 0, s: 0, n: 0, comment: "英文 App 的紀錄換算"}; changed = true; }   // 地圖要有 last 才不會出錯
       if (changed) m[u.id] = rec;
     });
     if (changed){ try{ localStorage.setItem("subMap", JSON.stringify(all)); }catch(e){} }
