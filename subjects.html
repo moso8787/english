@@ -804,25 +804,25 @@
       var verb = function(x){ return String(x).split(" ")[0]; };
       var others = function(w, k){ var same = W.filter(function(x){ return x !== w && x[2] === w[2]; }), any = W.filter(function(x){ return x !== w; }); return shuffle(same.length >= 3 ? same : any).slice(0, 3).map(function(x){ return x[k]; }); };
       W.forEach(function(w){
-        LQ(M("voc", "「" + w[1] + "」的英文是？", [w[0]].concat(others(w, 0)), 0, w[0] + "＝" + w[1] + "（" + w[2] + "）"), w[4]);
-        LQ(M("voc", w[0] + "　的意思是？", [w[1]].concat(others(w, 1)), 0, w[0] + "＝" + w[1]), w[4]);
-        LQ(Object.assign(M("vocL", "🎧 聽聽看，選出你聽到的", [w[0]].concat(others(w, 0)), 0, "唸的是 " + w[0] + "（" + w[1] + "）"), {say: noPar(w[0])}), w[4]);
-        LQ({t:"spell", type:"fill", q:"看中文，寫出英文：" + w[1] + "（" + w[2] + "）", acc: accOf(w[0]), ans: w[0], exp: w[0] + "＝" + w[1]}, w[4]);
-        if (w[3]) LQ({t:"past", type:"fill", q:"寫出動詞的過去式：" + verb(w[0]) + " →（" + w[0] + "）", acc: [w[3]], ans: w[3], exp: verb(w[0]) + " 的過去式是 " + w[3] + "：" + w[0].replace(verb(w[0]), w[3])}, w[4]);
+        LQ(M("voc", "How do you say「" + w[1] + "」in English?", [w[0]].concat(others(w, 0)), 0, w[0] + "＝" + w[1] + "（" + w[2] + "）"), w[4]);
+        LQ(M("voc", "What does “" + w[0] + "” mean?", [w[1]].concat(others(w, 1)), 0, w[0] + "＝" + w[1]), w[4]);
+        LQ(Object.assign(M("vocL", "🎧 Listen and choose the word you hear.", [w[0]].concat(others(w, 0)), 0, "唸的是 " + w[0] + "（" + w[1] + "）"), {say: noPar(w[0])}), w[4]);
+        LQ({t:"spell", type:"fill", q:"Write it in English：" + w[1] + "（" + w[2] + "）", acc: accOf(w[0]), ans: w[0], exp: w[0] + "＝" + w[1]}, w[4]);
+        if (w[3]) LQ({t:"past", type:"fill", q:"Write the past tense：" + verb(w[0]) + " →　（" + w[0] + "）", acc: [w[3]], ans: w[3], exp: verb(w[0]) + " 的過去式是 " + w[3] + "：" + w[0].replace(verb(w[0]), w[3])}, w[4]);
       });
-      (d.syn || []).forEach(function(y){ var w = W.filter(function(x){ return x[0] === y[0]; })[0]; LQ(M("voc", "哪一個和「" + y[1] + "」意思一樣？", [y[0]].concat(others(w || [y[0], "", ""], 0)), 0, y[1] + "＝" + y[0]), w ? w[4] : 0); });
+      (d.syn || []).forEach(function(y){ var w = W.filter(function(x){ return x[0] === y[0]; })[0]; LQ(M("voc", "Which one means the same as “" + y[1] + "”?", [y[0]].concat(others(w || [y[0], "", ""], 0)), 0, y[1] + "＝" + y[0]), w ? w[4] : 0); });
       (d.gram || []).forEach(function(a){
         var q = a[0] === "m" ? M(a[1], a[2], a[3], a[4], a[5]) : a[0] === "t" ? T(a[1], a[2], a[3], a[4]) :
           a[0] === "f" ? {t: a[1], type: "fill", q: a[2], acc: a[3], ans: a[3][0], exp: a[4]} :
           a[0] === "o" ? {t: a[1], type: "order", q: a[2] + "（照順序點字）", items: a[3], ans: a[3].join(" "), exp: a[4]} : null;
-        if (q) LQ(q, 0);
+        if (q) LQ(q, (d.gramLesson || {})[a[1]] || 1);
       });
       (d.read || []).forEach(function(r){
-        r.qs.forEach(function(a){ var q = a[0] === "m" ? M("read", a[1], a[2], a[3], a[4]) : T("read", a[1], a[2], a[3]); q.pas = r.p; q.q = q.q; LQ(q, 0); });
+        r.qs.forEach(function(a){ var q = a[0] === "m" ? M("read", a[1], a[2], a[3], a[4]) : T("read", a[1], a[2], a[3]); q.pas = r.p; LQ(q, d.readLesson || 1); });
       });
-      (d.snd || []).forEach(function(x){ LQ(Object.assign(M("snd", "🎧 Listen and circle：圈出你聽到的字", [x[0], x[1]], 0, "唸的是 " + x[0] + "，不是 " + x[1] + "。注意字尾的音！"), {say: x[0]}), 0); });
+      (d.snd || []).forEach(function(x){ LQ(Object.assign(M("snd", "🎧 Listen and circle the word you hear.", [x[0], x[1]], 0, "唸的是 " + x[0] + "，不是 " + x[1] + "。注意字尾的音！"), {say: x[0]}), x[2] || 1); });
       (d.write || []).forEach(function(w, k){
-        LQ({t:"qW", type:"sent", wi:k, tense: w.tag, q:"【" + w.tag + "】" + w.sit + "\n" + w.q + "\n（用完整的英文句子回答" + (w.use ? "，要用到「" + w.use + "」" : "") + "）", word: w.use || "", words: w.use ? [w.use] : [], ans: w.ans, exp: "參考答案：" + w.ans + "（時態：" + {Past:"過去式", Now:"現在（進行式）", Future:"未來式 will"}[w.tag] + "）", enW: w}, 0);
+        LQ({t:"qW", type:"sent", wi:k, tense: w.tag, q:"【" + w.tag + "】" + w.sit + "\n" + w.q + "\n(Answer with a complete sentence." + (w.use ? " Use: " + w.use : "") + ")", word: w.use || "", words: w.use ? [w.use] : [], ans: w.ans, exp: "參考答案：" + w.ans + "（時態：" + {Past:"過去式", Now:"現在（進行式）", Future:"未來式 will"}[w.tag] + "）", enW: w}, w.L || 1);
       });
       bank.forEach(function(q){ q.uid = id; q.ot = q.t; });
       UNITS.push({id: id, grade: 6, subject: "eng", subjName: "英語", book: B.book, n: 15, th9: d, kidOnly: B.kid,
@@ -849,7 +849,12 @@
     var wOf = function(q){ return wsc[qKey(q)] || 0; };
     var take = function(topics, n, wrongFirst){
       var pool = shuffle(P.bank.filter(function(q){ return topics.indexOf(q.t) >= 0 && okL(q); })).sort(function(a, b){ return wrongFirst ? (wOf(b) - wOf(a)) || (seenN(a) - seenN(b)) : seenN(a) - seenN(b); });
-      return wrongFirst ? pool.slice(0, n) : spreadPick(pool, n);
+      if (wrongFirst) return pool.slice(0, n);
+      // 照補習班進度：最近一堂教的大約佔一半，其他上過的 Lesson 補滿（2026-12-06 家長）
+      var top = Math.max.apply(null, pool.map(function(q){ return q.L || 0; }).concat([0])), A = pool.filter(function(q){ return (q.L || 0) === top; }), Bp = pool.filter(function(q){ return (q.L || 0) !== top; });
+      if (!Bp.length || !A.length) return spreadPick(pool, n);
+      var a = spreadPick(A, Math.min(A.length, Math.ceil(n / 2))), b = spreadPick(Bp, n - a.length);
+      return a.concat(b.length < n - a.length ? spreadPick(A.filter(function(q){ return a.indexOf(q) < 0; }), n - a.length - b.length) : []).concat(b);
     };
     var qs;
     if (s.quiz != null){   // 單元小考：I. 聽力 → II. 拼寫 → III. 寫句子（照考卷順序，不打亂）
@@ -911,7 +916,7 @@
     var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
     var dates = u.th9.lessons || [];
     var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
-    info.textContent = "📅 補習班現在上到第 " + L + " 堂（共 6 堂，第 6 堂考 Quiz" + (dates[5] ? "，預估 " + dates[5].slice(5).replace("-", "/") : "") + "）。還沒上到的關卡先鎖住，還沒教的單字先不考。";
+    info.textContent = "📅 補習班現在上到第 " + L + " 堂（共 6 堂，第 6 堂考 Quiz" + (dates[5] ? "，預估 " + dates[5].slice(5).replace("-", "/") : "") + "）。還沒上到的關卡先鎖住。題目照 Lesson 分類：只考 Lesson 1～" + Math.min(L, 4) + " 上過的內容，最近一堂（Lesson " + Math.min(L, 4) + "）的題目大約佔一半。";
     sb.appendChild(info);
     TH9S.forEach(function(s){
       var o = stg[s.h] || {}, got = (o.st || 0) >= 4, lock = s.from > L && !par, ap = s.app ? app[s.h] || {} : null, hwLock = s.quiz != null && !hw.ok && !par && !lock;
@@ -1955,7 +1960,7 @@
   function renderQ(){
     var q = cur.qs[cur.i], n = cur.qs.length;
     $("qCount").textContent = "第 " + (cur.i + 1) + " / " + n + " 題";
-    $("qTopic").textContent = (cur.unit.topicName[q.t] || "") + (cur.ai ? "・AI 出題" : "");
+    $("qTopic").textContent = (cur.unit.topicName[q.t] || "") + (cur.unit.stage && q.L ? "・Lesson " + q.L : "") + (cur.ai ? "・AI 出題" : "");
     $("qBar").style.width = (cur.i / n * 100) + "%";
     renderDots();
     $("qText").innerHTML = (q.pas ? '<div style="font-size:19px;line-height:1.6;background:#fffbe8;border:2px solid #f1d57a;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:400">📖 ' + esc(q.pas) + "</div>" : "") + (q.type === "tf" ? "（是非）" : "") + (q.enW ? fmt(q.q).replace(/\n/g, "<br>") : fmt(q.q));
@@ -1983,6 +1988,11 @@
   // ── 💡 提示（2026-11-28）：不扣分。選擇題刪掉一個錯的選項；填充題說字數、遮住答案的解說；造句給詞義和句子開頭；計算題給解題方向 ──
   function maskAns(txt, q){ var s = String(txt || ""); (q.acc || []).concat(q.word ? [q.word] : []).forEach(function(a){ if (a) s = s.split(a).join(Array(String(a).length + 1).join("○")); }); return s; }
   function hintOf(q){
+    if (q.type === "fill" && /^[\x00-\x7F]+$/.test(String(q.acc[0])) && /[A-Za-z]/.test(String(q.acc[0]))){   // 英文填空：露出一半左右的字母（2026-12-06 家長：提示多幾個字母）
+      var A = String(q.acc[0]).replace(/\s*\((someone|something)\)\s*/g, " ").trim(), k0 = 0, nL = A.replace(/[^A-Za-z]/g, "").length;
+      var shown = A.split("").map(function(c, i){ if (!/[A-Za-z]/.test(c)) return c === " " ? "　" : c; var first = i === 0 || !/[A-Za-z]/.test(A.charAt(i - 1)); k0++; return first || k0 % 2 === 1 ? c : "_"; }).join(" ");
+      return "一共 " + nL + " 個字母" + (/\s/.test(A) ? "、" + A.split(/\s+/).length + " 個字" : "") + "：<br><span style=\"font-family:monospace;font-size:24px;letter-spacing:1px\">" + esc(shown) + "</span>";
+    }
     if (q.type === "fill"){ var a = String(q.acc[0]); return "答案有 " + a.length + " 個字" + (a.length > 1 ? "，第一個字是「" + a.charAt(0) + "」" : "") + "。" + (q.exp ? "<br>想一想：" + esc(maskAns(q.exp, q)) : ""); }
     if (q.enW) return "先看【" + q.enW.tag + "】：" + {Past: "過去發生的事，動詞用過去式（put、gave、picked…）", Now: "現在正在做的事，用 is／are ＋ 動詞 ing", Future: "還沒發生的事，用 will ＋ 原形動詞"}[q.enW.tag] + "。<br>回答要是完整的句子：主詞 ＋ 動詞 ＋ ……，開頭大寫、最後加句點。" + (q.enW.use ? "<br>記得用到「" + esc(q.enW.use) + "」。" : "");
     if (q.type === "sent" && q.pattern) return "這是照樣造句，句子裡一定要有「" + esc(q.words.join("」「")) + "」。<br>先看例句：「" + esc(q.ans) + "」，換成你自己的人、事、物來寫。";
@@ -2342,13 +2352,24 @@
     for (var i = 44; i < b.length; i++) b[i] = 128;
     var s = ""; for (var j = 0; j < b.length; j++) s += String.fromCharCode(b[j]); return "data:audio/wav;base64," + btoa(s);
   })();
+  // 把一段話切成中文、英文一段一段（英文至少要有兩個英文字母連在一起）
+  function enSplit(txt){
+    var out = [], re = /[A-Za-z][A-Za-z'’\-]*(?:[ ,.!?;:"“”()（）-]*[A-Za-z][A-Za-z'’\-]*)*[.!?]?/g, last = 0, m;
+    txt = String(txt || "");
+    while ((m = re.exec(txt))){ if (m[0].replace(/[^A-Za-z]/g, "").length < 2) continue; if (m.index > last) out.push({en: false, t: txt.slice(last, m.index)}); out.push({en: true, t: m[0]}); last = m.index + m[0].length; }
+    if (last < txt.length) out.push({en: false, t: txt.slice(last)});
+    return out.filter(function(p){ return p.t.trim(); });
+  }
   function ttsCfg(){ var t = (rules && rules.tts) || {}, r = +t.rate; return {rate: isFinite(r) && r >= 0.5 && r <= 2 ? r : 1.2, voice: t.voice || "zh-TW-HsiaoChenNeural"}; }
   function azKeyOk(){ return !!String(store.get("azKey", "") || "").trim(); }
   function azFetch(txt){
     var cfg = ttsCfg(), key = String(store.get("azKey", "") || "").trim(), region = String(store.get("azRegion", "eastasia") || "eastasia").toLowerCase().replace(/\s+/g, "");
     var ck = cfg.voice + "|" + cfg.rate + "|" + txt; if (azCache[ck]) return Promise.resolve(azCache[ck]);
     var x = function(t){ return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }, pct = Math.round((cfg.rate - 1) * 100);
-    var ssml = '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-TW"><voice name="' + cfg.voice + '"><prosody rate="' + (pct >= 0 ? "+" : "") + pct + '%">' + x(txt) + "</prosody></voice></speak>";
+    // 2026-12-06 家長：講解裡的英文要唸慢一點 → 英文的部分換成英文老師的聲音、放慢（-20%）
+    var zhV = function(t){ return '<voice name="' + cfg.voice + '"><prosody rate="' + (pct >= 0 ? "+" : "") + pct + '%">' + x(t) + "</prosody></voice>"; };
+    var enV = function(t){ return '<voice name="en-US-AvaNeural"><prosody rate="-20%">' + x(t) + "</prosody></voice>"; };
+    var ssml = '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-TW">' + enSplit(txt).map(function(pc){ return pc.en ? enV(pc.t) : zhV(pc.t); }).join("") + "</speak>";
     var ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(function(){ try{ ctl && ctl.abort(); }catch(_){} }, 15000);
     return fetch("https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1", {method: "POST", signal: ctl ? ctl.signal : undefined,
       headers: {"Ocp-Apim-Subscription-Key": key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3"}, body: ssml})
@@ -2395,6 +2416,7 @@
     var parts = [], buf = "";
     txt.replace(/([。！？!?；;，,])/g, "$1\u0001").split("\u0001").forEach(function(x){ if ((buf + x).length > 90 && buf){ parts.push(buf); buf = x; } else buf += x; });
     if (buf.trim()) parts.push(buf);
+    parts = [].concat.apply([], parts.map(function(pt){ return enSplit(pt).map(function(pc){ return pc.t; }); }));   // 中英文分開唸
     if (!parts.length) return false;
     var my = teach = {stop: false, started: false}, k = 0;
     var voice = (sy.getVoices() || []).filter(function(x){ return /zh[-_]TW/i.test(x.lang); })[0];
@@ -2403,6 +2425,7 @@
       if (my.stop) return;
       if (k >= parts.length){ my.stop = true; return done(); }
       var u = new SpeechSynthesisUtterance(parts[k++]); u.lang = "zh-TW"; u.rate = Math.min(2, 0.8 * ttsCfg().rate); if (voice) u.voice = voice;
+      if (/^[^\u3400-\u9fff]*[A-Za-z]{2}[^\u3400-\u9fff]*$/.test(u.text)){ u.lang = "en-US"; u.rate = 0.75; var ev = (sy.getVoices() || []).filter(function(x){ return /^en(-|_)US/i.test(x.lang); })[0]; u.voice = ev || null; }   // 整句英文：用英文聲音慢慢唸
       var fin = false, end = function(){ if (fin) return; fin = true; clearInterval(poll); clearTimeout(cap); next(); };
       u.onstart = function(){ if (!my.started){ my.started = true; onStart(); } };
       u.onend = end; u.onerror = end;

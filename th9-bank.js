@@ -51,47 +51,49 @@ window.TH9 = {
       ],
       gram: [
         // 1. 比較級：a little／much／a lot ＋ 比較級；兩個東西裡「比較…的那一個」
-        ["m", "cmp", "Becky's costume is ___ prettier than mine.（漂亮很多）", ["a lot", "a lot of", "very", "most"], 0, "比較級前面加 a lot／much 表示「…很多」，加 a little 表示「…一點點」。不能用 very。"],
-        ["m", "cmp", "This camera is ___ cheaper than that one.（只便宜一點點）", ["a little", "a few", "very", "much more"], 0, "a little ＋ 比較級＝「稍微…一點」。"],
+        ["m", "cmp", "Becky's costume is ___ prettier than mine. (much prettier)", ["a lot", "a lot of", "very", "most"], 0, "比較級前面加 a lot／much 表示「…很多」，加 a little 表示「…一點點」。不能用 very。"],
+        ["m", "cmp", "This camera is ___ cheaper than that one. (just a little)", ["a little", "a few", "very", "much more"], 0, "a little ＋ 比較級＝「稍微…一點」。"],
         ["f", "cmp", "The concert was much ______ than the movie.（loud）", ["louder"], "loud 的比較級是 louder。much louder＝大聲很多。"],
         ["f", "cmp", "That movie was a lot ______ than this one.（lousy）", ["lousier"], "lousy 字尾是 y：去 y 加 ier → lousier。"],
         ["f", "cmp", "Tim is a little ______ than Paul.（tall）", ["taller"], "tall → taller。a little taller＝高一點點。"],
-        ["m", "cmp", "兩個男生在台上。___ boy is singing.（比較高的那個男生在唱歌）", ["The taller", "The tallest", "Taller", "A tall"], 0, "只有兩個人時，「比較…的那一個」用 the ＋ 比較級：the taller boy。"],
-        ["m", "cmp", "兩個女生都很尷尬，Pam 比較尷尬：Pam is ___ girl.", ["the more embarrassed", "the most embarrassed", "more embarrassed", "embarrasseder"], 0, "embarrassed 字很長，比較級用 more embarrassed；兩個人裡比較…的那一個要加 the。"],
-        ["t", "cmp", "Paul's camera is very nicer than mine. 這句英文是對的。", false, "比較級前面不能用 very，要用 much／a lot／a little：much nicer。"],
+        ["m", "cmp", "There are two boys on the stage. ___ boy is singing. (He is taller than the other boy.)", ["The taller", "The tallest", "Taller", "A tall"], 0, "只有兩個人時，「比較…的那一個」用 the ＋ 比較級：the taller boy。"],
+        ["m", "cmp", "Two girls are embarrassed. Pam is more embarrassed. Pam is ___ girl.", ["the more embarrassed", "the most embarrassed", "more embarrassed", "embarrasseder"], 0, "embarrassed 字很長，比較級用 more embarrassed；兩個人裡比較…的那一個要加 the。"],
+        ["t", "cmp", "This sentence is correct: Paul's camera is very nicer than mine.", false, "比較級前面不能用 very，要用 much／a lot／a little：much nicer。"],
         // 2. 有禮貌的請求：Would you mind Ving／if…?、Could you…?
         ["m", "pol", "Would you mind ___ the door?", ["opening", "open", "to open", "opened"], 0, "Would you mind 後面接動詞 ing：Would you mind opening the door?"],
-        ["m", "pol", "Would you mind if I ___ here?（我可以坐這裡嗎？）", ["sit", "sitting", "to sit", "sits"], 0, "Would you mind if I ＋ 原形動詞？"],
-        ["m", "pol", "別人問 Would you mind turning off your phone? 你願意，要回答：", ["No, not at all.", "Yes, I mind.", "Yes, please.", "No, I won't."], 0, "mind 是「介意」。回答 No＝我不介意＝好，沒問題。"],
-        ["t", "pol", "有人問 Would you mind…? 你回答 Yes，意思是「好，我願意」。", false, "Yes 是「我介意」＝不太好。答應要說 No, not at all. 或 Of course not."],
+        ["m", "pol", "Would you mind if I ___ here?", ["sit", "sitting", "to sit", "sits"], 0, "Would you mind if I ＋ 原形動詞？"],
+        ["m", "pol", "Would you mind turning off your phone? — You say OK. What do you say?", ["No, not at all.", "Yes, I mind.", "Yes, please.", "No, I won't."], 0, "mind 是「介意」。回答 No＝我不介意＝好，沒問題。"],
+        ["t", "pol", "Would you mind…? — If you answer \"Yes\", it means \"OK, I will do it.\"", false, "Yes 是「我介意」＝不太好。答應要說 No, not at all. 或 Of course not."],
         ["m", "pol", "Could you ___ another photo for us, please?", ["take", "taking", "to take", "took"], 0, "Could you ＋ 原形動詞？"],
         ["f", "pol", "Would you mind ______ English?（speak）", ["speaking"], "Would you mind ＋ Ving：speaking。注意 speak 加 ing 是 speaking（不是 speeking）。"],
         // 3. 建議：Why don't…? / Let's…
         ["m", "sug", "Why don't we ___ Becky out for ice cream?", ["take", "taking", "to take", "took"], 0, "Why don't we ＋ 原形動詞？＝我們何不…？"],
         ["m", "sug", "Let's ___ to the concert tonight!", ["go", "going", "to go", "goes"], 0, "Let's ＋ 原形動詞。"],
-        ["m", "sug", "「我們何不一起做玩偶？」英文怎麼說？", ["Why don't we make puppets together?", "Why we don't make puppets together?", "Why don't we making puppets together?", "Let's making puppets together."], 0, "Why don't we ＋ 原形動詞 ＋ …？"],
-        ["o", "sug", "重組句子", ["Why", "don't", "we", "go", "to", "the", "show?"], "Why don't we ＋ 原形動詞？"],
-        ["o", "sug", "重組句子", ["Let's", "put", "on", "a", "play", "together."], "Let's ＋ 原形動詞。"],
-        ["o", "pol", "重組句子", ["Would", "you", "mind", "speaking", "English?"], "Would you mind ＋ Ving？"],
-        ["o", "pol", "重組句子", ["Could", "you", "take", "another", "photo?"], "Could you ＋ 原形動詞？"],
+        ["m", "sug", "Which sentence is correct?", ["Why don't we make puppets together?", "Why we don't make puppets together?", "Why don't we making puppets together?", "Let's making puppets together."], 0, "Why don't we ＋ 原形動詞 ＋ …？"],
+        ["o", "sug", "Put the words in order.", ["Why", "don't", "we", "go", "to", "the", "show?"], "Why don't we ＋ 原形動詞？"],
+        ["o", "sug", "Put the words in order.", ["Let's", "put", "on", "a", "play", "together."], "Let's ＋ 原形動詞。"],
+        ["o", "pol", "Put the words in order.", ["Would", "you", "mind", "speaking", "English?"], "Would you mind ＋ Ving？"],
+        ["o", "pol", "Put the words in order.", ["Could", "you", "take", "another", "photo?"], "Could you ＋ 原形動詞？"],
         // 4. 感官形容詞：-looking／-sounding
         ["m", "sense", "The man looks lazy. → He is a ___ man.", ["lazy-looking", "lazy-sounding", "lazily-looking", "look-lazy"], 0, "看起來…的：形容詞 ＋ -looking。"],
         ["m", "sense", "Her voice sounds tired. → She has a ___ voice.", ["tired-sounding", "tired-looking", "tiring-sound", "sound-tired"], 0, "聽起來…的：形容詞 ＋ -sounding。"],
         ["f", "sense", "The bully looks mean. → He is a ______ boy.", ["mean-looking", "mean looking"], "看起來很兇的＝mean-looking。"],
         ["f", "sense", "The dog sounds angry. → It is an ______ dog.", ["angry-sounding", "angry sounding"], "聽起來很生氣的＝angry-sounding。前面是母音開頭，所以用 an。"],
-        ["m", "sense", "a frustrated-looking girl 的意思是：", ["一個看起來很沮喪的女孩", "一個聽起來很沮喪的女孩", "一個讓人沮喪的女孩", "一個不沮喪的女孩"], 0, "-looking＝看起來…的。"],
+        ["m", "sense", "What does \"a frustrated-looking girl\" mean?", ["一個看起來很沮喪的女孩", "一個聽起來很沮喪的女孩", "一個讓人沮喪的女孩", "一個不沮喪的女孩"], 0, "-looking＝看起來…的。"],
         // 5. 字的家族：字首、字尾、名詞與動詞
         ["m", "fam", "A person who performs on stage is a ___.", ["performer", "performance", "performing", "perform"], 0, "動詞 ＋ -er＝做這件事的人：perform → performer。"],
-        ["m", "fam", "The ___ was fantastic. Everyone gave them a big hand.（表演，名詞）", ["performance", "perform", "performer", "performed"], 0, "perform（動詞）→ performance（表演，名詞）。"],
+        ["m", "fam", "The ___ was fantastic. Everyone gave them a big hand. (noun)", ["performance", "perform", "performer", "performed"], 0, "perform（動詞）→ performance（表演，名詞）。"],
         ["m", "fam", "A person who takes photographs is a ___.", ["photographer", "photograph", "photography", "photo"], 0, "photograph ＋ -er → photographer 攝影師。"],
         ["m", "fam", "A person who reports news is a ___.", ["reporter", "report", "reporting", "reports"], 0, "report ＋ -er → reporter。"],
-        ["m", "fam", "un- 加在 happy 前面變成 unhappy，意思是：", ["不快樂的", "很快樂的", "再快樂一次", "快樂的人"], 0, "字首 un-／dis-＝不；re-＝再一次。"],
-        ["m", "fam", "careless 的 -less 是什麼意思？", ["沒有…", "充滿…", "做…的人", "再一次"], 0, "-less＝沒有（careless 不小心的）；-ful＝充滿（careful 小心的）。"],
-        ["m", "fam", "redo 的意思是：", ["再做一次", "不做", "做…的人", "很會做"], 0, "字首 re-＝再一次。"],
-        ["m", "fam", "photograph 的重音在第幾個音節？", ["第 1 個（PHO-to-graph）", "第 2 個", "第 3 個", "沒有重音"], 0, "PHOtograph 重音在第 1 個音節；phoTOGrapher 重音在第 2 個音節。"],
-        ["m", "fam", "photographer 的重音在第幾個音節？", ["第 2 個（pho-TOG-ra-pher）", "第 1 個", "第 3 個", "第 4 個"], 0, "photographer 重音跑到第 2 個音節。"],
-        ["m", "fam", "cloth、clothes、clothing 哪一個是「布料」？", ["cloth", "clothes", "clothing", "clothe"], 0, "cloth 布料；clothes／clothing 衣服。measure the cloth＝量布料。"]
+        ["m", "fam", "What does \"unhappy\" mean?", ["不快樂的", "很快樂的", "再快樂一次", "快樂的人"], 0, "字首 un-／dis-＝不；re-＝再一次。"],
+        ["m", "fam", "In \"careless\", what does -less mean?", ["沒有…", "充滿…", "做…的人", "再一次"], 0, "-less＝沒有（careless 不小心的）；-ful＝充滿（careful 小心的）。"],
+        ["m", "fam", "What does \"redo\" mean?", ["再做一次", "不做", "做…的人", "很會做"], 0, "字首 re-＝再一次。"],
+        ["m", "fam", "PHO-to-graph or pho-TO-graph? Where is the stress in \"photograph\"?", ["PHO-to-graph（第 1 個音節）", "pho-TO-graph（第 2 個音節）", "pho-to-GRAPH（第 3 個音節）", "沒有重音"], 0, "PHOtograph 重音在第 1 個音節；phoTOGrapher 重音在第 2 個音節。"],
+        ["m", "fam", "Where is the stress in \"photographer\"?", ["pho-TOG-ra-pher（第 2 個音節）", "PHO-tog-ra-pher（第 1 個音節）", "pho-tog-RA-pher（第 3 個音節）", "pho-tog-ra-PHER（第 4 個音節）"], 0, "photographer 重音跑到第 2 個音節。"],
+        ["m", "fam", "Which word means 布料?", ["cloth", "clothes", "clothing", "clothe"], 0, "cloth 布料；clothes／clothing 衣服。measure the cloth＝量布料。"]
       ],
+      gramLesson: {cmp: 1, pol: 1, sug: 2, sense: 2, fam: 2},   // 課程表：Lesson 1 上課本 p.6、Lesson 2 起上 p.7
+      readLesson: 4,                                           // 短文閱讀 p.10：Lesson 4
       gramName: {cmp: "比較級：a lot／much／a little", pol: "有禮貌的請求：Would you mind…? Could you…?", sug: "建議：Why don't we…? Let's…", sense: "-looking／-sounding", fam: "字的家族：字首字尾"},
       // 閱讀短文（自己寫的，主題跟課本單元一樣：表演、劇場、海報）
       read: [
@@ -113,19 +115,19 @@ window.TH9 = {
               ["m", "What does Pam want to do after the show?", ["take Becky out for ice cream", "buy Becky flowers", "record the show", "make puppets"], 0, "Why don't we take her out for ice cream after the show?"]]}
       ],
       // 聽音辨字（像補習班小考 LISTENING：圈出聽到的字）
-      snd: [["measured", "measures"], ["prepared", "prepares"], ["designed", "designs"], ["recorded", "records"], ["picked", "picks"],
-            ["costumes", "costume"], ["puppets", "puppet"], ["reporters", "reporter"], ["concerts", "concert"], ["theaters", "theater"],
-            ["passed", "past"], ["cloth", "clothes"], ["took", "take"], ["made", "make"], ["louder", "loud"]],
+      snd: [["measured", "measures", 1], ["prepared", "prepares", 2], ["designed", "designs", 4], ["recorded", "records", 4], ["picked", "picks", 1],
+            ["costumes", "costume", 4], ["puppets", "puppet", 3], ["reporters", "reporter", 2], ["concerts", "concert", 2], ["theaters", "theater", 3],
+            ["passed", "past", 3], ["cloth", "clothes", 1], ["took", "take", 4], ["made", "make", 3], ["louder", "loud", 1]],   // 第三格＝第幾堂教的
       // 小考 Writing：看情境，用完整的英文句子回答（Past／Now／Future 時態要對）
       write: [
-        {tag: "Past", sit: "上週五，Yuna 的班上在學校表演了一齣戲。", q: "What did Yuna's class do last Friday?", use: "put on", ans: "They put on a play last Friday."},
-        {tag: "Now", sit: "現在，記者正在用攝影機錄表演。", q: "What is the reporter doing now?", use: "record", ans: "The reporter is recording the show with a video camera."},
-        {tag: "Future", sit: "明天 Becky 要上台跳舞，朋友們會在表演前跟她說「祝演出成功！」", q: "What will Becky's friends say to her before the show?", use: "Break a leg", ans: "They will say, \"Break a leg!\""},
-        {tag: "Past", sit: "音樂會結束後，觀眾給歌手們熱烈的掌聲。", q: "What did the audience do after the concert?", use: "big hand", ans: "They gave the singers a big hand."},
-        {tag: "Now", sit: "Pam 現在正在量布料，要做戲服。", q: "What is Pam doing now?", use: "measuring", ans: "She is measuring the cloth for the costumes."},
-        {tag: "Past", sit: "昨天下課時，一個惡霸一直找 Tim 的碴。", q: "What happened to Tim yesterday?", use: "picked on", ans: "A bully picked on Tim yesterday."},
-        {tag: "Now", sit: "你想請攝影師再幫大家拍一張團體照，要有禮貌地問。", q: "What can you say to the photographer?", use: "Could you", ans: "Could you take another group photo, please?"},
-        {tag: "Now", sit: "音樂會的票 500 元，電影票 200 元。", q: "Which ticket is more expensive?（用 a lot ＋ 比較級）", use: "a lot", ans: "The concert ticket is a lot more expensive than the movie ticket."}
+        {tag: "Past", sit: "上週五，Yuna 的班上在學校表演了一齣戲。", q: "What did Yuna's class do last Friday?", use: "put on", L: 1, ans: "They put on a play last Friday."},
+        {tag: "Now", sit: "現在，記者正在用攝影機錄表演。", q: "What is the reporter doing now?", use: "record", L: 4, ans: "The reporter is recording the show with a video camera."},
+        {tag: "Future", sit: "明天 Becky 要上台跳舞，朋友們會在表演前跟她說「祝演出成功！」", q: "What will Becky's friends say to her before the show?", use: "Break a leg", L: 4, ans: "They will say, \"Break a leg!\""},
+        {tag: "Past", sit: "音樂會結束後，觀眾給歌手們熱烈的掌聲。", q: "What did the audience do after the concert?", use: "big hand", L: 2, ans: "They gave the singers a big hand."},
+        {tag: "Now", sit: "Pam 現在正在量布料，要做戲服。", q: "What is Pam doing now?", use: "measuring", L: 1, ans: "She is measuring the cloth for the costumes."},
+        {tag: "Past", sit: "昨天下課時，一個惡霸一直找 Tim 的碴。", q: "What happened to Tim yesterday?", use: "picked on", L: 1, ans: "A bully picked on Tim yesterday."},
+        {tag: "Now", sit: "你想請攝影師再幫大家拍一張團體照，要有禮貌地問。", q: "What can you say to the photographer?", use: "Could you", L: 1, ans: "Could you take another group photo, please?"},
+        {tag: "Now", sit: "音樂會的票 500 元，電影票 200 元。", q: "Which ticket is more expensive?（用 a lot ＋ 比較級）", use: "a lot", L: 1, ans: "The concert ticket is a lot more expensive than the movie ticket."}
       ]
     }
   ]
