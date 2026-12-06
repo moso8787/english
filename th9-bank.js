@@ -164,8 +164,9 @@ window.TH9 = {
   }
   function appData(){
     var L = get("lessons", null), V = get("vocabSets", null), c = get("subEngCloud", {});
-    if (!L || !L.length) L = vals(c.lesson); if (!V || !V.length) V = vals(c.vocab);
-    return {L: L || [], V: V || []};
+    // 這台的英文 App 紀錄＋雲端同步下來的紀錄合在一起（在 A 平板貼的課文、練的成績，B 電腦也看得到）
+    var mix = function(a, b){ var out = (a || []).slice(), has = {}; out.forEach(function(x){ has[x.id] = 1; if (x.bookId) has[x.bookId + "|" + x.owner] = 1; }); (b || []).forEach(function(x){ if (x && !has[x.id] && !(x.bookId && has[x.bookId + "|" + x.owner])) out.push(x); }); return out; };
+    return {L: mix(L, vals(c.lesson)), V: mix(V, vals(c.vocab))};
   }
   function hwList(){
     var out = [], seen = {};
