@@ -191,6 +191,7 @@ small{display:block;color:rgba(255,255,255,.8);font-weight:500;font-size:15px;ma
 <script src="use-time.js"></script>
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
+<script src="th9-bank.js"></script>
 <script>
 (function(){
 "use strict";
@@ -772,8 +773,11 @@ function buildEng(){
     others = [];
     list.forEach(function(it){ var u = unitOf(it.x, B); if (u){ (byU[u.k] = byU[u.k] || []).push(it); where[itemUid(it)] = u.tag; } else others.push(it); });
     hws.forEach(function(h){ var u = unitOf(h, B); if (u) (hwU[u.k] = hwU[u.k] || []).push(h); });
+    var T9 = {};   // 2026-12-06 家長：Yuna 的 Tree House 9 改成學科測驗的「10 顆心」單元（th9-bank.js），有做好的單元就換過去
+    if (window.TH9 && B.name === "Tree House 9" && nameKey(kid.name) === TH9.kid){ try{ if (TH9.syncApp(kid.id, kid.name).changed) load(); }catch(_){} TH9.units.forEach(function(x){ T9[x.key] = x; }); }
     B.units.forEach(function(u, i){
       var pi = B.pts[i], uid = "eng:U:" + u.k;
+      if (T9[u.k]){ lv[pi] = {xy: w.pts[pi], labelUp: up(pi), uid: "e9a-" + T9[u.k].no, heartMax: 10, tag: u.tag, name: u.name, title: "🏠 " + B.name + "　" + u.tag + "：" + u.name + "（10 顆心）"}; return; }
       engById[uid] = {kind: "unit", unit: u, list: byU[u.k] || [], hw: hwU[u.k] || [], book: B.name};
       lv[pi] = {xy: w.pts[pi], labelUp: up(pi), uid: uid, eng: true, engUnit: true, review: u.review, heartMax: u.review ? 2 : 5, tag: u.tag, name: u.name,
         title: "📗 " + B.name + "　" + u.tag + "：" + u.name + "（課本 p." + u.p[0] + "–" + u.p[1] + "）"};

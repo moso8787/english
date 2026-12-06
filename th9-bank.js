@@ -130,3 +130,97 @@ window.TH9 = {
     }
   ]
 };
+
+// ════════════════════════════════════════════════════════════════
+//  跟英文 App 的紀錄接起來（學科測驗、地圖都會呼叫 TH9.syncApp）
+//  ❤️2 單字・口說 ＝ 英文 App 單字小考「唸」的答對率（85% 以上 4 星、90% 以上黃心）
+//  ❤️4 跟讀・對話（單元第 5 頁）、❤️7 跟讀・歌曲（單元第 8 頁）＝ 英文 App 跟讀的平均星數（拆成幾份就看最低的那份；4 星拿心、4.5 星以上黃心）
+//  舊的 5 顆心換算（2026-12-06 家長）：舊單字心（唸、寫都 80%）→ ❤️3 拼寫也算拿到；舊閱讀心（第 7 頁跟讀 4 星）→ ❤️6；作業心不換算
+//  作業小幫手：這個單元的作業訂正到全對（沒有錯、空白、看不清楚）才能考 ❤️9、❤️10 小考
+// ════════════════════════════════════════════════════════════════
+(function(){
+  var T = window.TH9; if (!T) return;
+  var get = function(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } };
+  var vals = function(o){ return Object.keys(o || {}).map(function(k){ return o[k]; }); };
+  var SINCE = new Date(2026, 10, 26).getTime();   // 這天以前拍的是 Tree House 8
+  T.units.forEach(function(u){ var m = String(u.pages).match(/(\d+)\D+(\d+)/); u.p0 = m ? +m[1] : 0; u.p1 = m ? +m[2] : 0; u.id = "e9a-" + u.no; u.re = new RegExp("unit\\s*(" + ["one","two","three","four","five","six"][u.no - 1] + "|" + u.no + ")\\b", "i"); });
+  function pageOf(x){ var p = +x.page; if (p > 0) return p; var m = String(x.title || "").match(/(?:^|[^a-z])p(?:age)?\.?\s*(\d{1,3})\b|第\s*(\d{1,3})\s*頁/i); return m ? +(m[1] || m[2]) : 0; }
+  function inUnit(x, u){
+    if (x.book && x.book !== "Tree House 9") return false;
+    if (!x.book && (+x.at || 0) && +x.at < SINCE) return false;
+    if (x.unit) return x.unit === u.key;
+    var p = pageOf(x); if (p) return p >= u.p0 && p <= u.p1;
+    return u.re.test(String(x.title || ""));
+  }
+  function appData(){
+    var L = get("lessons", null), V = get("vocabSets", null), c = get("subEngCloud", {});
+    if (!L || !L.length) L = vals(c.lesson); if (!V || !V.length) V = vals(c.vocab);
+    return {L: L || [], V: V || []};
+  }
+  function hwList(){
+    var out = [], seen = {};
+    (get("hwHist", []) || []).concat(vals(get("subHwCloud", {}))).forEach(function(h){
+      if (!h) return; var id = h.id || h.at; if (seen[id]) return; seen[id] = 1;
+      var bad = h.bad; if (bad == null && Array.isArray(h.sections)){ bad = 0; h.sections.forEach(function(s){ (s.questions || []).forEach(function(q){ if (/^(wrong|blank|unclear)$/.test(q.status)) bad++; }); }); }
+      out.push({id: id, at: h.at || 0, who: h.who, title: h.title || "", page: h.page, unit: h.unit, bad: bad == null ? 99 : bad});
+    });
+    return out;
+  }
+  // 跟讀一份課文的平均星數（沒唸的句子算 0）
+  function lessonAvg(x, kidId){ var sc = (x.scores || {})[kidId] || {}, it = x.items || [], st = sc.stars || {}, sum = 0, done = 0; it.forEach(function(_, i){ sum += +st[i] || 0; if (st[i] != null) done++; }); return {avg: it.length ? sum / it.length : 0, done: done, n: it.length, at: sc.at || 0}; }
+  // 同一頁可能拆成好幾份：每一份都要算，取最低的那份
+  function pageRead(ls, page, kidId){
+    var on = ls.filter(function(x){ return pageOf(x) === page; }); if (!on.length) return null;
+    var grp = {}; on.forEach(function(x){ var k = x.group || ("i" + x.id); (grp[k] = grp[k] || []).push(x); });
+    var best = null;
+    Object.keys(grp).forEach(function(k){
+      var g = grp[k].sort(function(a, b){ return (a.part || 0) - (b.part || 0); }), need = Math.max(g[0].parts || 1, g.length);
+      var st = g.map(function(x){ return {x: x, s: lessonAvg(x, kidId)}; });
+      var min = st.length < need ? 0 : Math.min.apply(null, st.map(function(o){ return o.s.avg; }));
+      var miss = st.filter(function(o){ return o.s.avg < 4; })[0];
+      var r = {min: min, first: (miss || st[0]).x, parts: need, done: st.some(function(o){ return o.s.done; }), okN: st.filter(function(o){ return o.s.avg >= 4; }).length};
+      if (!best || r.min > best.min) best = r;
+    });
+    return best;
+  }
+  T.hwOk = function(u, kidId){
+    var hs = hwList().filter(function(h){ return h.who === kidId && h.at >= SINCE && (String(h.unit || "") === "Unit " + u.no || (!h.unit && inUnit(h, u)) || u.re.test(String(h.unit || ""))); }).sort(function(a, b){ return b.at - a.at; });
+    var ok = hs.filter(function(h){ return h.bad === 0; })[0];
+    return {ok: !!ok, n: hs.length, bad: hs.length ? hs[0].bad : null};
+  };
+  // 回傳每一關從英文 App 來的狀態，並把星星寫進 subMap（地圖、學科測驗都讀這裡）
+  T.syncApp = function(kidId, kidName){
+    var d = appData(), out = {};
+    var mine = function(x){ return !x.owner || x.owner === kidId || (x.scores && x.scores[kidId]); };
+    var all = get("subMap", {}), k = String(kidName || "").toLowerCase(), m = all[k] = all[k] || {}, changed = false;
+    T.units.forEach(function(u){
+      var L = d.L.filter(function(x){ return mine(x) && inUnit(x, u); }), V = d.V.filter(function(x){ return mine(x) && inUnit(x, u); });
+      var o = out[u.id] = {};
+      // ❤️2 單字・口說
+      var bv = null;
+      V.forEach(function(x){ var sc = (x.scores || {})[kidId] || {}, W = x.words || [], n = W.length || 1, a = 0, b = 0; W.forEach(function(_, i){ if ((sc.say || {})[i] === 1) a++; if ((sc.spell || {})[i] === 1) b++; }); var r = {x: x, say: a / n, spell: b / n}; if (!bv || r.say > bv.say) bv = r; });
+      var star = function(p){ return p >= 1 ? 5 : p >= 0.85 ? 4 : p >= 0.7 ? 3 : p >= 0.5 ? 2 : p > 0 ? 1 : 0; };
+      o[2] = bv ? {st: star(bv.say), c: bv.say >= 0.9 ? "y" : "r", info: "唸對 " + Math.round(bv.say * 100) + "%（要 85%）", link: "#vocab=" + bv.x.id} : {st: 0, info: "還沒有這個單元的單字卡", link: ""};
+      if (bv && bv.say >= 0.8 && bv.spell >= 0.8){ o.conv3 = {st: Math.max(4, star(bv.spell)), c: bv.spell >= 0.9 ? "y" : "r"}; if (o[2].st < 4) o[2] = Object.assign(o[2], {st: 4, info: o[2].info + "（舊的單字心換算）"}); }
+      // ❤️4 對話、❤️7 歌曲、（換算）❤️6 閱讀
+      [[4, u.p0 + 4, "對話"], [7, u.p0 + 7, "歌曲"], [6, u.p0 + 6, "閱讀"]].forEach(function(a){
+        var r = pageRead(L, a[1], kidId);
+        var v = r ? {st: Math.min(5, Math.floor(r.min + 1e-9)), c: r.min >= 4.5 ? "y" : "r", info: !r.done ? "還沒開始唸" : r.parts > 1 ? r.okN + " / " + r.parts + " 份已經 4 星以上" : "平均 " + r.min.toFixed(1) + " 星（要 4 星）", link: "#lesson=" + r.first.id}
+          : {st: 0, info: "第 " + a[1] + " 頁的" + a[2] + "還沒放進英文 App（請爸媽拍課本新增）", link: "#scan=" + a[1]};
+        if (a[0] === 6){ if (v.st >= 4) o.conv6 = v; } else o[a[0]] = v;
+      });
+      o.hw = T.hwOk(u, kidId);
+      // 寫進 subMap
+      var rec = m[u.id] || {best: 0, paid: 0, hist: []}, sg = rec.stages = rec.stages || {};
+      var put = function(h, v, src){ if (!v || !v.st) return; var s0 = sg[h] || {}; if ((v.st || 0) > (s0.st || 0) || (v.st >= 4 && v.c === "y" && s0.c !== "y")){ s0.st = Math.max(s0.st || 0, v.st); if (v.st >= 4 && (!s0.c || v.c === "y")) s0.c = v.c; s0.src = src; var t = new Date(); s0.d = s0.d || t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2); sg[h] = s0; changed = true; } };
+      put(2, o[2], "app"); put(4, o[4], "app"); put(7, o[7], "app"); put(3, o.conv3, "conv"); put(6, o.conv6, "conv");
+      var H = []; for (var h = 1; h <= 10; h++) if ((sg[h] || {}).st >= 4) H.push(sg[h].c || "r");
+      if (JSON.stringify(H) !== JSON.stringify(rec.hearts || [])) changed = true;
+      rec.hearts = H; rec.passN = H.length; rec.pass = H.length >= 10; rec.chest = H.length >= 5; rec.chest2 = H.length >= 10;
+      if (changed) m[u.id] = rec;
+    });
+    if (changed){ try{ localStorage.setItem("subMap", JSON.stringify(all)); }catch(e){} }
+    out.changed = changed;
+    return out;
+  };
+})();

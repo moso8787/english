@@ -782,14 +782,14 @@
   // ════════════════════════════════════════════════════════════════
   var TH9S = [
     {h:1, name:"📘 單字・認識", desc:"看中文選英文、看英文選中文、聽發音選字", topics:["voc","vocL"], mix:{voc:11, vocL:4}, n:15, from:1},
-    {h:2, name:"🗣️ 單字・口說", desc:"看中文，唸出英文（在英文 App 練）", app:true, from:2},
+    {h:2, name:"🗣️ 單字・口說", desc:"在英文 App 單字小考「唸」：答對 85% 拿心", app:true, from:2},
     {h:3, name:"✏️ 單字・拼寫", desc:"看中文寫出英文片語，動詞要會寫過去式（跟補習班 Spelling 一樣）", topics:["spell","past"], mix:{spell:6, past:4}, n:10, from:3},
-    {h:4, name:"💬 跟讀・對話", desc:"課本對話頁整份唸完（在英文 App 練）", app:true, from:1},
+    {h:4, name:"💬 跟讀・對話", desc:"在英文 App 跟讀課本對話頁：平均 4 星拿心", app:true, from:1},
     {h:5, name:"🎯 錯題複習", desc:"前面錯過的題目為主，不夠再補新題", wrong:true, n:15, from:5},
     {h:6, name:"📖 閱讀＋聽音辨字", desc:"讀短文回答問題，再聽字圈出聽到的那一個", topics:["read","snd"], n:13, from:4},
-    {h:7, name:"🎵 跟讀・歌曲", desc:"課本歌曲頁（在英文 App 練）", app:true, from:2},
+    {h:7, name:"🎵 跟讀・歌曲", desc:"在英文 App 跟讀課本歌曲頁：平均 4 星拿心", app:true, from:2},
     {h:8, name:"📝 文法句型", desc:"這個單元的句型：填空、選擇、重組句子", topics:null, n:14, from:3},
-    {h:9, name:"📄 單元小考 A", desc:"照補習班考卷：I. 聽力 3 題、II. 拼寫 8 題、III. 看情境寫句子 4 題", quiz:0, from:5},
+    {h:9, name:"📄 單元小考 A", desc:"照補習班考卷：I. 聽力 3 題 12 分、II. 拼寫 8 題 48 分、III. 寫句子 4 題 40 分，滿分 100", quiz:0, from:5},
     {h:10, name:"📄 單元小考 B", desc:"換一份題目，前面錯過的優先", quiz:1, from:5}
   ];
   (function(){
@@ -878,11 +878,18 @@
     return shuffle(qs).map(prepQ);
   }
   function th9Save(){   // 一關考完：0～5 星，4 星以上拿到這顆心（90% 以上黃心）
-    var su = cur.unit, P = su.parent, s = su.stage, n = cur.qs.length, sc = Math.round(cur.score * 10) / 10, st = baseStars(sc, n), col = n && sc / n >= YELLOW ? "y" : "r";
+    var su = cur.unit, P = su.parent, s = su.stage, n = cur.qs.length, sc = Math.round(cur.score * 10) / 10, paper = null;
+    if (s.quiz != null){   // 小考照考卷配分：聽力每題 4 分、拼寫每題 6 分、寫句子每題 10 分，滿分 100；星星照 100 分算
+      var PT = {snd: 4, spell: 6, past: 6, qW: 10}, got = 0, full = 0;
+      cur.qs.forEach(function(q, i){ var w = PT[q.t] || 4, e = cur.res[i] || {}; full += w; got += w * Math.max(0, Math.min(1, +e.sc || 0)); });
+      paper = {got: Math.round(got * 10) / 10, full: full};
+    }
+    var pct = paper ? paper.got / paper.full : (n ? sc / n : 0), st = paper ? baseStars(paper.got, paper.full) : baseStars(sc, n), col = pct >= YELLOW ? "y" : "r";
     var all = store.get("subMap", {}), k = nameKey(kidName()), m = all[k] = all[k] || {}, rec = m[P.id] || {best: 0, paid: 0, hist: []};
     rec.stages = rec.stages || {}; var o = rec.stages[s.h] || {}, had = (o.st || 0) >= 4, hadY = o.c === "y";
     o.st = Math.max(o.st || 0, st); if (st >= 4 && (!o.c || col === "y")) o.c = col; o.d = today(); o.n = (o.n || 0) + 1; rec.stages[s.h] = o;
     rec.hearts = TH9S.filter(function(x){ return ((rec.stages[x.h] || {}).st || 0) >= 4; }).map(function(x){ return rec.stages[x.h].c || "r"; });
+    if (paper) o.paper = Math.max(o.paper || 0, paper.got);
     rec.passN = rec.hearts.length; rec.pass = rec.passN >= PASS_N; rec.chest = rec.passN >= 5; rec.chest2 = rec.passN >= 10;
     rec.best = Math.max(rec.best || 0, st);
     rec.hist = (rec.hist || []).concat([{d: today(), st: st, s: sc, n: n, t: Date.now(), sec: Math.round(cur.sec || 0), h: s.h}]).slice(-40);
@@ -891,11 +898,14 @@
     var box = $("rTeacher"); box.classList.remove("hide");
     var stars = ""; for (var i = 0; i < 5; i++) stars += '<span style="font-size:38px;' + (i < st ? "" : "opacity:.22") + '">⭐</span>';
     var msg = st >= 4 ? (!had ? "拿到第 " + s.h + " 顆心 " + (col === "y" ? "💛（答對 90% 以上，黃心！）" : "❤️（再拚到答對 90% 以上就是黃心）") : hadY || col !== "y" ? "這顆心之前就拿到了 👍" : "紅心升級成黃心 💛！")
-      : "還差一點點！要 4 顆星（答對 85% 以上）才拿得到這顆心，看看下面錯的題目再來一次 💪";
-    box.innerHTML = '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + msg + '</div><div class="center muted">這個單元目前 ' + rec.passN + " / 10 顆心</div>";
+      : "還差一點點！要 4 顆星（" + (paper ? "85 分" : "答對 85%") + " 以上）才拿得到這顆心，看看下面錯的題目再來一次 💪";
+    box.innerHTML = (paper ? '<div class="center" style="font-size:30px;font-weight:900;color:#c2410c">考卷分數 ' + paper.got + " / " + paper.full + "</div>" : "") + '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + msg + '</div><div class="center muted">這個單元目前 ' + rec.passN + " / 10 顆心</div>";
   }
   function th9Page(u){   // 單元頁：10 個關卡
+    var app = {}; try{ app = (window.TH9 && TH9.syncApp ? TH9.syncApp(cur.kid, kidName()) : {})[u.id] || {}; }catch(_){}   // 口說三關、舊心換算、作業小幫手
     var rec = th9Rec(u), stg = rec.stages || {}, L = th9Lesson(u), par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn());
+    $("scopes").classList.remove("hide");
+    var hw = app.hw || {ok: false}, kq = "index.html?kid=" + encodeURIComponent(cur.kid), uq = "&uk=" + u.th9.key + "&ut=" + encodeURIComponent("Unit " + u.th9.no) + "&pp=" + (window.TH9 && u.th9.p0 ? u.th9.p0 + "-" + u.th9.p1 : "");
     $("scopes").previousElementSibling.textContent = "❤️ 這個單元的 10 顆心（" + ((rec.hearts || []).length) + " / 10）";
     $("startBtn").parentNode.classList.add("hide"); $("wrongNote").textContent = "";
     var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
@@ -904,16 +914,17 @@
     info.textContent = "📅 補習班現在上到第 " + L + " 堂（共 6 堂，第 6 堂考 Quiz" + (dates[5] ? "，預估 " + dates[5].slice(5).replace("-", "/") : "") + "）。還沒上到的關卡先鎖住，還沒教的單字先不考。";
     sb.appendChild(info);
     TH9S.forEach(function(s){
-      var o = stg[s.h] || {}, got = (o.st || 0) >= 4, lock = s.from > L && !par;
+      var o = stg[s.h] || {}, got = (o.st || 0) >= 4, lock = s.from > L && !par, ap = s.app ? app[s.h] || {} : null, hwLock = s.quiz != null && !hw.ok && !par && !lock;
       var d = document.createElement("div");
       d.style.cssText = "display:flex;align-items:center;gap:12px;border:3px solid " + (got ? (o.c === "y" ? "#f5c518" : "#ef6b73") : "var(--line)") + ";border-radius:16px;padding:10px 12px;margin:8px 0;background:" + (lock ? "#f3f3f3" : "#fff") + (lock ? ";opacity:.7" : "");
       var heart = got ? (o.c === "y" ? "💛" : "❤️") : "🤍";
       var stars = o.st ? "⭐".repeat(o.st) + '<span style="opacity:.25">' + "⭐".repeat(5 - o.st) + "</span>" : '<span class="muted">還沒考過</span>';
       d.innerHTML = '<div style="font-size:34px;min-width:44px;text-align:center">' + heart + '<div style="font-size:14px;font-weight:800">' + s.h + "</div></div>" +
-        '<div style="flex:1"><div style="font-size:20px;font-weight:800">' + esc(s.name) + '</div><div class="muted" style="font-size:15px">' + esc(s.desc) + '</div><div style="font-size:15px;margin-top:2px">' + (s.app ? '<span class="muted">（接英文 App 的紀錄：下一步做）</span>' : stars) + "</div></div>";
+        '<div style="flex:1"><div style="font-size:20px;font-weight:800">' + esc(s.name) + '</div><div class="muted" style="font-size:15px">' + esc(s.desc) + '</div><div style="font-size:15px;margin-top:2px">' + stars + (ap && ap.info ? ' <span class="muted">' + esc(ap.info) + "</span>" : "") + (o.src === "conv" ? ' <span class="muted">（舊的心換算）</span>' : "") + (hwLock ? '<div style="color:#c2410c;font-size:15px">📝 ' + (hw.n ? "作業小幫手還有 " + hw.bad + " 題要訂正，訂正到全對才能考小考" : "要先用英文 App 的作業小幫手檢查這個單元的作業，訂正到全對才能考小考") + "</div>" : "") + "</div></div>";
       var b = document.createElement("button"); b.className = s.app ? "btn2" : "btn"; b.style.cssText = "flex:0 0 auto;font-size:18px;padding:10px 14px";
       if (lock){ b.textContent = "🔒 第 " + s.from + " 堂後" + (dates[s.from - 1] ? "（" + dates[s.from - 1].slice(5).replace("-", "/") + "）" : ""); b.disabled = true; }
-      else if (s.app){ b.textContent = "🎤 去英文 App"; b.onclick = function(){ location.href = "index.html?kid=" + encodeURIComponent(cur.kid); }; }
+      else if (s.app){ b.textContent = got ? "🎤 再練" : "🎤 去英文 App 練"; b.onclick = function(){ location.href = kq + (ap.link ? ap.link + uq : ""); }; }
+      else if (hwLock){ b.textContent = "📝 去檢查作業"; b.onclick = function(){ location.href = kq + "#hw" + uq; }; }
       else {
         b.textContent = got ? "🔁 再練" : "✏️ 開始";
         b.onclick = function(){
@@ -3269,7 +3280,7 @@
     $("starNote").textContent = "✅ 已儲存（只影響之後拿到的星等）";
   };
   var MAP_RE = /^(m6a|e6a|c6a|n6a|s6a|m4a|c4a|n4a|s4a)-/;
-  function worldName(){ var id = cur.unit ? cur.unit.id : ""; return /^c[46]a/.test(id) ? "🌳 魔法森林" : /^n[46]a/.test(id) ? "❄️ 冰雪王國" : /^s[46]a/.test(id) ? "🏜️ 沙漠神殿" : /^e6a/.test(id) ? "☁️ 天空之城" : "🏝️ 數學島"; }
+  function worldName(){ var id = cur.unit ? cur.unit.id : ""; return /^c[46]a/.test(id) ? "🌳 魔法森林" : /^n[46]a/.test(id) ? "❄️ 冰雪王國" : /^s[46]a/.test(id) ? "🏜️ 沙漠神殿" : /^e[69]a/.test(id) ? "☁️ 天空之城" : "🏝️ 數學島"; }
   function fromMap(){ return !!(MAP.back && cur.unit && MAP.unit === cur.unit.id); }
   // 小關編號：第 3 單元的第 2 個主題 → 3-2
   function mapCode(){
