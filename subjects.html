@@ -370,6 +370,7 @@
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
+<script src="th9-bank.js"></script>
 <script src="subj-fig.js"></script>
 <script>
 (function(){
@@ -772,6 +773,171 @@
       title:c.title, desc:c.desc, topicName:c.topicName, scopes:autoScopes(c.topicName), bank:c.bank, hidden: !!c.hidden});   // 2026-11-29 家長：Yuna 沒有學校英語的資料，先藏起來
   });
   SUBJ_EMOJI.eng = "🔤";
+
+  // ════════════════════════════════════════════════════════════════
+  //  Yuna｜何嘉仁 Tree House 9：每個單元 10 顆心，每顆心是一個關卡（2026-12-06 家長）
+  //  題目在 th9-bank.js（自己出的，不是課本原題）。每關一次測驗 0～5 星：答對 85% 以上 4 星＝拿到這顆心，90% 以上黃心。
+  //  照補習班進度開放：用 lessons 日期算上到第幾堂（家長可以手動改），還沒上到的單字不考、還沒上到的關卡先鎖。
+  //  紀錄：subMap[名字][e9a-N].stages[心號] = {st 最高星, c 心的顏色 y/r, d, n}；hearts 照心號排好，地圖可以直接讀。
+  // ════════════════════════════════════════════════════════════════
+  var TH9S = [
+    {h:1, name:"📘 單字・認識", desc:"看中文選英文、看英文選中文、聽發音選字", topics:["voc","vocL"], mix:{voc:11, vocL:4}, n:15, from:1},
+    {h:2, name:"🗣️ 單字・口說", desc:"看中文，唸出英文（在英文 App 練）", app:true, from:2},
+    {h:3, name:"✏️ 單字・拼寫", desc:"看中文寫出英文片語，動詞要會寫過去式（跟補習班 Spelling 一樣）", topics:["spell","past"], mix:{spell:6, past:4}, n:10, from:3},
+    {h:4, name:"💬 跟讀・對話", desc:"課本對話頁整份唸完（在英文 App 練）", app:true, from:1},
+    {h:5, name:"🎯 錯題複習", desc:"前面錯過的題目為主，不夠再補新題", wrong:true, n:15, from:5},
+    {h:6, name:"📖 閱讀＋聽音辨字", desc:"讀短文回答問題，再聽字圈出聽到的那一個", topics:["read","snd"], n:13, from:4},
+    {h:7, name:"🎵 跟讀・歌曲", desc:"課本歌曲頁（在英文 App 練）", app:true, from:2},
+    {h:8, name:"📝 文法句型", desc:"這個單元的句型：填空、選擇、重組句子", topics:null, n:14, from:3},
+    {h:9, name:"📄 單元小考 A", desc:"照補習班考卷：I. 聽力 3 題、II. 拼寫 8 題、III. 看情境寫句子 4 題", quiz:0, from:5},
+    {h:10, name:"📄 單元小考 B", desc:"換一份題目，前面錯過的優先", quiz:1, from:5}
+  ];
+  (function(){
+    var B = window.TH9; if (!B) return;
+    B.units.forEach(function(d){
+      var id = "e9a-" + d.no, bank = [], W = d.words;
+      var tn = {voc:"單字意思", vocL:"聽發音選字", spell:"拼寫片語", past:"動詞過去式", read:"閱讀短文", snd:"聽音辨字", qW:"看情境寫句子"};
+      Object.keys(d.gramName || {}).forEach(function(k){ tn[k] = "文法：" + d.gramName[k]; });
+      var LQ = function(q, l){ q.L = l || 0; bank.push(q); return q; };
+      var noPar = function(x){ return String(x).replace(/\s*\((someone|something)\)\s*/g, " ").replace(/\s+/g, " ").trim(); };
+      var accOf = function(x){ var a = [x, noPar(x), String(x).replace(/[()]/g, "")]; return a.filter(function(v, i){ return a.indexOf(v) === i; }); };
+      var verb = function(x){ return String(x).split(" ")[0]; };
+      var others = function(w, k){ var same = W.filter(function(x){ return x !== w && x[2] === w[2]; }), any = W.filter(function(x){ return x !== w; }); return shuffle(same.length >= 3 ? same : any).slice(0, 3).map(function(x){ return x[k]; }); };
+      W.forEach(function(w){
+        LQ(M("voc", "「" + w[1] + "」的英文是？", [w[0]].concat(others(w, 0)), 0, w[0] + "＝" + w[1] + "（" + w[2] + "）"), w[4]);
+        LQ(M("voc", w[0] + "　的意思是？", [w[1]].concat(others(w, 1)), 0, w[0] + "＝" + w[1]), w[4]);
+        LQ(Object.assign(M("vocL", "🎧 聽聽看，選出你聽到的", [w[0]].concat(others(w, 0)), 0, "唸的是 " + w[0] + "（" + w[1] + "）"), {say: noPar(w[0])}), w[4]);
+        LQ({t:"spell", type:"fill", q:"看中文，寫出英文：" + w[1] + "（" + w[2] + "）", acc: accOf(w[0]), ans: w[0], exp: w[0] + "＝" + w[1]}, w[4]);
+        if (w[3]) LQ({t:"past", type:"fill", q:"寫出動詞的過去式：" + verb(w[0]) + " →（" + w[0] + "）", acc: [w[3]], ans: w[3], exp: verb(w[0]) + " 的過去式是 " + w[3] + "：" + w[0].replace(verb(w[0]), w[3])}, w[4]);
+      });
+      (d.syn || []).forEach(function(y){ var w = W.filter(function(x){ return x[0] === y[0]; })[0]; LQ(M("voc", "哪一個和「" + y[1] + "」意思一樣？", [y[0]].concat(others(w || [y[0], "", ""], 0)), 0, y[1] + "＝" + y[0]), w ? w[4] : 0); });
+      (d.gram || []).forEach(function(a){
+        var q = a[0] === "m" ? M(a[1], a[2], a[3], a[4], a[5]) : a[0] === "t" ? T(a[1], a[2], a[3], a[4]) :
+          a[0] === "f" ? {t: a[1], type: "fill", q: a[2], acc: a[3], ans: a[3][0], exp: a[4]} :
+          a[0] === "o" ? {t: a[1], type: "order", q: a[2] + "（照順序點字）", items: a[3], ans: a[3].join(" "), exp: a[4]} : null;
+        if (q) LQ(q, 0);
+      });
+      (d.read || []).forEach(function(r){
+        r.qs.forEach(function(a){ var q = a[0] === "m" ? M("read", a[1], a[2], a[3], a[4]) : T("read", a[1], a[2], a[3]); q.pas = r.p; q.q = q.q; LQ(q, 0); });
+      });
+      (d.snd || []).forEach(function(x){ LQ(Object.assign(M("snd", "🎧 Listen and circle：圈出你聽到的字", [x[0], x[1]], 0, "唸的是 " + x[0] + "，不是 " + x[1] + "。注意字尾的音！"), {say: x[0]}), 0); });
+      (d.write || []).forEach(function(w, k){
+        LQ({t:"qW", type:"sent", wi:k, tense: w.tag, q:"【" + w.tag + "】" + w.sit + "\n" + w.q + "\n（用完整的英文句子回答" + (w.use ? "，要用到「" + w.use + "」" : "") + "）", word: w.use || "", words: w.use ? [w.use] : [], ans: w.ans, exp: "參考答案：" + w.ans + "（時態：" + {Past:"過去式", Now:"現在（進行式）", Future:"未來式 will"}[w.tag] + "）", enW: w}, 0);
+      });
+      bank.forEach(function(q){ q.uid = id; q.ot = q.t; });
+      UNITS.push({id: id, grade: 6, subject: "eng", subjName: "英語", book: B.book, n: 15, th9: d, kidOnly: B.kid,
+        title: "🏠 Tree House 9｜" + d.title, desc: "補習班 " + d.title + "（課本 " + d.pages + "）：10 個關卡，每關 4 顆星拿 1 顆心。",
+        topicName: tn, scopes: [{id: "all", name: "全部", topics: Object.keys(tn)}], bank: bank, gramTopics: Object.keys(d.gramName || {})});
+    });
+  })();
+  function th9Lesson(u){   // 補習班上到第幾堂：家長設定過就用家長的，不然照日期算
+    var set = (store.get("th9Lesson", {}) || {})[u.id];
+    if (set && set.n) return set.n;
+    var t = today(); return (u.th9.lessons || []).filter(function(d){ return d <= t; }).length;
+  }
+  function th9Rec(u){ return mapRec(u.id) || {}; }
+  function th9Stage(u, s){
+    return {id: u.id + "-h" + s.h, parent: u, stage: s, grade: u.grade, subject: "eng", subjName: "英語", book: u.book, n: s.n || 15,
+      title: u.title.replace(/^🏠 /, "") + "・❤️" + s.h + " " + s.name.replace(/^\S+\s/, ""), desc: s.desc, topicName: u.topicName, scopes: u.scopes, bank: u.bank};
+  }
+  function th9Build(){
+    var su = cur.unit, P = su.parent, s = su.stage, L = Math.max(1, th9Lesson(P)), k = nameKey(kidName());
+    var okL = function(q){ return !q.L || q.L <= L; };   // 還沒上到的單字先不考
+    var seenK = seenLog[k] || {}, seenN = function(q){ return seenK[qKey(q)] || 0; };
+    var wl = wrongLog[k] || {}, wsc = {};   // 這個單元每一關錯過的題目
+    Object.keys(wl).forEach(function(uid){ if (uid.indexOf(P.id + "-h") !== 0) return; Object.keys(wl[uid]).forEach(function(qk){ var r = wl[uid][qk]; wsc[qk] = Math.max(wsc[qk] || 0, (r.w || 0) - (r.r || 0)); }); });
+    var wOf = function(q){ return wsc[qKey(q)] || 0; };
+    var take = function(topics, n, wrongFirst){
+      var pool = shuffle(P.bank.filter(function(q){ return topics.indexOf(q.t) >= 0 && okL(q); })).sort(function(a, b){ return wrongFirst ? (wOf(b) - wOf(a)) || (seenN(a) - seenN(b)) : seenN(a) - seenN(b); });
+      return wrongFirst ? pool.slice(0, n) : spreadPick(pool, n);
+    };
+    var qs;
+    if (s.quiz != null){   // 單元小考：I. 聽力 → II. 拼寫 → III. 寫句子（照考卷順序，不打亂）
+      var B = s.quiz === 1;
+      var wr = P.bank.filter(function(q){ return q.t === "qW"; }), half = Math.ceil(wr.length / 2);
+      var ws = B ? wr.slice(half).concat(wr.slice(0, half)) : wr.slice();
+      ws = ws.slice(0, 4);
+      qs = take(["snd"], 3, B).concat(take(["spell"], 6, B), take(["past"], 2, B), ws);
+      cur.th9Paper = true;
+      return qs.map(prepQ);
+    }
+    cur.th9Paper = false;
+    if (s.wrong){
+      var all = P.bank.filter(function(q){ return q.t !== "qW" && okL(q); });
+      var w = shuffle(all.filter(function(q){ return wOf(q) > 0; })).sort(function(a, b){ return wOf(b) - wOf(a); }).slice(0, s.n);
+      cur.wrongFocusN = w.length;
+      qs = w.concat(spreadPick(shuffle(all.filter(function(q){ return w.indexOf(q) < 0; })).sort(function(a, b){ return seenN(a) - seenN(b); }), s.n - w.length));
+    } else if (s.h === 6){
+      var rd = P.bank.filter(function(q){ return q.t === "read"; }), groups = {};   // 閱讀：同一篇的題目放在一起，挑 3 篇
+      rd.forEach(function(q){ (groups[q.pas] = groups[q.pas] || []).push(q); });
+      var ps = shuffle(Object.keys(groups)).slice(0, 3); qs = [];
+      ps.forEach(function(p){ qs = qs.concat(groups[p]); });
+      return qs.map(prepQ).concat(shuffle(take(["snd"], Math.max(3, s.n - qs.length))).map(prepQ));
+    } else if (s.mix){ qs = []; Object.keys(s.mix).forEach(function(t){ qs = qs.concat(take([t], s.mix[t])); }); }
+    else qs = take(s.topics || P.gramTopics, s.n);
+    return shuffle(qs).map(prepQ);
+  }
+  function th9Save(){   // 一關考完：0～5 星，4 星以上拿到這顆心（90% 以上黃心）
+    var su = cur.unit, P = su.parent, s = su.stage, n = cur.qs.length, sc = Math.round(cur.score * 10) / 10, st = baseStars(sc, n), col = n && sc / n >= YELLOW ? "y" : "r";
+    var all = store.get("subMap", {}), k = nameKey(kidName()), m = all[k] = all[k] || {}, rec = m[P.id] || {best: 0, paid: 0, hist: []};
+    rec.stages = rec.stages || {}; var o = rec.stages[s.h] || {}, had = (o.st || 0) >= 4, hadY = o.c === "y";
+    o.st = Math.max(o.st || 0, st); if (st >= 4 && (!o.c || col === "y")) o.c = col; o.d = today(); o.n = (o.n || 0) + 1; rec.stages[s.h] = o;
+    rec.hearts = TH9S.filter(function(x){ return ((rec.stages[x.h] || {}).st || 0) >= 4; }).map(function(x){ return rec.stages[x.h].c || "r"; });
+    rec.passN = rec.hearts.length; rec.pass = rec.passN >= PASS_N; rec.chest = rec.passN >= 5; rec.chest2 = rec.passN >= 10;
+    rec.best = Math.max(rec.best || 0, st);
+    rec.hist = (rec.hist || []).concat([{d: today(), st: st, s: sc, n: n, t: Date.now(), sec: Math.round(cur.sec || 0), h: s.h}]).slice(-40);
+    rec.last = {d: today(), st: st, s: sc, n: n, t: Date.now(), h: s.h};
+    m[P.id] = rec; store.set("subMap", all); syncSoon();
+    var box = $("rTeacher"); box.classList.remove("hide");
+    var stars = ""; for (var i = 0; i < 5; i++) stars += '<span style="font-size:38px;' + (i < st ? "" : "opacity:.22") + '">⭐</span>';
+    var msg = st >= 4 ? (!had ? "拿到第 " + s.h + " 顆心 " + (col === "y" ? "💛（答對 90% 以上，黃心！）" : "❤️（再拚到答對 90% 以上就是黃心）") : hadY || col !== "y" ? "這顆心之前就拿到了 👍" : "紅心升級成黃心 💛！")
+      : "還差一點點！要 4 顆星（答對 85% 以上）才拿得到這顆心，看看下面錯的題目再來一次 💪";
+    box.innerHTML = '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + msg + '</div><div class="center muted">這個單元目前 ' + rec.passN + " / 10 顆心</div>";
+  }
+  function th9Page(u){   // 單元頁：10 個關卡
+    var rec = th9Rec(u), stg = rec.stages || {}, L = th9Lesson(u), par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn());
+    $("scopes").previousElementSibling.textContent = "❤️ 這個單元的 10 顆心（" + ((rec.hearts || []).length) + " / 10）";
+    $("startBtn").parentNode.classList.add("hide"); $("wrongNote").textContent = "";
+    var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
+    var dates = u.th9.lessons || [];
+    var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
+    info.textContent = "📅 補習班現在上到第 " + L + " 堂（共 6 堂，第 6 堂考 Quiz" + (dates[5] ? "，預估 " + dates[5].slice(5).replace("-", "/") : "") + "）。還沒上到的關卡先鎖住，還沒教的單字先不考。";
+    sb.appendChild(info);
+    TH9S.forEach(function(s){
+      var o = stg[s.h] || {}, got = (o.st || 0) >= 4, lock = s.from > L && !par;
+      var d = document.createElement("div");
+      d.style.cssText = "display:flex;align-items:center;gap:12px;border:3px solid " + (got ? (o.c === "y" ? "#f5c518" : "#ef6b73") : "var(--line)") + ";border-radius:16px;padding:10px 12px;margin:8px 0;background:" + (lock ? "#f3f3f3" : "#fff") + (lock ? ";opacity:.7" : "");
+      var heart = got ? (o.c === "y" ? "💛" : "❤️") : "🤍";
+      var stars = o.st ? "⭐".repeat(o.st) + '<span style="opacity:.25">' + "⭐".repeat(5 - o.st) + "</span>" : '<span class="muted">還沒考過</span>';
+      d.innerHTML = '<div style="font-size:34px;min-width:44px;text-align:center">' + heart + '<div style="font-size:14px;font-weight:800">' + s.h + "</div></div>" +
+        '<div style="flex:1"><div style="font-size:20px;font-weight:800">' + esc(s.name) + '</div><div class="muted" style="font-size:15px">' + esc(s.desc) + '</div><div style="font-size:15px;margin-top:2px">' + (s.app ? '<span class="muted">（接英文 App 的紀錄：下一步做）</span>' : stars) + "</div></div>";
+      var b = document.createElement("button"); b.className = s.app ? "btn2" : "btn"; b.style.cssText = "flex:0 0 auto;font-size:18px;padding:10px 14px";
+      if (lock){ b.textContent = "🔒 第 " + s.from + " 堂後" + (dates[s.from - 1] ? "（" + dates[s.from - 1].slice(5).replace("-", "/") + "）" : ""); b.disabled = true; }
+      else if (s.app){ b.textContent = "🎤 去英文 App"; b.onclick = function(){ location.href = "index.html?kid=" + encodeURIComponent(cur.kid); }; }
+      else {
+        b.textContent = got ? "🔁 再練" : "✏️ 開始";
+        b.onclick = function(){
+          if (asgGate()) return;
+          cur.unit = th9Stage(u, s); cur.scope = "all";
+          var qs = th9Build(); if (!qs.length){ alert("這一關的題目還沒準備好"); cur.unit = u; return; }
+          startQuiz(qs, false);
+        };
+      }
+      d.appendChild(b); sb.appendChild(d);
+    });
+    var pb = document.createElement("button"); pb.className = "btn2"; pb.style.cssText = "margin-top:10px;font-size:16px";
+    pb.textContent = "👨‍👩‍👧 家長：調整補習班上到第幾堂";
+    pb.onclick = function(){
+      if (!par && !askPin()) return;
+      var v = prompt("補習班 " + u.th9.title + " 上到第幾堂？（1～6，空白＝照日期自動算）", (store.get("th9Lesson", {})[u.id] || {}).n || "");
+      if (v === null) return;
+      var all = store.get("th9Lesson", {}), n = Math.floor(+v);
+      if (n >= 1 && n <= 6) all[u.id] = {n: n, d: today()}; else delete all[u.id];
+      store.set("th9Lesson", all); renderUnit();
+    };
+    sb.appendChild(pb);
+    $("ruleNote").textContent = "每一關考完會得到 0～5 顆星：答對 85% 以上 4 顆星＝拿到這顆心，答對 90% 以上是黃心 💛，全對 5 顆星。每一關每天第一次考完有點數，同一關每天最多考 " + (dayMaxAll() || "不限") + " 次。";
+  }
 
   // ════════════════════════════════════════════════════════════════
   //  國語（南一 6上）、自然（康軒 6上）、社會（翰林 6上）：115 學年度課程計畫的單元
@@ -1574,7 +1740,9 @@
   function renderUnit(){
     cur.token = 0; cur.waiting = null; // 離開作答：背景還沒改完的題目不再計分
     cur.hotSnap = null;
+    if (cur.unit && cur.unit.parent) cur.unit = cur.unit.parent;   // Tree House 9 的關卡考完回到單元頁
     var u = cur.unit, fm = fromMap();
+    $("startBtn").parentNode.classList.remove("hide"); $("scopes").style.display = "";
     if (fm) cur.scope = u.scopes.some(function(x){ return x.id === MAP.scope; }) ? MAP.scope : "all";
     $("scopes").classList.toggle("hide", fm);
     $("scopes").previousElementSibling.textContent = fm ? worldName() + " " + mapCode() : "這次要考哪個範圍？";
@@ -1613,6 +1781,7 @@
       (u.subject === "math" ? "\n計算題：答案對、過程也對才算 1 分；答案對但過程有問題，或方法對但算錯，算 0.5 分。" : "");
     $("ruleNote").style.whiteSpace = "pre-line";
     $("aiNote").textContent = "";
+    if (u.th9) th9Page(u);
     show("unitPage");
   }
   function needScore(n){ return Math.ceil(n * rules.pass / 10 - 1e-9); }
@@ -1621,6 +1790,7 @@
 
   // 出題：先放之前錯的，再從各個主題平均抽
   function buildQuiz(){
+    if (cur.unit && cur.unit.stage) return th9Build();
     var u = cur.unit, topics = scopeTopics(), N = qCount();
     var pool = u.bank.filter(function(q){ return topics.indexOf(q.t) >= 0; });
     var wrongTexts = wrongBook[wbKey()] || [];
@@ -1777,7 +1947,7 @@
     $("qTopic").textContent = (cur.unit.topicName[q.t] || "") + (cur.ai ? "・AI 出題" : "");
     $("qBar").style.width = (cur.i / n * 100) + "%";
     renderDots();
-    $("qText").innerHTML = (q.type === "tf" ? "（是非）" : "") + fmt(q.q);
+    $("qText").innerHTML = (q.pas ? '<div style="font-size:19px;line-height:1.6;background:#fffbe8;border:2px solid #f1d57a;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:400">📖 ' + esc(q.pas) + "</div>" : "") + (q.type === "tf" ? "（是非）" : "") + (q.enW ? fmt(q.q).replace(/\n/g, "<br>") : fmt(q.q));
     $("qFig").innerHTML = figSVG(q.fig);
     $("qExp").innerHTML = ""; $("nextBtn").classList.add("hide");
     setupHint(q);
@@ -1803,6 +1973,7 @@
   function maskAns(txt, q){ var s = String(txt || ""); (q.acc || []).concat(q.word ? [q.word] : []).forEach(function(a){ if (a) s = s.split(a).join(Array(String(a).length + 1).join("○")); }); return s; }
   function hintOf(q){
     if (q.type === "fill"){ var a = String(q.acc[0]); return "答案有 " + a.length + " 個字" + (a.length > 1 ? "，第一個字是「" + a.charAt(0) + "」" : "") + "。" + (q.exp ? "<br>想一想：" + esc(maskAns(q.exp, q)) : ""); }
+    if (q.enW) return "先看【" + q.enW.tag + "】：" + {Past: "過去發生的事，動詞用過去式（put、gave、picked…）", Now: "現在正在做的事，用 is／are ＋ 動詞 ing", Future: "還沒發生的事，用 will ＋ 原形動詞"}[q.enW.tag] + "。<br>回答要是完整的句子：主詞 ＋ 動詞 ＋ ……，開頭大寫、最後加句點。" + (q.enW.use ? "<br>記得用到「" + esc(q.enW.use) + "」。" : "");
     if (q.type === "sent" && q.pattern) return "這是照樣造句，句子裡一定要有「" + esc(q.words.join("」「")) + "」。<br>先看例句：「" + esc(q.ans) + "」，換成你自己的人、事、物來寫。";
     if (q.type === "match") return "先挑你最確定的配起來，剩下的再慢慢想。";
     if (q.type === "hand") return q.mode === "zy" ? "先把注音唸出來，想想課本裡哪個詞是這樣唸的。答案有 " + q.ans.length + " 個字。" : q.mode === "py" ? "一個字一個字慢慢唸。記得：一聲不用標，ˊ 是二聲、ˇ 是三聲、ˋ 是四聲、˙ 是輕聲。" : q.mode === "rad" ? "部首常常在字的左邊、上面、下面或外框，想想查字典要查哪一部。" : q.mode === "ci" ? "想一想課本或生活裡，有哪些詞有「" + esc(q.show) + "」這個字？可以放在前面也可以放在後面。" : q.mode === "en" ? "第一個字母是「" + esc(q.ans.charAt(0)) + "」，一共 " + q.ans.replace(/[^A-Za-z]/g, "").length + " 個字母。" : q.mode === "ens" ? "先想一個簡單的句型，例如 I like…、I can…、There is…，句子開頭要大寫、最後加句點。" : "";
@@ -2001,7 +2172,7 @@
   var SAME_SOUND = ["曆歷", "象像", "汙污", "週周", "遊游", "註注", "裡裏", "群羣", "線綫", "錄録", "嘆歎", "迴回", "溫温", "鹽塩", "為爲", "峰峯", "床牀", "秘祕", "跡蹟迹", "采彩", "煙菸", "鐘鍾", "汽氣", "坐座", "蒐搜", "粧妝", "嚐嘗", "麵麪", "強彊", "灶竈"];
   function soundKey(x){ return Array.prototype.map.call(normTxt(x), function(c){ for (var i = 0; i < SAME_SOUND.length; i++) if (SAME_SOUND[i].indexOf(c) >= 0) return SAME_SOUND[i].charAt(0); return c; }).join(""); }
   function soundDiff(a, b){ a = normTxt(a); b = normTxt(b); var out = []; for (var i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) out.push("「" + a[i] + "」寫成「" + b[i] + "」"); return out.join("、"); }
-  function normTxt(x){ return String(x || "").replace(/[\s，。、！？；：「」『』（）()《》〈〉,.!?;:'"…—-]/g, "").replace(/臺/g, "台"); }
+  function normTxt(x){ return String(x || "").replace(/[\s，。、！？；：「」『』（）()《》〈〉,.!?;:'"…—-]/g, "").replace(/臺/g, "台").toLowerCase(); }
   function correctTxt(q){ if (q.type === "hand") return q.acc ? q.acc.join(" 或 ") : (q.mode === "ci" ? "例如：" : "參考：") + q.ex.join("、"); return q.type === "tf" ? (q.ans ? "⭕ 對" : "❌ 錯") : q.type === "fill" ? q.acc.join(" 或 ") : q.type === "sent" ? "（造句）" + q.ans : q.type === "draw" ? (q.ans ? "參考：" + q.ans : q.rubric) : q.type === "multi" || q.type === "order" || q.type === "match" ? q.ans : q.o ? q.o[q.ans] : q.ans; }
   function renderTextQ(q, box){
     var sent = q.type === "sent";
@@ -2029,7 +2200,7 @@
   }
   function gradeSentence(q, v){
     var local = function(){   // 沒有 AI：有用到詞語、夠長、有結尾就先算對
-      var has = (q.words || [q.word]).every(function(w){ return v.indexOf(w) >= 0; }), len = normTxt(v).length;
+      var has = (q.words || [q.word]).every(function(w){ return !w || v.toLowerCase().indexOf(String(w).toLowerCase()) >= 0; }), len = normTxt(v).length;
       var sc = has && len >= q.word.length + 4 ? 1 : has ? 0.5 : 0;
       return {sc: sc, comment: !has ? "句子裡要用到「" + (q.words || [q.word]).join("」「") + "」喔。" : sc < 1 ? "句子有點短，可以多寫一些，把意思說完整。" : "有用到「" + (q.words || [q.word]).join("」「") + "」，句子也夠完整 👍（AI 老師這次沒連上，先照簡單規則給分）", better: "", ai: false};
     };
@@ -2037,9 +2208,14 @@
       "評分：1＝有用到這個詞、詞義和用法正確、句子通順完整、意思合理；0.5＝有用到但不太通順、太短、有錯字或用法有點怪；0＝沒用到這個詞，或詞義用錯、句子不合理。" +
       "只看句子本身，不要因為句子簡單就扣分。講評要溫和、具體，用小學生看得懂的字；有錯字要指出來。\n" +
       "只回傳 JSON：{\"sc\":1,\"comment\":\"1～2 句講評\",\"better\":\"不是滿分時，給一個改好的句子；滿分可留空\"}";
+    var isEn = cur.unit && cur.unit.subject === "eng", has = function(w){ return !w || (isEn ? v.toLowerCase().indexOf(String(w).toLowerCase()) >= 0 : v.indexOf(w) >= 0); };
+    if (isEn && q.enW) prompt = "你是台灣補習班的英語老師，在改小考的 Writing（看情境，用完整的英文句子回答）。學生是小學六年級。\n" +
+      "時態：" + q.enW.tag + "（Past＝過去式、Now＝現在式或現在進行式、Future＝未來式 will）\n情境：" + q.enW.sit + "\n問題：" + q.enW.q + "\n" + (q.enW.use ? "一定要用到：「" + q.enW.use + "」（可以變化時態，例如 put on → put on、gave a big hand）\n" : "") + "參考答案：" + q.ans + "\n學生的句子：「" + v + "」\n" +
+      "評分：1＝回答到問題、時態對、文法和拼字都對（開頭沒大寫或少句點這種小地方不扣分）；0.5＝意思對但有 1～2 個小錯（時態錯、少 s／ed、拼錯一個字、漏一個小字）；0＝答非所問、不是完整句子、錯很多、沒用到指定的字、寫成中文。不一定要跟參考答案一樣，意思合理就可以。講評用中文，溫和具體，指出錯在哪裡。\n" +
+      "只回傳 JSON：{\"sc\":1,\"comment\":\"1～2 句中文講評\",\"better\":\"不是滿分時，給一個改好的英文句子\"}";
     return callGemini(prompt, {think: "low", temp: 0.2, timeout: 25000}).then(function(j){
       var sc = +j.sc; if (!(sc === 0 || sc === 0.5 || sc === 1)) sc = sc >= 0.75 ? 1 : sc >= 0.25 ? 0.5 : 0;
-      if (!(q.words || [q.word]).every(function(w){ return v.indexOf(w) >= 0; })) sc = 0;
+      if (!(q.words || [q.word]).every(has)) sc = isEn && q.enW ? Math.min(sc, 0.5) : 0;
       return {sc: sc, comment: String(j.comment || "").slice(0, 200), better: sc < 1 ? String(j.better || "").slice(0, 80) : "", ai: true};
     }).catch(local);
   }
@@ -2652,6 +2828,7 @@
     if (!cur.runDone){ cur.runDone = true; try{ runAddToday(cur.unit.id); }catch(_){} try{ doneLog(); }catch(_){} subCheckin(); }   // 完整考完：算一次、簽到
     renderScore(); renderReview();
     if (isMapLevel()) runTeacher(); else $("rTeacher").classList.add("hide");
+    if (cur.unit && cur.unit.stage && !cur.ai) th9Save();
     show("result");
   }
   // 計分與給點（可以重複呼叫：申訴成功後再算一次，點數靠 ref 不會重複給）
