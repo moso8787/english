@@ -827,7 +827,7 @@
       });
       bank.forEach(function(q){ q.uid = id; q.ot = q.t; });
       UNITS.push({id: id, grade: 6, subject: "eng", subjName: "英語", book: B.book, n: 15, th9: d, kidOnly: B.kid,
-        title: "🏠 Tree House 9｜" + d.title, desc: "補習班 " + d.title + "（課本 " + d.pages + "）：10 個關卡，每關 4 顆星拿 1 顆心。",
+        title: "🏠 Tree House 9｜" + d.title, desc: "補習班 " + d.title + "（課本 " + d.pages + "）：照補習班每堂課 2 顆心（單字心、跟讀心），最後兩顆是單元小考。",
         topicName: tn, scopes: [{id: "all", name: "全部", topics: Object.keys(tn)}], bank: bank, gramTopics: Object.keys(d.gramName || {})});
     });
   })();
@@ -856,7 +856,7 @@
   function th9Rec(u){ return mapRec(u.id) || {}; }
   function th9Stage(u, s){
     return {id: u.id + "-h" + s.h, parent: u, stage: s, grade: u.grade, subject: "eng", subjName: "英語", book: u.book, n: s.n || 15,
-      title: u.title.replace(/^🏠 /, "") + "・❤️" + s.h + " " + s.name.replace(/^\S+\s/, ""), desc: s.desc, topicName: u.topicName, scopes: u.scopes, bank: u.bank};
+      title: u.title.replace(/^🏠 /, "") + "・" + (s.kind === "w" ? s.name + "：考寫" : s.name), desc: s.desc, topicName: u.topicName, scopes: u.scopes, bank: u.bank};
   }
   function th9Build(){
     var su = cur.unit, P = su.parent, s = su.stage, L = Math.max(1, th9Lesson(P)), k = nameKey(kidName());
@@ -890,6 +890,9 @@
       var w = shuffle(all.filter(function(q){ return wOf(q) > 0; })).sort(function(a, b){ return wOf(b) - wOf(a); }).slice(0, s.n);
       cur.wrongFocusN = w.length;
       qs = w.concat(spreadPick(shuffle(all.filter(function(q){ return w.indexOf(q) < 0; })).sort(function(a, b){ return seenN(a) - seenN(b); }), s.n - w.length));
+    } else if (s.kind === "w"){   // 單字心的「考寫」：這堂 6 個字的拼寫 (詞性)(過去式)，再聽 4 題選字
+      var mine = function(t){ return P.bank.filter(function(q){ return q.t === t && q.L === s.L; }); };
+      return shuffle(mine("spell")).map(prepQ).concat(shuffle(mine("vocL")).slice(0, 4).map(prepQ));
     } else if (s.h === 6){
       var rd = P.bank.filter(function(q){ return q.t === "read"; }), groups = {};   // 閱讀：同一篇的題目放在一起，挑 3 篇
       rd.forEach(function(q){ (groups[q.pas] = groups[q.pas] || []).push(q); });
@@ -910,67 +913,87 @@
     var pct = paper ? paper.got / paper.full : (n ? sc / n : 0), st = paper ? baseStars(paper.got, paper.full) : baseStars(sc, n), col = pct >= YELLOW ? "y" : "r";
     var all = store.get("subMap", {}), k = nameKey(kidName()), m = all[k] = all[k] || {}, rec = m[P.id] || {best: 0, paid: 0, hist: []};
     rec.stages = rec.stages || {}; var o = rec.stages[s.h] || {}, had = (o.st || 0) >= 4, hadY = o.c === "y";
-    o.st = Math.max(o.st || 0, st); if (st >= 4 && (!o.c || col === "y")) o.c = col; o.d = today(); o.n = (o.n || 0) + 1; rec.stages[s.h] = o;
-    rec.hearts = TH9S.filter(function(x){ return ((rec.stages[x.h] || {}).st || 0) >= 4; }).map(function(x){ return rec.stages[x.h].c || "r"; });
+    if (s.kind === "w"){   // 考寫只是單字心的三分之一：記在 write，心由 TH9.syncApp 用三樣平均算
+      rec.write = rec.write || {}; var w0 = rec.write[s.L] || {}; w0.st = Math.max(w0.st || 0, st); w0.d = today(); w0.n = (w0.n || 0) + 1; rec.write[s.L] = w0;
+    } else { o.st = Math.max(o.st || 0, st); if (st >= 4 && (!o.c || col === "y")) o.c = col; o.d = today(); o.n = (o.n || 0) + 1; rec.stages[s.h] = o; }
     if (paper) o.paper = Math.max(o.paper || 0, paper.got);
-    rec.passN = rec.hearts.length; rec.pass = rec.passN >= PASS_N; rec.chest = rec.passN >= 5; rec.chest2 = rec.passN >= 10;
     rec.best = Math.max(rec.best || 0, st);
     rec.hist = (rec.hist || []).concat([{d: today(), st: st, s: sc, n: n, t: Date.now(), sec: Math.round(cur.sec || 0), h: s.h}]).slice(-40);
     rec.last = {d: today(), st: st, s: sc, n: n, t: Date.now(), h: s.h};
-    m[P.id] = rec; store.set("subMap", all); syncSoon();
+    m[P.id] = rec; store.set("subMap", all);
+    var app = {}; try{ app = TH9.syncApp(cur.kid, kidName())[P.id] || {}; }catch(_){}
+    all = store.get("subMap", {}); rec = (all[k] || {})[P.id] || rec; o = (rec.stages || {})[s.h] || o;
+    var HN = TH9.hearts(P.th9).length;
+    syncSoon();
     var box = $("rTeacher"); box.classList.remove("hide");
     var stars = ""; for (var i = 0; i < 5; i++) stars += '<span style="font-size:38px;' + (i < st ? "" : "opacity:.22") + '">⭐</span>';
-    var msg = st >= 4 ? (!had ? "拿到第 " + s.h + " 顆心 " + (col === "y" ? "💛（答對 90% 以上，黃心！）" : "❤️（再拚到答對 90% 以上就是黃心）") : hadY || col !== "y" ? "這顆心之前就拿到了 👍" : "紅心升級成黃心 💛！")
+    if (s.kind === "w"){
+      var a = app[s.h] || {}, f = function(x){ return (Math.round((x || 0) * 10) / 10) + " 星"; }, got2 = (o.st || 0) >= 4;
+      box.innerHTML = '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + (st >= 4 ? "考寫過關！" : "考寫還差一點，要 4 顆星") + "</div>" +
+        '<div class="center" style="font-size:18px">Lesson ' + s.L + " 單字心＝三樣平均：✏️ 考寫 " + f(a.write) + "　🎤 考唸 " + f(a.say) + "　📖 跟讀 " + f(a.read) + "<br>平均 " + f(a.avg) + "　" + (got2 ? (o.c === "y" ? "💛 已經拿到黃心！" : "❤️ 已經拿到這顆心！（平均 4.5 星以上是黃心）") : "平均 4 星才拿得到心，記得去英文 App 考唸、跟讀") + '</div><div class="center muted">這個單元目前 ' + (rec.hearts || []).length + " / " + HN + " 顆心</div>";
+      return;
+    }
+    var msg = st >= 4 ? (!had ? "拿到「" + s.name + "」這顆心 " + (col === "y" ? "💛（答對 90% 以上，黃心！）" : "❤️（再拚到答對 90% 以上就是黃心）") : hadY || col !== "y" ? "這顆心之前就拿到了 👍" : "紅心升級成黃心 💛！")
       : "還差一點點！要 4 顆星（" + (paper ? "85 分" : "答對 85%") + " 以上）才拿得到這顆心，看看下面錯的題目再來一次 💪";
-    box.innerHTML = (paper ? '<div class="center" style="font-size:30px;font-weight:900;color:#c2410c">考卷分數 ' + paper.got + " / " + paper.full + "</div>" : "") + '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + msg + '</div><div class="center muted">這個單元目前 ' + rec.passN + " / 10 顆心</div>";
+    box.innerHTML = (paper ? '<div class="center" style="font-size:30px;font-weight:900;color:#c2410c">考卷分數 ' + paper.got + " / " + paper.full + "</div>" : "") + '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + msg + '</div><div class="center muted">這個單元目前 ' + (rec.hearts || []).length + " / " + HN + " 顆心</div>";
   }
-  function th9Page(u){   // 單元頁：10 個關卡
-    var app = {}; try{ app = (window.TH9 && TH9.syncApp ? TH9.syncApp(cur.kid, kidName()) : {})[u.id] || {}; }catch(_){}   // 口說三關、舊心換算、作業小幫手
+  function th9Page(u){   // 單元頁：照補習班每堂課 2 顆心（2026-12-07 家長），最後兩顆是單元小考
+    var app = {}; try{ app = (window.TH9 && TH9.syncApp ? TH9.syncApp(cur.kid, kidName()) : {})[u.id] || {}; }catch(_){}
     var rec = th9Rec(u), stg = rec.stages || {}, L = th9Lesson(u), par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn());
+    var HS = TH9.hearts(u.th9), nL = (u.th9.plan || []).length;
     $("scopes").classList.remove("hide");
-    var hw = app.hw || {ok: false}, kq = "index.html?kid=" + encodeURIComponent(cur.kid), uq = "&uk=" + u.th9.key + "&ut=" + encodeURIComponent("Unit " + u.th9.no) + "&pp=" + (window.TH9 && u.th9.p0 ? u.th9.p0 + "-" + u.th9.p1 : "");
-    $("scopes").previousElementSibling.textContent = "❤️ 這個單元的 10 顆心（" + ((rec.hearts || []).length) + " / 10）";
+    var hw = app.hw || {ok: false}, kq = "index.html?kid=" + encodeURIComponent(cur.kid), uq = "&uk=" + u.th9.key + "&ut=" + encodeURIComponent("Unit " + u.th9.no) + "&pp=" + (u.th9.p0 ? u.th9.p0 + "-" + u.th9.p1 : "");
+    $("scopes").previousElementSibling.textContent = "❤️ 這個單元的 " + HS.length + " 顆心（" + ((rec.hearts || []).length) + " / " + HS.length + "）";
     $("startBtn").parentNode.classList.add("hide"); $("wrongNote").textContent = "";
     var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
-    var dates = u.th9.lessons || [];
+    var dates = u.th9.lessons || [], md = function(x){ return x ? x.slice(5).replace("-", "/") : ""; };
     var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
-    info.textContent = "📅 補習班現在上到第 " + L + " 堂（共 6 堂，第 6 堂考 Quiz" + (dates[5] ? "，預估 " + dates[5].slice(5).replace("-", "/") : "") + "）。還沒上到的關卡先鎖住。題目照 Lesson 分類：只考 Lesson 1～" + Math.min(L, 4) + " 上過的內容，最近一堂（Lesson " + Math.min(L, 4) + "）的題目大約佔一半。";
+    info.textContent = "📅 補習班現在上到第 " + L + " 堂（第 " + (nL + 1) + " 堂 Review 上完開小考，第 " + (nL + 2) + " 堂考 Quiz" + (dates[nL + 1] ? "，預估 " + md(dates[nL + 1]) : "") + "）。上完哪一堂，那一堂的 2 顆心就打開，下一堂上課前做完最好。";
     sb.appendChild(info);
-    TH9S.forEach(function(s){
-      var o = stg[s.h] || {}, got = (o.st || 0) >= 4, lock = s.from > L && !par, ap = s.app ? app[s.h] || {} : null, hwLock = s.quiz != null && !hw.ok && !par && !lock;
-      var d = document.createElement("div");
-      d.style.cssText = "display:flex;align-items:center;gap:12px;border:3px solid " + (got ? (o.c === "y" ? "#f5c518" : "#ef6b73") : "var(--line)") + ";border-radius:16px;padding:10px 12px;margin:8px 0;background:" + (lock ? "#f3f3f3" : "#fff") + (lock ? ";opacity:.7" : "");
-      var heart = got ? (o.c === "y" ? "💛" : "❤️") : "🤍";
-      var stars = o.st ? "⭐".repeat(o.st) + '<span style="opacity:.25">' + "⭐".repeat(5 - o.st) + "</span>" : '<span class="muted">還沒考過</span>';
-      d.innerHTML = '<div style="font-size:34px;min-width:44px;text-align:center">' + heart + '<div style="font-size:14px;font-weight:800">' + s.h + "</div></div>" +
-        '<div style="flex:1"><div style="font-size:20px;font-weight:800">' + esc(s.name) + '</div><div class="muted" style="font-size:15px">' + esc(s.desc) + '</div><div style="font-size:15px;margin-top:2px">' + stars + (ap && ap.info ? ' <span class="muted">' + esc(ap.info) + "</span>" : "") + (o.src === "conv" ? ' <span class="muted">（舊的心換算）</span>' : "") + (hwLock ? '<div style="color:#c2410c;font-size:15px">📝 ' + (hw.n ? "作業小幫手還有 " + hw.bad + " 題要訂正，訂正到全對才能考小考" : "要先用英文 App 的作業小幫手檢查這個單元的作業，訂正到全對才能考小考") + "</div>" : "") + "</div></div>";
-      var b = document.createElement("button"); b.className = s.app ? "btn2" : "btn"; b.style.cssText = "flex:0 0 auto;font-size:18px;padding:10px 14px";
-      if (lock){ b.textContent = "🔒 第 " + s.from + " 堂後" + (dates[s.from - 1] ? "（" + dates[s.from - 1].slice(5).replace("-", "/") + "）" : ""); b.disabled = true; }
-      else if (s.app){ b.textContent = got ? "🎤 再練" : "🎤 去英文 App 練"; b.onclick = function(){ location.href = kq + (ap.link ? ap.link + uq : ""); }; }
-      else if (hwLock){ b.textContent = "📝 去檢查作業"; b.onclick = function(){ location.href = kq + "#hw" + uq; }; }
-      else {
-        b.textContent = got ? "🔁 再練" : "✏️ 開始";
-        b.onclick = function(){
-          if (asgGate()) return;
-          cur.unit = th9Stage(u, s); cur.scope = "all";
-          var qs = th9Build(); if (!qs.length){ alert("這一關的題目還沒準備好"); cur.unit = u; return; }
-          startQuiz(qs, false);
-        };
+    var btn = function(txt, cls, fn, dis){ var b = document.createElement("button"); b.className = cls; b.style.cssText = "font-size:17px;padding:9px 12px;margin:4px 6px 0 0"; b.textContent = txt; if (dis) b.disabled = true; else b.onclick = fn; return b; };
+    var f1 = function(x){ return (Math.round((x || 0) * 10) / 10).toFixed(1); };
+    HS.forEach(function(H){
+      if (H.kind === "w" || H.kind === "q" && H.quiz === 0){
+        var t = document.createElement("div"); t.style.cssText = "font-size:19px;font-weight:900;margin:14px 0 2px;color:#7a4b10";
+        t.textContent = H.kind === "q" ? "📄 Lesson " + H.L + " Review：單元小考" : "📘 Lesson " + H.L + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "");
+        sb.appendChild(t);
       }
-      d.appendChild(b); sb.appendChild(d);
+      var o = stg[H.h] || {}, got = (o.st || 0) >= 4, lock = H.L > L && !par, a = app[H.h] || {}, hwLock = H.kind === "q" && !hw.ok && !par && !lock;
+      var d = document.createElement("div");
+      d.style.cssText = "display:flex;align-items:flex-start;gap:12px;border:3px solid " + (got ? (o.c === "y" ? "#f5c518" : "#ef6b73") : "var(--line)") + ";border-radius:16px;padding:10px 12px;margin:6px 0;background:" + (lock ? "#f3f3f3" : "#fff") + (lock ? ";opacity:.7" : "");
+      var heart = got ? (o.c === "y" ? "💛" : "❤️") : "🤍";
+      var stars = o.st ? "⭐".repeat(o.st) + '<span style="opacity:.25">' + "⭐".repeat(5 - o.st) + "</span>" + (o.paper ? "（" + o.paper + " 分）" : "") : "";
+      var det = "";
+      if (H.kind === "w") det = "✏️ 考寫 " + f1(a.write) + "　🎤 考唸 " + f1(a.say) + "　📖 跟讀 " + f1(a.read) + "　→ 平均 <b>" + f1(a.avg) + "</b> 星" + (a.has ? "" : '<br><span class="muted">' + esc(a.readInfo || "") + "</span>");
+      else if (H.kind === "r") det = "📖 跟讀平均 <b>" + f1(a.avg) + "</b> 星" + (a.has ? "" : '<br><span class="muted">' + esc(a.readInfo || "") + "</span>");
+      var right = document.createElement("div"); right.style.flex = "1";
+      right.innerHTML = '<div style="font-size:19px;font-weight:800">' + esc(H.name) + '</div><div class="muted" style="font-size:15px">' + esc(H.desc) + '</div><div style="font-size:15px;margin-top:3px">' + stars + (stars && det ? "　" : "") + det + "</div>" +
+        (hwLock ? '<div style="color:#c2410c;font-size:15px">📝 ' + (hw.n ? "作業小幫手還有 " + hw.bad + " 題要訂正，訂正到全對才能考小考" : "要先用英文 App 的作業小幫手檢查這個單元的作業，訂正到全對才能考小考") + "</div>" : "");
+      var bx = document.createElement("div");
+      if (lock) bx.appendChild(btn("🔒 第 " + H.L + " 堂上完才開" + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + "）" : ""), "btn2", null, true));
+      else if (H.kind === "w"){
+        bx.appendChild(btn("✏️ 考寫", "btn", function(){ if (asgGate()) return; cur.unit = th9Stage(u, H); cur.scope = "all"; var qs = th9Build(); if (!qs.length){ alert("這一堂的題目還沒準備好"); cur.unit = u; return; } startQuiz(qs, false); }));
+        bx.appendChild(btn("🎤 考唸", "btn2", function(){ location.href = kq + (a.vlink || "") + uq; }));
+        bx.appendChild(btn("📖 跟讀", "btn2", function(){ location.href = kq + (a.link || "") + uq; }));
+      } else if (H.kind === "r") bx.appendChild(btn(got ? "📖 再練" : "📖 去跟讀", "btn2", function(){ location.href = kq + (a.link || "") + uq; }));
+      else if (hwLock) bx.appendChild(btn("📝 去檢查作業", "btn2", function(){ location.href = kq + "#hw" + uq; }));
+      else bx.appendChild(btn(got ? "🔁 再考" : "✏️ 開始", "btn", function(){ if (asgGate()) return; cur.unit = th9Stage(u, H); cur.scope = "all"; var qs = th9Build(); if (!qs.length){ alert("題目還沒準備好"); cur.unit = u; return; } startQuiz(qs, false); }));
+      right.appendChild(bx);
+      d.innerHTML = '<div style="font-size:34px;min-width:44px;text-align:center">' + heart + '<div style="font-size:14px;font-weight:800">' + H.h + "</div></div>";
+      d.appendChild(right); sb.appendChild(d);
     });
-    var pb = document.createElement("button"); pb.className = "btn2"; pb.style.cssText = "margin-top:10px;font-size:16px";
+    var pb = document.createElement("button"); pb.className = "btn2"; pb.style.cssText = "margin-top:12px;font-size:16px";
     pb.textContent = "👨‍👩‍👧 家長：調整補習班上到第幾堂";
     pb.onclick = function(){
       if (!par && !askPin()) return;
-      var v = prompt("補習班 " + u.th9.title + " 上到第幾堂？（1～6，空白＝照日期自動算）", (store.get("th9Lesson", {})[u.id] || {}).n || "");
+      var v = prompt("補習班 " + u.th9.title + " 上到第幾堂？（1～" + (nL + 2) + "，空白＝照日期自動算）", (store.get("th9Lesson", {})[u.id] || {}).n || "");
       if (v === null) return;
       var all = store.get("th9Lesson", {}), n = Math.floor(+v);
-      if (n >= 1 && n <= 6) all[u.id] = {n: n, d: today()}; else delete all[u.id];
+      if (n >= 1 && n <= nL + 2) all[u.id] = {n: n, d: today()}; else delete all[u.id];
       store.set("th9Lesson", all); renderUnit();
     };
     sb.appendChild(pb);
-    $("ruleNote").textContent = "每一關考完會得到 0～5 顆星：答對 85% 以上 4 顆星＝拿到這顆心，答對 90% 以上是黃心 💛，全對 5 顆星。每一關每天第一次考完有點數，同一關每天最多考 " + (dayMaxAll() || "不限") + " 次。";
+    $("ruleNote").textContent = "單字心＝考寫、考唸、跟讀三樣的星星平均；跟讀心＝跟讀平均星數；小考照考卷 100 分算。平均 4 星（85 分）以上拿到心，4.5 星（90 分）以上是黃心 💛。考寫和小考每天第一次考完有點數。";
   }
 
   // ════════════════════════════════════════════════════════════════

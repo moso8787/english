@@ -1322,7 +1322,8 @@ function teacherHTML(r){
   if (!r) return "";
   if (r.stages){   // Tree House 9：10 個關卡各自的星星
     var sg = r.stages;
-    return "<div><b>📗 10 個關卡</b>" + (r.last && r.last.d ? "（最近 " + md(r.last.d) + "）" : "") + "</div>" + TH9_STAGE.map(function(n, i){ var o = sg[i + 1] || {}, ok = (o.st || 0) >= 4; return "<div>" + (ok ? (o.c === "y" ? "💛" : "❤️") : "🤍") + " " + (i + 1) + ". " + esc(n) + '<span style="color:#7a6650">　' + (o.st ? "⭐".repeat(o.st) + (o.paper ? "（" + o.paper + " 分）" : "") : "還沒拿到星星") + (o.src === "conv" ? "（舊的心換算）" : "") + "</span></div>"; }).join("");
+    var NM = r.names || TH9_STAGE;
+    return "<div><b>📗 " + NM.length + " 顆心</b>" + (r.last && r.last.d ? "（最近 " + md(r.last.d) + "）" : "") + "</div>" + NM.map(function(n, i){ var o = sg[i + 1] || {}, ok = (o.st || 0) >= 4; return "<div>" + (ok ? (o.c === "y" ? "💛" : "❤️") : "🤍") + " " + (i + 1) + ". " + esc(n) + '<span style="color:#7a6650">　' + (o.st ? "⭐".repeat(o.st) + (o.paper ? "（" + o.paper + " 分）" : "") : "還沒拿到星星") + (o.avg && !o.paper ? "（平均 " + (Math.round(o.avg * 10) / 10) + " 星）" : "") + "</span></div>"; }).join("");
   }
   if (!r.last) return "";
   if (r.unitHearts) return "<div><b>📗 單元進度</b>（" + md(r.last.d) + "）</div><div>" + esc(r.last.comment) + "</div>";
@@ -1403,7 +1404,7 @@ function ui(){
   else {
     var hn = passN(lv.uid);
     h += '<div class="hearts10">' + heartRow(lv.uid) + '</div><div class="stars"><span class="cnt">' + (hn >= 10 ? "✅ 集滿 10 顆心，過關！" : "❤️ " + hn + " / 10 顆心" + (!lv.th9 && (hn === 4 || hn === 9) ? "　🎯 下一次以錯過的題目為主" : "")) + (b ? "　最佳 " + b + " 顆星" : "") + "</span></div>" +
-      (lv.th9 ? '<div class="rule">10 個關卡，每一關考完得 0～5 顆星：4 顆星以上拿到那一關的心，答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心。單字口說、跟讀對話、跟讀歌曲三關在英文 App 練，小考要先把作業訂正到全對。</div>' : '<div class="rule">每次 ' + (lv.uid && /^m/.test(lv.uid) ? mathQ() : 20) + ' 題。拿到 4 顆星以上得 1 顆心：答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心；沒到 4 顆星不給心。集滿 5 顆心開綠寶箱、10 顆心開藍寶箱並過關。第 5、第 10 顆心那一次，題目以前面錯過的為主。集滿以後再考拿到黃心，會把紅心升級成黃心。</div>');
+      (lv.th9 ? '<div class="rule">照補習班每堂課 2 顆心（單字心＝考寫、考唸、跟讀平均；跟讀心），最後兩顆是單元小考：平均 4 顆星以上拿到心，答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心。考唸、跟讀在英文 App 練，小考要先把作業訂正到全對。</div>' : '<div class="rule">每次 ' + (lv.uid && /^m/.test(lv.uid) ? mathQ() : 20) + ' 題。拿到 4 顆星以上得 1 顆心：答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心；沒到 4 顆星不給心。集滿 5 顆心開綠寶箱、10 顆心開藍寶箱並過關。第 5、第 10 顆心那一次，題目以前面錯過的為主。集滿以後再考拿到黃心，會把紅心升級成黃心。</div>');
   }
   if (r){
     h += '<div class="teacher">' + teacherHTML(r) + "</div>";

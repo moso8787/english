@@ -931,6 +931,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
 .cbslot b{display:block;font-size:14px}
 .cbslot small{display:block;font-size:11px;color:var(--muted);line-height:1.3}
 .cbslot .x{font-size:12px;margin-top:4px}
+  .micbtn.tlock, #mic.tlock, #vmic.tlock{ opacity:.35; filter:grayscale(1); cursor:not-allowed; }
 </style>
 </head>
 <body>
@@ -1448,7 +1449,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/6 第 68 版";
+  const APP_VER = "12/7 第 69 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -1910,8 +1911,17 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (wait) await new Promise(r => setTimeout(r, wait));
   }
   let nowSay = "";   // 最近一次要念的句子（AI 老師動畫找「是哪一句在念」用）
+  // 2026-12-07 家長：小朋友常常沒聽 AI 老師唸完就開始唸 → 老師唸的時候麥克風鎖住（跟讀、單字小考、口說回音），最多鎖 15 秒
+  let tBusy = 0, tBusyAt = 0;
+  const teacherSpeaking = () => tBusy > 0 && performance.now() - tBusyAt < 15000;
+  const micLockUI = () => { const on = teacherSpeaking(); ["mic","rmic","vmic"].forEach(id => { const b = $(id); if (b) b.classList.toggle("tlock", on); }); };
   async function speakAsync(text, rate, my, onStart, opts){
     if (!text) return;
+    tBusy++; tBusyAt = performance.now(); micLockUI();
+    try{ return await speakAsync0(text, rate, my, onStart, opts); }
+    finally{ tBusy = Math.max(0, tBusy - 1); micLockUI(); }
+  }
+  async function speakAsync0(text, rate, my, onStart, opts){
     nowSay = text;
     opts = opts || {};
     await micQuiet();
@@ -3012,6 +3022,11 @@ ${c.context || ""}
       listening = false; U.mic.classList.remove("prep","on"); clearTimeout(silenceTimer); stopWait();
     }
     if (listening) return stop();
+    if (mode !== "chat" && teacherSpeaking()){   // AI 老師還在唸：先聽完
+      const ui = mode === "read" ? readUI : mode === "vo" ? vocabUI : echoUI;
+      if (ui && ui.status) ui.status.textContent = "🔊 先聽老師唸完，才換你唸喔！";
+      return;
+    }
     startFromTap = true; U && U.mic.classList.remove("nudge");
     start();
   }
@@ -5185,11 +5200,36 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   $("rPasteBtn").onclick = () => {
     const ta = $("rPaste");
     if (ta.hidden){ ta.hidden = false; ta.focus(); $("rPasteBtn").textContent = "✅ 整理成句子"; return; }
+    if (/^\s*##\s*TH9\|/m.test(ta.value)){ th9Import(ta.value); ta.hidden = true; ta.value = ""; $("rPasteBtn").textContent = "✍️ 直接貼上課文"; return; }
     const items = splitText(ta.value).map(en => ({en, zh:"", who:""}));
     if (!items.length){ ta.focus(); return; }
     ta.hidden = true; ta.value = ""; $("rPasteBtn").textContent = "✍️ 直接貼上課文";
     openEditor({title: "", items});
   };
+  // 2026-12-07：Tree House 9 每堂課的跟讀課文（Claude 整理好放在家長的雲端硬碟，家長整段貼上）
+  //   格式：## TH9|u1|1|w|標題|頁碼  （u1＝單元、1＝Lesson、w＝單字心的跟讀、r＝跟讀心）下面每行「英文|中文」
+  function th9Import(txt){
+    const blocks = []; let b = null;
+    txt.replace(/\r/g, "").split("\n").forEach(line => {
+      const m = line.match(/^\s*##\s*TH9\|([a-z0-9]+)\|(\d+)\|([wr])\|([^|]*)\|?(\d*)/i);
+      if (m){ b = {unit: m[1], L: +m[2], kind: m[3], title: m[4].trim(), page: +m[5] || 0, items: []}; blocks.push(b); return; }
+      if (!b || !line.trim() || /^\s*#/.test(line)) return;
+      const [en, zh] = line.split("|"); if (en && /[A-Za-z]/.test(en)) b.items.push({who: "", en: en.trim(), zh: (zh || "").trim()});
+    });
+    const r = readers.find(x => x.id === curReader); if (!r || !blocks.length){ alert("看不懂貼上的內容"); return; }
+    let add = 0, upd = 0;
+    blocks.forEach(bk => {
+      if (!bk.items.length) return;
+      const bid = "th9-" + bk.unit + "-L" + bk.L + "-" + bk.kind, old = lessons.find(l => l.bookId === bid && l.owner === r.id);
+      if (old){ if (JSON.stringify(old.items.map(i => i.en)) !== JSON.stringify(bk.items.map(i => i.en))){ old.items = bk.items; old.title = bk.title; upd++; } return; }
+      lessons.push({id: bookId(r.id + "|" + bid), bookId: bid, book: "Tree House 9", th9: {unit: bk.unit, L: bk.L, kind: bk.kind}, title: bk.title, items: bk.items, scores: {}, scale: 5, at: Date.now(), owner: r.id, page: bk.page, unit: bk.unit});
+      add++;
+    });
+    const ord = x => x.th9 ? (+String(x.th9.unit).replace(/\D/g, "") * 100 + x.th9.L * 2 + (x.th9.kind === "r" ? 1 : 0)) : isBookItem(x) ? 1e5 + (x.page || 0) : 1e9;
+    lessons.sort((a, b) => ord(a) - ord(b));
+    saveLessons(); renderLessons();
+    alert("✅ 放進 " + readerName(r.id) + " 的課文：新增 " + add + " 份" + (upd ? "、更新 " + upd + " 份" : "") + "。");
+  }
   // 課本頁碼：只留正整數（「p.12」「12」都可以），其他當 0
   const pageNum = v => { const n = parseInt(String(v == null ? "" : v).replace(/[^0-9]/g, ""), 10); return n > 0 && n < 1000 ? n : 0; };
   function splitText(t){
@@ -6897,6 +6937,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       {"bid": "u9-voc", "unit": "u9", "page": 72, "title": "Unit 9 Getting There｜單字（p.72–73）", "words": [["bother", "打擾"], ["bounce", "彈跳"], ["burn", "燒；燙傷"], ["drop", "掉落；丟下"], ["grow", "生長"], ["show", "給…看"], ["wave", "揮手"], ["cross the river", "過河"], ["shake your head", "搖頭"], ["shortcut", "捷徑"], ["snow", "雪"], ["crazy", "瘋狂的"], ["strange", "奇怪的"], ["helpful", "有幫助的"], ["polite", "有禮貌的"], ["rude", "沒禮貌的"], ["above", "在…上方"], ["below", "在…下方"], ["all day long", "一整天"], ["Don't worry.", "別擔心。"]]}
     ]}
   };
+  // 2026-12-07：Yuna 的 Tree House 9，每 6 個字就是補習班一堂課的 Spelling Words → 另外做「每堂的單字卡」（考唸＝單字心的一部分）
+  try{ const Y = BOOK_SEED.yuna; if (Y && Y.book === "Tree House 9") Y.vocab.slice().forEach(d => { if (/-L\d+-voc$/.test(d.bid)) return; for (let k = 0; k * 6 < d.words.length; k++) Y.vocab.push({bid: d.unit + "-L" + (k + 1) + "-voc", unit: d.unit, page: d.page, lesson: k + 1, title: d.title.split("｜")[0] + "｜Lesson " + (k + 1) + " 單字（考唸）", words: d.words.slice(k * 6, k * 6 + 6)}); }); }catch(_){}
   function bookKey(r){ return String((r && r.name) || "").trim().toLowerCase(); }
   function bookId(s){ let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return 7e12 + (h % 1e9); }  // 每台裝置算出來一樣，同步時不會變兩份
   function isBookItem(x){ return !!(x && x.bookId); }
