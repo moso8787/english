@@ -2065,6 +2065,12 @@
     setupHint(q);
     var box = $("qOpts"); box.innerHTML = ""; box.className = q.type === "tf" ? "tf" : "";
     $("workArea").classList.toggle("hide", q.type !== "w"); var dg0 = $("drawGo"); if (dg0) dg0.remove();
+    // 🔊 聽力題（選擇、發音聽寫填空、手寫都一樣）：自動唸一次＋「再聽一次」按鈕（2026-12-07 家長：發音聽寫沒有聲音，要能重聽）
+    if (q.say){
+      $("qText").insertAdjacentHTML("beforeend", '<div style="margin-top:8px"><button class="b" id="sayBtn" type="button" style="font-size:20px;padding:8px 18px;background:#e3f2fd;border:2px solid #64b5f6;color:#0d47a1">🔊 再聽一次</button> <button class="b" id="saySlow" type="button" style="font-size:18px;padding:8px 14px;background:#f1f8e9;border:2px solid #9ccc65;color:#33691e">🐢 慢慢唸</button></div>');
+      $("sayBtn").onclick = function(){ sayIt(q.say); }; $("saySlow").onclick = function(){ sayIt(q.say, 0.55); };
+      setTimeout(function(){ sayIt(q.say); }, 300);
+    }
     if (q.type === "w"){ startWork(q); return; }
     if (q.type === "hand" || (canSwitchIn(q) && useHand())){ renderHand(q, box); return; }   // ✍️ 手寫模式（填充、造句可以按按鈕切換打字）
     if (q.type === "fill" || q.type === "sent"){ renderTextQ(q, box); return; }
@@ -2072,7 +2078,6 @@
     if (q.type === "match"){ renderMatch(q, box); return; }
     if (q.type === "draw"){ renderDraw(q, box); return; }
     if (q.type === "order"){ renderOrder(q, box); return; }
-    if (q.say) $("qText").innerHTML += ' <button class="b" id="sayBtn" style="font-size:18px;padding:6px 14px;background:#e3f2fd;border:2px solid #64b5f6;color:#0d47a1">🔊 再聽一次</button>', setTimeout(function(){ sayIt(q.say); var sb = $("sayBtn"); if (sb) sb.onclick = function(){ sayIt(q.say); }; }, 300);
     var choices = q.type === "tf" ? [{label:"⭕", v:true}, {label:"❌", v:false}] : q.o.map(function(t, i){ return {label: "①②③④".charAt(i) + " " + t, v:i}; });
     choices.forEach(function(c){
       var b = document.createElement("button");
@@ -2122,8 +2127,8 @@
   }
   // ── 國語填充題、造句（2026-11-28）：填充照標準答案比對；造句請 AI 老師批改，連不上時先用簡單規則 ──
   // ── 複選題、排序題、英語聽力（2026-11-28）──
-  function sayIt(txt){
-    try{ var sy = window.speechSynthesis; if (!sy) return; sy.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "en-US"; u.rate = 0.85;
+  function sayIt(txt, rate){
+    try{ var sy = window.speechSynthesis; if (!sy) return; sy.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "en-US"; u.rate = rate || 0.85;
       var v = (sy.getVoices() || []).filter(function(x){ return /^en(-|_)US/i.test(x.lang); })[0]; if (v) u.voice = v; sy.speak(u); }catch(_){}
   }
   // ── 配合題（2026-11-28）：每一個左邊的項目選一個右邊的答案；對幾組得幾分之幾 ──
