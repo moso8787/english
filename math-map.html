@@ -1347,6 +1347,7 @@ function progData(){
 var progEdit = false;
 function ucAll(){ return ((store.get("subRules", {}) || {}).unitCtl) || {}; }
 function ucGet(id){ return ucAll()[id] || {}; }
+function ucOff(id){ return !!(id && id.indexOf("eng:") !== 0 && ucGet(id).off); }   // ⛔ 爸媽設定先不做（地圖上畫 🔒，12/7 家長）
 function ucSet(id, o){
   var r = store.get("subRules", {}) || {}, all = Object.assign({}, r.unitCtl || {}), c = Object.assign({}, all[id] || {}, o);
   if (!c.off) delete c.off; if (!(+c.x > 0) || +c.x === 1) delete c.x;
@@ -1533,9 +1534,10 @@ function ui(){
   h += lv.heartMax ? '<div class="rule">' + (lv.heartMax === 2 ? "Review 有 2 頁，每一頁跟讀平均 " + READ_PASS + " 星以上得 1 顆心，2 顆心過關。" : "每個單元 5 顆心：單字小考 1 顆（唸、寫都答對 " + VOC_PASS * 100 + "%）、對話／發音閱讀／歌曲跟讀各 1 顆（平均 " + READ_PASS + " 星以上）、作業小幫手訂正到全對 1 顆。4 顆心過關。") + "練習的點數在英文 App 已經給過了，這裡不重複給。</div>"
     : lv.eng ? '<div class="rule">星星來自英文口說練習（跟讀每句的星星、單字小考唸對寫對）。練習的點數在英文 App 已經給過了，這裡不重複給，也沒有寶箱。4 顆星以上過關。</div>'
     : '<div class="rule">點數：每答對 1 題、做完一次測驗都有點數（每個單元每天第一次）。星星獎勵（每個星等第一次拿到時給）：' + (tiers.filter(function(x){ return !/寶箱/.test(x); }).join("、") || "沒有") + "。</div>";
-  var lockNow = !w.eng && schoolOf(lv.uid, w) === "lock";
-  if (lockNow && !scm) h += '<div class="teacher" style="background:#f1f3f5;border-color:#ced4da">🔒 這一關包含學校還沒教到的單元，先不能玩</div>';
-  if (lockNow) h += '<button class="go" id="goQuiz" disabled style="background:#adb5bd;cursor:not-allowed">🔒 學校還沒教到，先不能玩</button>'; else
+  var offNow = ucOff(lv.uid), lockNow = offNow || (!w.eng && schoolOf(lv.uid, w) === "lock");
+  if (offNow) h += '<div class="teacher" style="background:#f1f3f5;border-color:#ced4da">🔒 爸媽設定這個單元先不用做（要打開：📊 各科章節進度 → ⚙️ 家長調整單元）</div>';
+  else if (lockNow && !scm) h += '<div class="teacher" style="background:#f1f3f5;border-color:#ced4da">🔒 這一關包含學校還沒教到的單元，先不能玩</div>';
+  if (lockNow) h += '<button class="go" id="goQuiz" disabled style="background:#adb5bd;cursor:not-allowed">' + (offNow ? "🔒 爸媽設定先不做" : "🔒 學校還沒教到，先不能玩") + '</button>'; else
   h += '<button class="go" id="goQuiz">' + (lv.heartMax ? "🔤 去英文口說練習拿下一顆心：" : lv.eng ? "🔤 去英文口說練習：" : "✏️ 出發測驗：") + lv.tag + " " + esc(lv.name) + "</button>";
   $("panel").innerHTML = h;
   $("goQuiz").onclick = function(){ if (lockNow) return; startQuiz(lv); };
@@ -1644,16 +1646,20 @@ function renderWorld(g, w, t, opt){
     if (sel){ g.strokeStyle = "rgba(255,214,80," + (.55 + .35 * Math.sin(t * 4)) + ")"; g.lineWidth = 5; g.beginPath(); g.arc(0, -10, 29 + Math.sin(t * 4) * 3, 0, 7); g.stroke(); }
     g.shadowColor = "#12384c88"; g.shadowBlur = 5;
     if (lv.engSlot) g.globalAlpha = .55;
-    var lk0 = !w.eng && schoolOf(lv.uid, w) === "lock";   // 🔒 學校還沒教到：大頭針變灰
+    var uo0 = ucOff(lv.uid), lk0 = uo0 || (!w.eng && schoolOf(lv.uid, w) === "lock");   // 🔒 學校還沒教到／⛔ 爸媽設定先不做：大頭針變灰、畫鎖
     g.fillStyle = !lv.uid || lk0 ? "#8a9cab" : ok ? "#38c970" : r ? "#ff9a3d" : "#2f8fd8";
     g.strokeStyle = "white"; g.lineWidth = 3;
     g.beginPath(); g.moveTo(0, 20); g.bezierCurveTo(-8, 7, -19, 0, -19, -10); g.arc(0, -10, 19, Math.PI, 0); g.bezierCurveTo(19, 0, 8, 7, 0, 20); g.fill(); g.stroke();
     g.shadowBlur = 0; g.fillStyle = "white"; g.textAlign = "center"; g.textBaseline = "middle";
-    var pin = lk0 && !ok ? "🔒" : ok ? "✓" : lv.uid ? (lv.tag.match(/\d+$/) || ["★"])[0] : lv.engSlot ? "+" : String(i + 1);
+    var pin = lk0 && (!ok || uo0) ? "🔒" : ok ? "✓" : lv.uid ? (lv.tag.match(/\d+$/) || ["★"])[0] : lv.engSlot ? "+" : String(i + 1);
     if (/-all$/.test(lv.uid || "") && !lk0) pin = ok ? "✓" : "👑";
-    if (/^e6a-/.test(lv.uid || "")) pin = ok ? "✓" : "🏫";
+    if (/^e6a-/.test(lv.uid || "") && !uo0) pin = ok ? "✓" : "🏫";
     g.font = "bold " + (pin.length > 1 ? 16 : 19) + "px system-ui"; g.fillText(pin, 0, -9);
-    var sc0 = w.eng ? "" : schoolOf(lv.uid, w);
+    if (uo0){   // ⛔ 爸媽設定先不做：大頭針左邊一個灰色小牌
+      var otx = "🔒 先不做"; g.font = "bold 14px system-ui"; var ow = g.measureText(otx).width + 16, ox = -(24 + ow / 2);
+      g.fillStyle = "rgba(80,90,100,.9)"; rr(g, ox - ow / 2, -21, ow, 22, 11); g.fill(); g.fillStyle = "white"; g.fillText(otx, ox, -9);
+    }
+    var sc0 = w.eng || uo0 ? "" : schoolOf(lv.uid, w);
     if (sc0 && sc0 !== "lock"){   // 🏫 學校進度：教過＝藍色小牌「🏫 教過」；正在上＝會跳的「📍 學校在上」
       var stx = sc0 === "now" ? "📍 學校在上" : "🏫 教過", sy0 = -10 + (sc0 === "now" ? Math.sin(t * 4) * 3 : 0);   // 放在大頭針左邊，不跟上面的愛心、別關的名牌擠
       g.font = "bold " + (sc0 === "now" ? 16 : 14) + "px system-ui"; var sw0 = g.measureText(stx).width + 16, sh0 = sc0 === "now" ? 26 : 22;
