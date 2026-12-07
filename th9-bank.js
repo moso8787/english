@@ -284,14 +284,28 @@ window.TH5 = {
       no: 3, key: "u3", title: "Unit 3 We Can Do It!", pages: "p.20–27",
       lessons: ["2026-12-01", "2026-12-04", "2026-12-08", "2026-12-11", "2026-12-15"],   // Class 11～15；12/15 考 Quiz 3，12/18 Test 1（Review 1）
       quizL: 4, quizDay: 5,
+      // 2026-12-07 家長傳了故事讀本（雲端硬碟 Howard treehouse › Storybook，聯絡簿後面的 Reading Book 全文＋中文）
+      //   → 跟讀心 L1～L3 改成故事讀本 Ch.3 那幾頁的「重點重述」（Claude 用自己的話寫的簡單句子，不是原文），L4 跟讀心是 p.27 歌曲
       plan: [
-        {L: 1, w: "p.23 對話", wb: ["u3-conv"], r: "句型練習（should／as／start・finish）", rb: ["u3-L1-pat"]},
-        {L: 2, w: "發音句子（短 i／長 i）", wb: ["u3-L2-phon"], r: "p.27 歌曲第 1 段", rb: ["u3-song-1"]},
-        {L: 3, w: "p.26 短文 A Simple Machine", wb: ["u3-read-1"], r: "p.26 短文 Big Machines", rb: ["u3-read-2"]},
-        {L: 4, w: "p.27 歌曲第 2 段", wb: ["u3-song-2"], r: "p.27 歌曲第 3 段", rb: ["u3-song-3"]}
+        {L: 1, w: "p.23 對話", wb: ["u3-conv"], r: "故事讀本 Ch.3 pp.34–39 重點重述", rb: ["u3-L1-story"]},
+        {L: 2, w: "發音句子（短 i／長 i）＋句型練習（should／as／start・finish）", wb: ["u3-L2-phon", "u3-L1-pat"], r: "故事讀本 pp.40–43 重點重述", rb: ["u3-L2-story"]},
+        {L: 3, w: "p.26 短文 A Simple Machine", wb: ["u3-read-1"], r: "故事讀本 pp.44–48 重點重述", rb: ["u3-L3-story"]},
+        {L: 4, w: "p.26 短文 Big Machines", wb: ["u3-read-2"], r: "p.27 歌曲（3 段平均）", rb: ["u3-song-1", "u3-song-2", "u3-song-3"]}
       ],
-      // 聯絡簿：12/4 Lesson 2 是 make a mess～crowded 6 個；12/4 隨堂測驗考 Lesson 1 的 hurry、meet at the bus stop、drive a truck、fall over
-      //   → 照拼字表順序推：Lesson 1 前 7 個、Lesson 2 中間 6 個、Lesson 3 最後 7 個（看到聯絡簿再對）
+      // 故事讀本 There's a Typhoon Coming! Ch.3 的理解題（自己出的）：考寫時每堂出 2 題 [m|t, 題目, 選項|對錯, 答案序號, 解說, 第幾堂]
+      story: [
+        ["m", "After the typhoon, what were the workers doing near Pam's house?", ["cutting up the tree house tree", "building a new house", "cleaning the club house", "fixing a car"], 0, "工人在把樹屋那棵樹鋸開，所以孩子們嚇得張大嘴巴（Their mouths fell open）。", 1],
+        ["m", "Who is Uncle Buck?", ["Chuck and Susie's uncle", "Pam's dad", "Becky's teacher", "Paul's grandpa"], 0, "Buck 叔叔是 Chuck 和 Susie 的叔叔，他是工人之一。", 1],
+        ["t", "Alice said sorry because everyone was angry at her.", true, "Alice 說「只是一間樹屋而已」，大家都生氣了，她覺得不好意思，就道歉了。", 1],
+        ["m", "Where can the kids build a new tree house?", ["in Paul's yard", "in Pam's kitchen", "at the bus stop", "at school"], 0, "Pam 說 Paul 家的院子裡有一棵樹，Paul 要先問爸媽。", 2],
+        ["m", "Why did Becky cry?", ["The club house is not in a tree.", "She fell down the stairs.", "She missed Grandma.", "Her cell phone broke."], 0, "Chuck 說可以去他們的秘密基地，但 Becky 說那不一樣，它不在樹上。", 2],
+        ["t", "Uncle Buck said the old tree had lots of good wood.", false, "他一開始說那棵樹又老又爛，好木頭不多。", 2],
+        ["m", "What did the kids do every afternoon?", ["looked around the neighborhood for wood", "played video games", "went to the museum", "drove a truck"], 0, "每天下午他們在社區裡找木頭，可是只找到一小堆。", 3],
+        ["m", "What was in the back of Uncle Buck's truck?", ["lots of good wood", "a new tree", "Susie's drawing", "gloves and boots"], 0, "卡車後面裝滿了木頭，大家都歡呼（cheered）。", 3],
+        ["t", "The club house was crowded, and the kids were happy there.", false, "秘密基地很擠，大家都不開心，他們想念樹屋。", 3]
+      ],
+      // 聯絡簿：Lesson 2（12/4）make a mess～crowded 6 個、Lesson 3 cut up～walk around the neighborhood 7 個（家長 12/7 拍了聯絡簿 p.23，對過）；
+      //   12/4 隨堂測驗考 Lesson 1 的 hurry、meet at the bus stop、drive a truck、fall over → Lesson 1 是前 7 個
       words: [
         ["fall down", "跌倒；掉落", "v.", "fell", 1],
         ["get up", "起立；起床", "v.", "got", 1],

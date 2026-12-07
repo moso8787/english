@@ -796,7 +796,7 @@
     if (!B) return;
     B.units.forEach(function(d){
       var id = B.idp + "-" + d.no, bank = [], W = d.words;
-      var tn = {voc:"單字意思", vocL:"聽發音選字", spell:"拼寫片語", past:"動詞過去式", read:"閱讀短文", snd:"聽音辨字", phon:"發音聽寫", qW:"看情境寫句子"};
+      var tn = {voc:"單字意思", vocL:"聽發音選字", spell:"拼寫片語", past:"動詞過去式", read:"閱讀短文", snd:"聽音辨字", phon:"發音聽寫", story:"故事讀本", qW:"看情境寫句子"};
       Object.keys(d.gramName || {}).forEach(function(k){ tn[k] = "文法：" + d.gramName[k]; });
       var LQ = function(q, l){ q.L = l || 0; bank.push(q); return q; };
       var noPar = function(x){ return String(x).replace(/\s*\((someone|something)\)\s*/g, " ").replace(/\.\.\.|…/g, " ").replace(/\s+/g, " ").trim(); };
@@ -824,6 +824,7 @@
       });
       var iRule = function(x){ return /i[^aeiouy\s]e$/.test(x) ? "字尾有 e（i＋子音＋e），i 唸長音 [aɪ]" : /igh/.test(x) ? "igh 唸長 i [aɪ]" : /i/.test(x) ? "i 後面是子音、沒有 e，唸短音 [ɪ]" : ""; };
       (d.snd || []).forEach(function(x){ var r = B.spellPastFirst ? iRule(x[0]) : ""; LQ(Object.assign(M("snd", "🎧 Listen and circle the word you hear.", [x[0], x[1]], 0, "唸的是 " + x[0] + "，不是 " + x[1] + "。" + (r ? x[0] + "：" + r + "。" : "注意字尾的音！")), {say: x[0]}), x[2] || 1); });
+      (d.story || []).forEach(function(a){ LQ(a[0] === "m" ? M("story", "📗 Story: " + a[1], a[2], a[3], a[4]) : T("story", "📗 Story: " + a[1], a[2], a[3]), a[0] === "m" ? a[5] : a[4]); });
       // 發音聽寫（Howard 隨堂測驗的 B: Phonics）：聽字拼出來，不給字母提示
       (d.phon || []).forEach(function(x){ LQ({t:"phon", type:"fill", say: x[0], noHint: true, q:"🎧 Listen and write the word.（照發音規則拼出來）", acc: [x[0]], ans: x[0], exp: x[0] + "：" + (x[1] === "l" ? "長 i [aɪ]" : "短 i [ɪ]") + "。" + (iRule(x[0]) ? iRule(x[0]) + "。" : "")}, x[2] || 1); });
       (d.write || []).forEach(function(w, k){
@@ -899,8 +900,8 @@
       qs = w.concat(spreadPick(shuffle(all.filter(function(q){ return w.indexOf(q) < 0; })).sort(function(a, b){ return seenN(a) - seenN(b); }), s.n - w.length));
     } else if (s.kind === "w"){   // 單字心的「考寫」：這堂 6 個字的拼寫 (詞性)(過去式)，再聽 4 題選字
       var mine = function(t){ return P.bank.filter(function(q){ return q.t === t && q.L === s.L; }); };
-      if (!mine("spell").length) return shuffle(take(["spell"], 8)).map(prepQ).concat(shuffle(take(["snd", "phon"], 4)).map(prepQ));   // 這堂沒有新單字：複習前面教過的
-      return shuffle(mine("spell")).map(prepQ).concat(shuffle(mine("vocL")).slice(0, 4).map(prepQ), shuffle(mine("phon")).slice(0, 3).map(prepQ));
+      if (!mine("spell").length) return shuffle(take(["spell"], 8)).map(prepQ).concat(shuffle(take(["snd", "phon"], 4)).map(prepQ), shuffle(take(["story"], 2)).map(prepQ));   // 這堂沒有新單字：複習前面教過的
+      return shuffle(mine("spell")).map(prepQ).concat(shuffle(mine("vocL")).slice(0, 4).map(prepQ), shuffle(mine("phon")).slice(0, 3).map(prepQ), shuffle(mine("story")).slice(0, 2).map(prepQ));
     } else if (s.h === 6){
       var rd = P.bank.filter(function(q){ return q.t === "read"; }), groups = {};   // 閱讀：同一篇的題目放在一起，挑 3 篇
       rd.forEach(function(q){ (groups[q.pas] = groups[q.pas] || []).push(q); });

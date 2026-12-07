@@ -1450,7 +1450,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/7 第 71 版";
+  const APP_VER = "12/7 第 72 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -6919,6 +6919,34 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
         ["Get up! You should hurry, or you will be late.", "起床！你應該快一點，不然會遲到。"],
         ["The boys started running at four o'clock.", "男孩們四點開始跑步。"],
         ["Did you finish eating? Yes, I finished eating at six.", "你吃完了嗎？吃完了，我六點就吃完了。"]]},
+      // 故事讀本 There's a Typhoon Coming! Ch.3 重點重述（Claude 用自己的話寫的簡單句子，不是原文）
+      {bid: "u3-L1-story", unit: "u3", page: 22, title: "Unit 3 We Can Do It!｜Lesson 1 故事 Ch.3 pp.34–39（重點重述）", items: [
+        ["After the typhoon, Pam and Becky hurried to Pam's house.", "颱風過後，Pam 和 Becky 趕快跑去 Pam 家。"],
+        ["The typhoon made a big mess in every yard.", "颱風把每個院子都弄得亂七八糟。"],
+        ["They saw a big truck and some workers near Pam's house.", "他們在 Pam 家附近看到一台大卡車和一些工人。"],
+        ["Uncle Buck is Chuck and Susie's uncle. He was one of the workers.", "Buck 叔叔是 Chuck 和 Susie 的叔叔，他是其中一個工人。"],
+        ["The workers were cutting up the tree house tree.", "工人們正在把樹屋那棵樹鋸開。"],
+        ["The girls' mouths fell open. Their tree house was gone!", "女孩們嚇得張大嘴巴。她們的樹屋不見了！"],
+        ["Alice said, \"It's just a tree house,\" and everyone got angry.", "Alice 說「只是一間樹屋而已」，大家都生氣了。"],
+        ["Alice felt bad, and she said sorry.", "Alice 覺得很不好意思，就說了對不起。"]]},
+      {bid: "u3-L2-story", unit: "u3", page: 24, title: "Unit 3 We Can Do It!｜Lesson 2 故事 Ch.3 pp.40–43（重點重述）", items: [
+        ["Chuck said, \"You can come to our club house.\"", "Chuck 說：「你們可以來我們的秘密基地。」"],
+        ["Becky cried, because a club house is not in a tree.", "Becky 哭了，因為秘密基地不在樹上。"],
+        ["Susie wanted to build a new tree house.", "Susie 想蓋一間新的樹屋。"],
+        ["The old tree fell over, so they needed a new tree.", "舊的樹倒了，所以他們需要一棵新的樹。"],
+        ["There is a big tree in Paul's yard.", "Paul 家的院子裡有一棵大樹。"],
+        ["Paul had to ask his parents first.", "Paul 要先問他的爸爸媽媽。"],
+        ["The kids didn't have any wood.", "孩子們一點木頭都沒有。"],
+        ["Uncle Buck said the old tree was rotten, so there wasn't much good wood.", "Buck 叔叔說舊樹爛掉了，所以好木頭不多。"]]},
+      {bid: "u3-L3-story", unit: "u3", page: 26, title: "Unit 3 We Can Do It!｜Lesson 3 故事 Ch.3 pp.44–48（重點重述）", items: [
+        ["Every morning, the kids met at the crowded club house.", "每天早上，孩子們在擠擠的秘密基地碰面。"],
+        ["Every afternoon, they walked around the neighborhood to look for wood.", "每天下午，他們在社區裡走來走去找木頭。"],
+        ["They only found a small pile of wood.", "他們只找到一小堆木頭。"],
+        ["Susie drew a picture of the new tree house.", "Susie 畫了一張新樹屋的圖。"],
+        ["One day, Uncle Buck came with his truck.", "有一天，Buck 叔叔開著他的卡車來了。"],
+        ["The back of the truck was full of good wood, and everyone cheered.", "卡車後面裝滿了好木頭，大家都歡呼。"],
+        ["Uncle Buck brought the wood to Paul's yard.", "Buck 叔叔把木頭載到 Paul 家的院子。"],
+        ["The kids started building a new tree house.", "孩子們開始蓋新的樹屋。"]]},
       {bid: "u3-L2-phon", unit: "u3", page: 24, title: "Unit 3 We Can Do It!｜Lesson 2 發音句子（短 i／長 i）", items: [
         ["Tim's pink kite is in the sky.", "Tim 的粉紅色風箏在天空中。"],
         ["Six white mice hide in the big box.", "六隻白老鼠躲在大箱子裡。"],
