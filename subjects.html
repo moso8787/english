@@ -431,6 +431,17 @@
   // ✍️ 手寫模式（2026-12-01 家長：Yuna 的手寫筆到了）：subRules.hand = [小朋友 id…]，沒設定過預設只有 Yuna
   function handKids(){ return Array.isArray(rules.hand) ? rules.hand : ["yuna"]; }
   function handOn(){ return handKids().indexOf(cur.kid) >= 0; }
+  // ✍️／⌨️ 填充題、造句題可以自己切換手寫或打字（2026-12-07 家長：拼寫片語也要能用手指或觸控筆寫）。每個小朋友記住自己上次選的，沒選過照 handOn()
+  function canSwitchIn(q){ return (q.type === "fill" || q.type === "sent") && !!cur.unit; }
+  function useHand(){ var m = store.get("subInMode", {}) || {}, v = m[cur.kid]; return v ? v === "hand" : handOn(); }
+  function setInMode(v){ var m = store.get("subInMode", {}) || {}; m[cur.kid] = v; store.set("subInMode", m); }
+  function inSwitchBtn(toHand){
+    var b = document.createElement("button"); b.className = "b"; b.id = "inSwitch"; b.type = "button";
+    b.textContent = toHand ? "✍️ 改用手寫（手指或觸控筆都可以）" : "⌨️ 改用打字";
+    b.style.cssText = "font-size:17px;padding:6px 14px;margin-bottom:10px;background:" + (toHand ? "#fff4e0;border:2px solid #f0b35a;color:#8a4b00" : "#e8f1ff;border:2px solid #7aa7e8;color:#1d4a8a");
+    b.onclick = function(){ setInMode(toHand ? "hand" : "type"); renderQ(); };
+    return b;
+  }
   function hotInfo(){ try{ var r = readers.filter(function(x){ return x.id === cur.kid; })[0]; return window.SubSync && SubSync.hot && r ? SubSync.hot(r.name, gradeOf(r)) : null; }catch(_){ return null; } }
   function hotOf(subj){ var h = hotInfo(); return h ? h.list.filter(function(c){ return c.subj === subj; })[0] || null : null; }
   function hotMul(subj){
@@ -2055,7 +2066,7 @@
     var box = $("qOpts"); box.innerHTML = ""; box.className = q.type === "tf" ? "tf" : "";
     $("workArea").classList.toggle("hide", q.type !== "w"); var dg0 = $("drawGo"); if (dg0) dg0.remove();
     if (q.type === "w"){ startWork(q); return; }
-    if (q.type === "hand" || ((q.type === "fill" || q.type === "sent") && handOn() && cur.unit && /^(chi|eng)$/.test(cur.unit.subject))){ renderHand(q, box); return; }   // ✍️ 手寫模式
+    if (q.type === "hand" || (canSwitchIn(q) && useHand())){ renderHand(q, box); return; }   // ✍️ 手寫模式（填充、造句可以按按鈕切換打字）
     if (q.type === "fill" || q.type === "sent"){ renderTextQ(q, box); return; }
     if (q.type === "multi"){ renderMulti(q, box); return; }
     if (q.type === "match"){ renderMatch(q, box); return; }
@@ -2174,7 +2185,8 @@
     Array.prototype.forEach.call(document.querySelectorAll("#workArea > .note"), function(el){ el.classList.add("hide"); });
     $("padBox").classList.remove("hide"); pad.reset();
     var NOTE = {zy: "把國字寫在格子裡，一格寫一個字，寫大一點、寫清楚。", py: "把注音一個字一個字寫下來，聲調也要寫（一聲不用標）。", rad: "把部首寫在格子裡，寫大一點。", ci: "寫兩個詞語，中間空一格或換一行。", sent: "把整個句子寫下來，標點符號也要寫。", fill: isEn ? "用英文字母寫答案，寫清楚。" : "把答案寫在格子裡，一格寫一個字。", en: "用英文字母寫，一個字母一個字母寫清楚。", ens: "寫一個完整的英文句子：開頭大寫，最後加句點。"};
-    var note = document.querySelector("#padBox > .note"); if (note) note.textContent = "✍️ " + (NOTE[md] || "") + "（這題只能手寫，不會自動校正，寫錯可以用橡皮擦或復原）";
+    var note = document.querySelector("#padBox > .note"); if (note) note.textContent = "✍️ " + (NOTE[md] || "") + (canSwitchIn(q) ? "（手指或觸控筆都可以寫；不會自動校正，寫錯可以用橡皮擦或復原）" : "（這題只能手寫，不會自動校正，寫錯可以用橡皮擦或復原）");
+    if (canSwitchIn(q)) box.appendChild(inSwitchBtn(false));
     if (q.type === "sent" && md === "sent"){ var tip = document.createElement("div"); tip.className = "muted"; tip.style.cssText = "font-size:18px;margin-bottom:6px"; tip.textContent = "句子裡一定要用到「" + (q.words || [q.word]).join("」「") + "」"; box.appendChild(tip); }
     var go = document.createElement("button"); go.className = "btn"; go.id = "drawGo"; go.textContent = "✅ 交出這題"; go.style.cssText = "width:100%;margin-top:12px";
     $("workArea").appendChild(go);
@@ -2289,6 +2301,7 @@
     box.innerHTML = (sent ? '<textarea id="txtAns" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="在這裡寫你的句子（要用到「' + esc(q.word) + '」）" style="width:100%;font-size:21px;padding:10px;border:3px solid var(--line);border-radius:14px;font-family:inherit"></textarea>'
       : '<input id="txtAns" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="把答案寫在這裡" style="width:100%;font-size:22px;padding:10px;border:3px solid var(--line);border-radius:14px">') +
       '<button class="b" id="txtGo" style="margin-top:10px;width:100%">✅ 送出</button>';
+    if (canSwitchIn(q)) box.insertBefore(inSwitchBtn(true), box.firstChild);
     var inp = $("txtAns"); setTimeout(function(){ try{ inp.focus(); }catch(_){} }, 50);
     if (!sent) inp.onkeydown = function(e){ if (e.key === "Enter" && !e.isComposing) $("txtGo").click(); };
     $("txtGo").onclick = function(){
