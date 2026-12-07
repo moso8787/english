@@ -942,7 +942,7 @@ html:not(.ptonly) #tabPt > :not(#ptMoved){display:none !important}
 <style>
 /* 2026-12-07 家長：英文對話練習獨立成一頁（index.html?only=chat，從學習大冒險的蘑菇熱氣球打開）；英文 App 不再有對話練習分頁 */
 html.chatonly header, html.chatonly nav.tabs, html.chatonly #whoBar, html.chatonly #warn, html.chatonly #histCard, html.chatonly #logCard, html.chatonly #setCard, html.chatonly #wpLayer, html.chatonly #wpShade{display:none !important}
-html:not(.chatonly) #tabBtnChat{display:none !important}
+html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小朋友帳號不在這裡練對話（家長 Richard 照舊） */
 .tunit{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#ffe066;color:#5c3d00;font-size:12px;font-weight:800}
 </style>
 </head>
@@ -1467,7 +1467,7 @@ html:not(.chatonly) #tabBtnChat{display:none !important}
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/7 第 75 版";
+  const APP_VER = "12/7 第 76 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -3577,6 +3577,14 @@ ${c.context || ""}
   TOPIC_CATS.push(...Object.keys(KID_CATS));
   // 2026-12-07 家長：對話練習依帳號只給那個小朋友的對話，內容盡量跟最近在上的補習班單元有關
   const kidCatOf = () => { let r = null; try{ r = readers.find(x => x.id === curReader); }catch(_){ return ""; } const c = r && (String(r.name).trim() + "的英文對話"); return c && KID_CATS[c] ? c : ""; };
+  // 小朋友帳號（Howard、Yuna）：英文 App 不顯示「對話練習」分頁，對話從學習大冒險的熱氣球進去；其他帳號（家長）照舊
+  function kidAcctMark(first){
+    const H = document.documentElement.classList, kid = !!kidCatOf();
+    H.toggle("kidacct", kid);
+    if (!H.contains("chatonly") && !H.contains("ptonly")){
+      if (kid && mode === "chat" && !first) setTab("echo");
+    }
+  }
   function kidRecentUnit(){   // 最近在上哪個單元：照補習班上課日期（th9-bank.js 的 TH9／TH5），最後一堂過了 4 天就當作下一個單元
     let r = null; try{ r = readers.find(x => x.id === curReader); }catch(_){ return null; }
     const k = r ? String(r.name).trim().toLowerCase() : "";
@@ -5108,7 +5116,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   if (!readers.some(x => x.id === curReader)) curReader = readers[0].id;
   // 網址帶 ?kid=<id>（從學習大冒險、學科測驗連過來）→ 直接用這個小朋友，並寫回 "reader"
   try{ const qk = String(new URLSearchParams(location.search).get("kid") || "").toLowerCase(), r = qk && readers.find(x => String(x.id).toLowerCase() === qk || String(x.name).toLowerCase() === qk); if (r) curReader = r.id; }catch(_){}
-  try{ renderCats(); shuffleTopics(); }catch(_){}   // 對話練習：知道是誰之後，只列他的對話、最近的單元排前面
+  try{ kidAcctMark(true); renderCats(); shuffleTopics(); }catch(_){}   // 對話練習：知道是誰之後，只列他的對話、最近的單元排前面
   const saveReaders = () => { store.set("readers", readers); store.set("reader", curReader); };
   saveReaders();
   const readerName = id => (readers.find(x => x.id === id) || {}).name || "？";
@@ -5540,7 +5548,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   var cbLastHi = "";
   function onReaderChange(){
     try{ taskBadge(); }catch(_){}
-    try{ renderCats(); shuffleTopics(); }catch(_){}   // 對話練習：換人就換成他的對話
+    try{ kidAcctMark(); renderCats(); shuffleTopics(); }catch(_){}   // 對話練習：換人就換成他的對話
     try{ if (cbLastHi !== curReader){ cbLastHi = curReader; setTimeout(() => buddyMood("hi", {ms: 2000}), 300); } }catch(_){}
     try{ themeApply(); }catch(_){}
     [renderReaders, renderLessons, voWhoFill, voRenderSets, voDexRender, hwWhoFill, renderRHist, renderHwHist, renderChatHist, gPrefRender].forEach(f => { try{ f(); }catch(_){} });
@@ -9141,7 +9149,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   $("tabBtnHw").onclick = () => setTab("hw");
   $("tabBtnVo").onclick = () => setTab("vo");
   $("tabBtnPt").onclick = () => setTab("pt");
-  { const H = document.documentElement.classList; setTab(H.contains("ptonly") ? "pt" : H.contains("chatonly") ? "chat" : (t => t === "chat" ? "echo" : t)(store.get("tab", "echo"))); }
+  { const H = document.documentElement.classList; setTab(H.contains("ptonly") ? "pt" : H.contains("chatonly") ? "chat" : (t => t === "chat" && H.contains("kidacct") ? "echo" : t)(store.get("tab", "echo"))); }
 
   renderLog();
 })();
