@@ -1467,7 +1467,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/7 第 77 版";
+  const APP_VER = "12/7 第 78 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -8152,7 +8152,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   // ── 🗓️ 每週・每月任務 ──
   const TASK_KINDS = [["ck","📅 簽到","天"],["read","📖 課本跟讀：整課唸完","課"],["vocab","🔤 單字小考：整回考完","回"],["chat","💬 對話練習：講到老師講評","次"],["hw","📝 檢查作業","份"],["chore","🧹 做家事（爸媽確認過的）","次"],["quiz","🏅 小測驗過關（不同科目）","科"],["qmath","📐 數學小測驗過關","次"],["hws","🏫 寫學校作業（爸媽在 LINE 確認）","天"],["hwe","🔤 寫英文作業（爸媽在 LINE 確認）","天"]];
   const TASK_DEF = {
-    dy: {ck: [0, 1], read: [0, 1], vocab: [0, 1], chat: [0, 1], hw: [0, 1], chore: [1, 1], quiz: [3, 2], qmath: [1, 1], hws: [1, 1], hwe: [1, 1], all: 0, box: "none"},
+    dy: {ck: [0, 1], read: [0, 1], vocab: [0, 1], chat: [0, 1], hw: [0, 1], chore: [1, 1], quiz: [3, 2], qmath: [0, 1], hws: [1, 1], hwe: [1, 1], all: 0, box: "none"},
     wk: {ck: [5, 3], read: [3, 5], vocab: [2, 3], chat: [2, 3], hw: [0, 2], chore: [3, 3], quiz: [0, 5], qmath: [0, 3], hws: [0, 3], hwe: [0, 2], all: 5, box: "blue"},
     mo: {ck: [20, 10], read: [12, 15], vocab: [8, 10], chat: [8, 10], hw: [0, 5], chore: [12, 10], quiz: [0, 15], qmath: [0, 10], hws: [0, 10], hwe: [0, 5], all: 10, box: "purple"}
   };
@@ -8175,6 +8175,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const d = TASK_DEF[per], c = ((ptRules.tasks || {})[per]) || {}, o = {all: c.all != null ? r1(c.all) : d.all, box: c.box != null ? c.box : d.box}; // box：寶箱顏色、"pts"＝固定點數、"none"＝不給
     o.chest = !!CHEST_TIERS[o.box];
     TASK_KINDS.forEach(([k]) => { const v = Array.isArray(c[k]) ? c[k] : d[k]; o[k] = [Math.max(0, Math.round(+v[0] || 0)), Math.max(0, r1(v[1]))]; });
+    if (per === "dy") o.qmath[0] = 0;   // 2026-12-07 家長：每日任務拿掉「📐 數學小測驗過關」（就算之前存過也不顯示；每週、每月不變）
     return o;
   }
   function taskRange(per, t){
