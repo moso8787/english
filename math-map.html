@@ -1343,17 +1343,37 @@ function progData(){
     return {n: hs.length, seen: s, right: r};
   }};
 }
+// ⚙️ 家長調整單元（2026-12-07 家長：從「各科章節進度」也能調；跟學科測驗同一份設定 subRules.unitCtl，會同步到每台）
+var progEdit = false;
+function ucAll(){ return ((store.get("subRules", {}) || {}).unitCtl) || {}; }
+function ucGet(id){ return ucAll()[id] || {}; }
+function ucSet(id, o){
+  var r = store.get("subRules", {}) || {}, all = Object.assign({}, r.unitCtl || {}), c = Object.assign({}, all[id] || {}, o);
+  if (!c.off) delete c.off; if (!(+c.x > 0) || +c.x === 1) delete c.x;
+  if (Object.keys(c).length) all[id] = c; else delete all[id];
+  r = Object.assign({}, r, {unitCtl: all}); store.set("subRules", r);
+  if (window.SubSync && SubSync.soon) try{ SubSync.soon(800); }catch(_){}
+}
+function parentPinOk(){
+  if (window.UseTime && UseTime.parentOn && UseTime.parentOn()) return true;
+  var pin = store.get("subParentPin", "");
+  if (!pin){ var p1 = prompt("第一次使用，請設定家長密碼（4 位數字以上）"); if (!p1 || p1.length < 4) return false; store.set("subParentPin", p1); return true; }
+  var t = prompt("家長密碼"); if (t === null) return false; if (t === pin) return true; alert("密碼不對"); return false;
+}
 function showProgress(only){
   hideRtip();
-  var old = $("progPop"); if (old) old.remove();
+  var old = $("progPop"), keepY = old ? old.scrollTop : 0; if (old) old.remove();
   var p = document.createElement("div"); p.id = "progPop";
   p.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(20,16,40,.82);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px";
-  p.onclick = function(e){ if (e.target === p || e.target.closest("[data-close]")) p.remove(); };
+  p.onclick = function(e){ if (e.target === p || e.target.closest("[data-close]")){ p.remove(); progEdit = false; try{ refresh(); }catch(_){} } };
   var D = progData(), bar = function(v, c){ return '<div style="height:10px;border-radius:99px;background:#343a40;overflow:hidden;margin-top:4px"><div style="height:100%;width:' + Math.round(Math.min(1, v) * 100) + "%;background:" + c + ';border-radius:99px"></div></div>'; };
+  var XS = [0.5, 1, 1.5, 2, 3], btnS = function(on, col){ return "font-size:14px;padding:4px 10px;border-radius:10px;cursor:pointer;font-weight:700;border:2px solid " + (on ? col + ";background:" + col + ";color:#fff" : "#495057;background:transparent;color:#adb5bd"); };
   var h = '<div style="background:#1d1f27;color:#f1f3f5;border-radius:20px;max-width:720px;width:100%;padding:18px 18px 20px;box-shadow:0 12px 40px #000a;font-weight:600;line-height:1.5">' +
     '<div style="display:flex;align-items:center;gap:10px"><div style="font-size:24px;font-weight:800">📊 ' + esc(kid.name) + " 的各科章節進度</div>" +
-    '<button data-close style="margin-left:auto;background:#343a40;color:#fff;border:0;border-radius:12px;font-size:18px;padding:8px 14px;cursor:pointer">✕ 關閉</button></div>' +
+    '<button id="ucBtn" style="margin-left:auto;background:' + (progEdit ? "#40c057" : "#495057") + ';color:#fff;border:0;border-radius:12px;font-size:16px;padding:8px 12px;cursor:pointer">' + (progEdit ? "✅ 調整完成" : "⚙️ 家長調整單元") + '</button>' +
+    '<button data-close style="background:#343a40;color:#fff;border:0;border-radius:12px;font-size:18px;padding:8px 14px;cursor:pointer">✕ 關閉</button></div>' +
     '<div style="color:#adb5bd;font-size:14px;margin:4px 0 8px">練過＝這一題作答過（同一題做很多次只算一次）；答對＝這一題拿過滿分。綜合複習的題目就是前面幾個單元的題目，練過的會一起算。</div>';
+  if (progEdit) h += '<div style="background:#123524;border:1px solid #40c057;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:15px">👨‍👩‍👧 家長調整中：每個單元可以設「要做／先不做」和點數倍數，按了馬上存好、同步到每台（跟學科測驗的「⚙️ 家長調整單元」是同一份設定）。</div>';
   if (!D.idx) h += '<div style="background:#3b2f0b;border:1px solid #fab005;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:15px">📌 題庫題數要先在這台打開一次「學科測驗」才算得出來。先打開任何一關再回來看就有了。</div>';
   SUBJECTS.forEach(function(sj, si){
     if (only != null && only !== si) return;
@@ -1374,9 +1394,18 @@ function showProgress(only){
           if (!l.review){ tn += u.n; ts += u.seen; tr += u.right; }
         }
       }
-      rows += '<div style="padding:8px 0;border-top:1px solid #343a40"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="background:' + sj.color + ';color:#1d1f27;border-radius:8px;padding:0 8px;font-size:13px;font-weight:800">' + esc(l.tag) + "</span>" +
-        '<span style="font-size:16px">' + esc(l.title || l.name || "") + '</span><span style="margin-left:auto;font-size:15px;letter-spacing:1px">' + st + "</span></div>" +
-        '<div style="font-size:14px;color:#ced4da;margin-top:2px">' + info + "</div>" + bar(v, sj.color) + "</div>";
+      var uc = l.uid.indexOf("eng:") === 0 ? null : ucGet(l.uid), ux = uc && +uc.x > 0 ? +uc.x : 1, ctl = "";
+      if (uc && progEdit){
+        ctl = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">' +
+          '<button data-uc="' + esc(l.uid) + '" data-off="0" style="' + btnS(!uc.off, "#40c057") + '">✅ 要做</button>' +
+          '<button data-uc="' + esc(l.uid) + '" data-off="1" style="' + btnS(!!uc.off, "#fa5252") + '">⛔ 先不做</button>' +
+          '<span style="color:#adb5bd;font-size:14px;margin-left:6px">點數</span>' +
+          XS.map(function(x){ return '<button data-uc="' + esc(l.uid) + '" data-x="' + x + '" style="' + btnS(ux === x, "#4dabf7") + '">×' + x + "</button>"; }).join("") + "</div>";
+      }
+      var tagUc = uc ? (uc.off ? '<span style="background:#fa5252;color:#fff;border-radius:8px;padding:0 8px;font-size:13px">⛔ 先不做</span>' : "") + (ux !== 1 ? '<span style="background:#4dabf7;color:#0b1a2a;border-radius:8px;padding:0 8px;font-size:13px">點數 ×' + ux + "</span>" : "") : "";
+      rows += '<div style="padding:8px 0;border-top:1px solid #343a40' + (uc && uc.off ? ";opacity:.6" : "") + '"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="background:' + sj.color + ';color:#1d1f27;border-radius:8px;padding:0 8px;font-size:13px;font-weight:800">' + esc(l.tag) + "</span>" +
+        '<span style="font-size:16px">' + esc(l.title || l.name || "") + "</span>" + tagUc + '<span style="margin-left:auto;font-size:15px;letter-spacing:1px">' + st + "</span></div>" +
+        '<div style="font-size:14px;color:#ced4da;margin-top:2px">' + info + "</div>" + bar(v, sj.color) + ctl + "</div>";
     });
     h += '<div style="border:1px solid #343a40;border-radius:14px;padding:10px 14px;margin:12px 0;background:#25272f">' +
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><img src="' + sj.icon + '" alt="" style="width:36px;height:36px"><span style="font-size:20px;font-weight:800">' + sj.name + "</span>" +
@@ -1388,6 +1417,13 @@ function showProgress(only){
   h += "</div>";
   p.innerHTML = h; document.body.appendChild(p);
   if ($("progAll")) $("progAll").onclick = function(){ showProgress(); };
+  p.scrollTop = keepY;
+  $("ucBtn").onclick = function(){ if (!progEdit && !parentPinOk()) return; progEdit = !progEdit; showProgress(only); };
+  [].forEach.call(p.querySelectorAll("[data-uc]"), function(b){ b.onclick = function(){
+    var id = b.getAttribute("data-uc");
+    if (b.hasAttribute("data-off")) ucSet(id, {off: b.getAttribute("data-off") === "1"}); else ucSet(id, {x: +b.getAttribute("data-x")});
+    showProgress(only);
+  }; });
 }
 
 var TH9_STAGE = ["單字・認識", "單字・口說（英文 App）", "單字・拼寫", "跟讀・對話（英文 App）", "錯題複習", "閱讀＋聽音辨字", "跟讀・歌曲（英文 App）", "文法句型", "單元小考 A", "單元小考 B"];
