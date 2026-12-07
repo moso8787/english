@@ -163,6 +163,12 @@ button.kid.on{border-color:#ffdb56;background:rgba(255,255,255,.28)}
 .tip .st{color:#f0b400;font-size:20px;letter-spacing:2px}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:22px;color:#fff;text-shadow:0 2px 6px #000;pointer-events:none;z-index:2}
 small{display:block;color:rgba(255,255,255,.8);font-weight:500;font-size:15px;margin-top:12px;line-height:1.5}
+/* 🎁 點數頁（2026-12-07 從英文 App 搬過來：整頁用 index.html?only=pt 開在地圖上面） */
+#ptPage{position:fixed;inset:0;z-index:9990;background:#f4f6fb;display:flex;flex-direction:column}
+#ptPage .pthead{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#1c3d5a;color:#fff;font-weight:900;font-size:20px}
+#ptPage .pthead button{margin-left:auto;background:#ffd43b;color:#1c3d5a;border:0;border-radius:12px;padding:8px 16px;font-weight:900;font-size:17px;cursor:pointer}
+#ptPage iframe{flex:1;border:0;width:100%;background:#f4f6fb}
+.acct .pts{cursor:pointer}
 </style>
 </head>
 <body>
@@ -481,7 +487,7 @@ function renderAcct(){
     h += '<div class="dbar">' + (dI ? '<span class="dch">🔥 今日挑戰：' + dI.zh + (dI.why ? "（" + dI.why + "）" : "") + "　點數 ×" + dI.x + "</span>" : "") +
       (function(){ var aa = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; if (!aa) return ""; return '<span class="dch" style="background:' + (aa.done ? "rgba(64,192,87,.25);border-color:#40c057" : "rgba(255,212,59,.3);border-color:#fcc419") + '">' + (aa.done ? "📌 指定的「" + aa.title + "」完成了 ✅" : "📌 爸媽指定今天先做：" + aa.title + (aa.off ? "（今天先解除）" : "（做完才能練別科）")) + "</span>"; })() +
       (function(){ var hI = window.SubSync && SubSync.hot ? SubSync.hot(kid.name, kidGrade()) : null; return hI && hI.list.length ? '<span class="dch" style="background:rgba(255,146,43,.2);border-color:#ff922b" title="最近 7 天練很多、平均 ' + hI.cfg.stars + ' 顆星以上的科目，點數只有一半，去練別科吧！">📉 ' + hI.list.map(function(c){ return c.zh + "（7 天 " + c.n + " 次、" + c.stars + "★）"; }).join("、") + "練很多了：點數 ×" + hI.x + "</span>" : ""; })() +
-      '<button class="bz" id="bzBtn">⚡ 60 秒口算挑戰</button>' + (window.ChestBag ? '<button class="bz" id="bagBtn" style="background:#7048e8">🎒 寶箱背包' + (function(){ var n = bagCount(); return n ? "（" + n + "）" : ""; })() + "</button>" : "") + "</div>";
+      '<button class="bz" id="ptBtn" style="background:#e8590c">🎁 點數・簽到・任務</button><button class="bz" id="bzBtn">⚡ 60 秒口算挑戰</button>' + (window.ChestBag ? '<button class="bz" id="bagBtn" style="background:#7048e8">🎒 寶箱背包' + (function(){ var n = bagCount(); return n ? "（" + n + "）" : ""; })() + "</button>" : "") + "</div>";
   }catch(_){}
   if (kids.length > 1){
     h += '<div class="others">' + kids.filter(function(r){ return r.id !== kid.id; }).map(function(r){ return '<button class="sw" data-id="' + esc(r.id) + '" title="切換到 ' + esc(r.name) + '">' + avatarHTML(r, 38, acctOf(r)) + '<span>換 ' + esc(r.name) + "</span></button>"; }).join("") + "</div>";
@@ -489,6 +495,8 @@ function renderAcct(){
   box.innerHTML = h;
   var asb = $("asgBtn"); if (asb) asb.onclick = function(){ location.href = QUIZ_PAGE + "?parent=1&kid=" + encodeURIComponent(kid.id) + "&back=" + encodeURIComponent(location.pathname.split("/").pop() || "math-map.html"); };
   var bgb = $("bagBtn"); if (bgb) bgb.onclick = openBag;
+  var ptb = $("ptBtn"); if (ptb) ptb.onclick = function(){ openPoints(); };
+  Array.prototype.forEach.call(box.querySelectorAll(".pts"), function(p){ p.title = "看點數、簽到、任務"; p.onclick = function(){ openPoints(); }; });
   var ksb = $("kstBox"); if (ksb) ksb.onclick = kidStatDetail;
   var bzb = $("bzBtn"); if (bzb) bzb.onclick = function(){ location.href = QUIZ_PAGE + "?kid=" + encodeURIComponent(kid.id) + "&blitz=1&back=" + encodeURIComponent(location.pathname.split("/").pop() || "math-map.html"); };
   Array.prototype.forEach.call(box.querySelectorAll(".others button"), function(b){ b.onclick = function(){ kid = kids.filter(function(r){ return r.id === b.getAttribute("data-id"); })[0] || kid; store.set("subMapKid", kid.id); store.set("reader", kid.id); refresh(); toast("👋 換成 " + kid.name + "（英文口說練習和學科測驗也會換成 " + kid.name + "）", 3000); }; });
@@ -634,6 +642,24 @@ function mapReadyChests(){
   return out;
 }
 function bagCount(){ try{ return (window.ChestBag ? ChestBag.pending(kid.name).length : 0) + mapReadyChests().length; }catch(_){ return 0; } }
+// 🎁 點數頁：英文 App 的點數、簽到、任務、家事、點數紀錄、家長專區整頁搬過來（2026-12-07 家長）
+//   直接用 index.html?only=pt 開在地圖上面（同一套程式，只顯示點數頁），關掉後重新讀點數
+var ptPushed = false;
+function openPoints(){
+  if (document.getElementById("ptPage")) return;
+  var d = document.createElement("div"); d.id = "ptPage";
+  d.innerHTML = '<div class="pthead">🎁 點數・簽到・任務<button type="button">✕ 回到地圖</button></div><iframe title="點數" src="index.html?only=pt&kid=' + encodeURIComponent(kid ? kid.id : "") + '"></iframe>';
+  document.body.appendChild(d); document.body.style.overflow = "hidden";
+  d.querySelector("button").onclick = function(){ closePoints(false); };
+  ptPushed = false; if (location.hash !== "#points") try{ history.pushState({pt: 1}, "", "#points"); ptPushed = true; }catch(_){}
+}
+function closePoints(fromPop){
+  var d = document.getElementById("ptPage"); if (!d) return;
+  d.remove(); document.body.style.overflow = "";
+  if (!fromPop && location.hash === "#points") try{ if (ptPushed) history.back(); else history.replaceState(null, "", location.pathname + location.search); }catch(_){ try{ location.hash = ""; }catch(__){} }   // 從英文 App 連過來的：不要按「上一頁」回到英文 App
+  try{ load(); refresh(); }catch(_){}
+}
+addEventListener("popstate", function(){ if (location.hash !== "#points") closePoints(true); else openPoints(); });
 function openBag(){
   if (!window.ChestBag) return;
   ChestBag.show({name: kid.name, extra: mapReadyChests(), draw: chestDraw, earn: function(amt, why, ref){ send({action: "earn", name: kid.name, amt: amt, why: why, ref: ref}); }, onClose: function(){ ui(); renderAcct(); }});
@@ -1916,6 +1942,7 @@ document.addEventListener("visibilitychange", function(){ if (!document.hidden){
 setWorld(wi, true);
 refresh();
 requestAnimationFrame(frame);
+if (location.hash === "#points") setTimeout(openPoints, 300);   // 英文 App 的「去學習大冒險看點數」連過來
 window.__map = {WORLDS: WORLDS, flipTo: flipTo, startQuiz: startQuiz, unitHearts: unitHearts, engById: function(){ return engById; }, state: function(){ return {wi: wi, cur: cur, flipping: flipping}; }};
 })();
 </script>

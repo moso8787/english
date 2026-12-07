@@ -278,6 +278,7 @@
     });
   }
   function check(){
+    if (window.top !== window && /[?&]only=pt\b/.test(location.search)){ hide(); return; }   // 學習大冒險裡打開的點數頁：鎖畫面由地圖自己管
     if (picking && Date.now() - picking < 120e3) return;   // 正在選家長模式多久：2 分鐘內不要重畫
     picking = 0;
     if (parentOn()){ hide(); showBadge(); return; }

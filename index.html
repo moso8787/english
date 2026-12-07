@@ -932,7 +932,13 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
 .cbslot small{display:block;font-size:11px;color:var(--muted);line-height:1.3}
 .cbslot .x{font-size:12px;margin-top:4px}
   .micbtn.tlock, #mic.tlock, #vmic.tlock{ opacity:.35; filter:grayscale(1); cursor:not-allowed; }
+/* 2026-12-07 家長：🎁 點數整頁搬到學習大冒險（地圖用 index.html?only=pt 打開）；英文 App 這裡只留一張連過去的小卡片 */
+html.ptonly header, html.ptonly nav.tabs, html.ptonly #whoBar, html.ptonly #warn, html.ptonly #histCard, html.ptonly #logCard, html.ptonly #ptMoved, html.ptonly #wpLayer, html.ptonly #wpShade{display:none !important}
+html:not(.ptonly) #tabPt > :not(#ptMoved){display:none !important}
+#ptMoved{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#ptMoved a{display:inline-block;background:#ff8a3d;color:#fff;text-decoration:none;border-radius:14px;padding:12px 18px;font-weight:800;font-size:19px}
 </style>
+<script>if (new URLSearchParams(location.search).get("only") === "pt") document.documentElement.classList.add("ptonly");</script>
 </head>
 <body>
 <div class="wrap">
@@ -1179,6 +1185,10 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
   </div>
 
   <div id="tabPt" hidden>
+    <section class="card" id="ptMoved">
+      <div style="flex:1;min-width:220px"><h2 style="margin:0 0 4px">🎁 點數搬家了</h2><div class="muted">點數、簽到、任務、家事、寶箱背包和家長專區，都搬到「🗺️ 學習大冒險」了。</div></div>
+      <a href="math-map.html#points">🗺️ 去學習大冒險看點數 →</a>
+    </section>
     <section class="card">
       <div class="loghead"><h2 style="margin:0">🎁 點數</h2></div>
       <p class="muted" style="margin:6px 0 10px">完成練習就會自動得到點數。要換遊戲點數時，由家長在下面「家長專區」扣點。</p>
@@ -1450,7 +1460,7 @@ html.haswp .tabs{background:color-mix(in srgb,var(--bg) 85%,transparent);border-
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/7 第 72 版";
+  const APP_VER = "12/7 第 73 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -9045,7 +9055,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       scrollMem[prev] = window.scrollY;                       // 記住離開時看到哪裡
       if (prev === "chat") chatLogMem = $("chatLog").scrollTop;
     }
-    mode = t; store.set("tab", t);
+    mode = t; if (!document.documentElement.classList.contains("ptonly")) store.set("tab", t);
     if (prev === "read" && t !== "read"){ stopAll(); clearTimeout(rAutoTimer); }
     $("tabEcho").hidden = t !== "echo"; $("tabChat").hidden = t !== "chat"; $("tabRead").hidden = t !== "read"; $("tabHw").hidden = t !== "hw"; $("tabVo").hidden = t !== "vo"; $("tabPt").hidden = t !== "pt"; $("histCard").hidden = t !== "echo"; $("logCard").hidden = t === "read" || t === "hw" || t === "vo" || t === "pt";
     $("tabBtnEcho").setAttribute("aria-selected", t === "echo"); $("tabBtnChat").setAttribute("aria-selected", t === "chat"); $("tabBtnRead").setAttribute("aria-selected", t === "read"); $("tabBtnHw").setAttribute("aria-selected", t === "hw"); $("tabBtnVo").setAttribute("aria-selected", t === "vo"); $("tabBtnPt").setAttribute("aria-selected", t === "pt");
@@ -9077,7 +9087,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   $("tabBtnHw").onclick = () => setTab("hw");
   $("tabBtnVo").onclick = () => setTab("vo");
   $("tabBtnPt").onclick = () => setTab("pt");
-  setTab(store.get("tab", "echo"));
+  setTab(document.documentElement.classList.contains("ptonly") ? "pt" : store.get("tab", "echo"));
 
   renderLog();
 })();
