@@ -502,7 +502,7 @@ html{scroll-padding-bottom:230px}
 /* ✍️ 手寫板（2026-12-01：Yuna 的手寫筆到了；寫在畫布上，不經過 iPad 的手寫輸入，不會自動校正） */
 #voPadBox{margin:12px 0}
 #voPadBox .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-#voPad{display:block;width:100%;height:170px;background:#fff repeating-linear-gradient(to bottom,transparent 0 41px,#dbe4f0 41px 42px);border:2px solid var(--line);border-radius:14px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:crosshair}
+#voPad{display:block;width:100%;height:170px;transition:height .2s;background:#fff repeating-linear-gradient(to bottom,transparent 0 41px,#dbe4f0 41px 42px);border:2px solid var(--line);border-radius:14px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:crosshair}
 .voq-res{min-height:56px;margin:10px 0;font-size:18px}
 .voq-res .big{font-size:34px}
 .voq-res .diff{font-size:30px;font-weight:800;letter-spacing:2px;font-family:ui-monospace,Menlo,monospace}
@@ -1327,7 +1327,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
         <div class="voq-en" id="voQEn"></div>
         <div class="voq-hint" id="voQHint"></div>
         <div id="voPadBox" hidden>
-          <div class="tools"><button class="b" id="voPadUndo">↩️ 復原</button><button class="b" id="voPadClear">🗑️ 全部擦掉</button><span class="muted" id="voPadNote">✍️ 用筆寫在下面，不會自動校正，寫錯可以復原或擦掉</span></div>
+          <div class="tools"><button class="b" id="voPadUndo">↩️ 復原</button><button class="b" id="voPadClear">🗑️ 全部擦掉</button><button class="b" id="voPadMore">⬇️ 加長</button><button class="b" id="voPadLess" hidden>⬆️ 縮短</button><span class="muted" id="voPadNote">✍️ 用筆寫在下面，不會自動校正，寫錯可以復原或擦掉</span></div>
           <canvas id="voPad"></canvas>
         </div>
         <div id="voSpellBox" class="vospell" hidden>
@@ -1467,7 +1467,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/7 第 76 版";
+  const APP_VER = "12/7 第 77 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -7447,9 +7447,17 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     cv.addEventListener("touchmove", e => { if (curS) e.preventDefault(); }, {passive: false});
     $("voPadUndo").onclick = () => { strokes.pop(); redraw(); };
     $("voPadClear").onclick = () => { strokes = []; redraw(); };
+    // ⬇️ 加長（2026-12-07 家長：句子寫不下）：一次多 2 行（84px），寫過的字留著；寫到最後一行也會自動加長
+    let baseH = 170; const LINE2 = 84, MAXH = 900;
+    function setH(h){ h = Math.max(baseH, Math.min(MAXH, h)); cv.style.height = h + "px"; $("voPadLess").hidden = h <= baseH; $("voPadMore").disabled = h >= MAXH; size(); }
+    const curH = () => parseFloat(cv.style.height) || baseH;
+    $("voPadMore").onclick = () => { setH(curH() + LINE2); cv.scrollIntoView({block: "nearest", behavior: "smooth"}); };
+    $("voPadLess").onclick = () => setH(curH() - LINE2);
+    function autoGrow(){ const s = strokes[strokes.length - 1]; if (s && s.pts.some(p => p[1] > curH() - 30) && curH() < MAXH) setH(curH() + LINE2); }
+    cv.addEventListener("pointerup", autoGrow);
     addEventListener("resize", () => { if (!$("voPadBox").hidden) size(); });
     return {
-      show(h){ cv.style.height = h + "px"; strokes = []; curS = null; requestAnimationFrame(size); },
+      show(h){ baseH = h; cv.style.height = h + "px"; $("voPadLess").hidden = true; $("voPadMore").disabled = false; strokes = []; curS = null; requestAnimationFrame(size); },
       ink: () => strokes.length > 0,
       jpeg(){   // 白底、只裁有寫字的範圍
         if (!strokes.length) return null;
@@ -7609,6 +7617,9 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const per = ptRules.sent != null && isFinite(+ptRules.sent) ? +ptRules.sent : 1, amt = r1(per * sc);
     if (amt > 0) ptEarn(amt, "英文造句「" + w.en + "」" + (sc < 1 ? "（0.5 分）" : "") + " ✍️", "vsent:" + curReader + ":" + voSet.id + ":" + voQ.order[voQ.k] + ":" + dayKey(Date.now()));
     $("voQScore").textContent = "✅ " + voQ.right; voNextLabel();
+    // 🔊 2026-12-07 家長：改完順便唸給小朋友聽——先唸這個單字／片語，再唸正確的句子（滿分唸他自己的句子，不是滿分唸「可以這樣寫」）
+    const good = String((sc >= 1 ? seen : r.better) || "").replace(/\?/g, "").trim();
+    playItems([{text: w.en}].concat(good ? [{text: good}] : []), "vsent|" + w.en + "|" + good);
   }
   $("voCheck").onclick = voCheckSpell;
   $("voInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); if (voQ && voQ.answered) $("voNext").click(); else voCheckSpell(); } });
