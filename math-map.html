@@ -1165,6 +1165,7 @@ function subjStat(sj){
   var sum = 0;
   L.forEach(function(l){
     var r = recU(l.uid), b = bestU(l.uid); if (passU(l.uid)) st.pass++;
+    if (r && r.stages && !(r.hist || []).length && !(r.hearts || []).length) r = null;   // 補習班單元剛建好、還沒考過：不算「做過」
     if (l.uid.indexOf("eng:") === 0){   // 英文單元：心數換成 5 顆星的分數
       var mx = (r && r.max) || l.heartMax || 5; st.heartsMax += mx;
       if (r){ sum += Math.min(5, (r.best || 0) / mx * 5); st.tests++; st.hearts += Math.min(r.best || 0, mx); }
@@ -1175,7 +1176,7 @@ function subjStat(sj){
     if (r){ st.tried++;
       if (!st.best || b > st.best.b) st.best = {l: l, b: b};
       if (!st.worst || b < st.worst.b) st.worst = {l: l, b: b};
-      if (!st.last || r.last.d >= st.last.d) st.last = {l: l, r: r}; }
+      if (r.last && (!st.last || r.last.d >= st.last.d)) st.last = {l: l, r: r}; }   // 2026-12-07：補習班單元剛建好、還沒考過時沒有 last
   });
   st.avg = st.tests ? sum / st.tests : 0;
   st.prog = st.heartsMax ? st.hearts / st.heartsMax : 0;
@@ -1353,7 +1354,7 @@ function teacherHTML(r){
     return "<div><b>📗 " + NM.length + " 顆心</b>" + (r.last && r.last.d ? "（最近 " + md(r.last.d) + "）" : "") + "</div>" + NM.map(function(n, i){ var o = sg[i + 1] || {}, ok = (o.st || 0) >= 4; return "<div>" + (ok ? (o.c === "y" ? "💛" : "❤️") : "🤍") + " " + (i + 1) + ". " + esc(n) + '<span style="color:#7a6650">　' + (o.st ? "⭐".repeat(o.st) + (o.paper ? "（" + o.paper + " 分）" : "") : "還沒拿到星星") + (o.avg && !o.paper ? "（平均 " + (Math.round(o.avg * 10) / 10) + " 星）" : "") + "</span></div>"; }).join("");
   }
   if (!r.last) return "";
-  if (r.unitHearts) return "<div><b>📗 單元進度</b>（" + md(r.last.d) + "）</div><div>" + esc(r.last.comment) + "</div>";
+  if (r.unitHearts && r.last) return "<div><b>📗 單元進度</b>（" + md(r.last.d) + "）</div><div>" + esc(r.last.comment) + "</div>";
   var L = r.last, h = r.eng ? '<div><b>🔤 英文口說練習紀錄</b>（' + md(L.d) + (L.unit === "份" ? "・共 " + L.n + " 份" : "・練了 " + L.s + "/" + L.n + " " + L.unit) + "・平均 " + r.avg.toFixed(1) + " 顆星）</div>"
     : '<div><b>🧑‍🏫 AI 老師講評</b>（' + md(L.d) + "・得分 " + L.s + "/" + L.n + "・" + L.st + " 顆星）</div>";
   if (L.comment) h += "<div>" + esc(L.comment) + "</div>";
