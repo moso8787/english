@@ -938,7 +938,13 @@ html:not(.ptonly) #tabPt > :not(#ptMoved){display:none !important}
 #ptMoved{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 #ptMoved a{display:inline-block;background:#ff8a3d;color:#fff;text-decoration:none;border-radius:14px;padding:12px 18px;font-weight:800;font-size:19px}
 </style>
-<script>if (new URLSearchParams(location.search).get("only") === "pt") document.documentElement.classList.add("ptonly");</script>
+<script>(function(){ var o = new URLSearchParams(location.search).get("only"); if (o === "pt") document.documentElement.classList.add("ptonly"); if (o === "chat") document.documentElement.classList.add("chatonly"); })();</script>
+<style>
+/* 2026-12-07 家長：英文對話練習獨立成一頁（index.html?only=chat，從學習大冒險的蘑菇熱氣球打開）；英文 App 不再有對話練習分頁 */
+html.chatonly header, html.chatonly nav.tabs, html.chatonly #whoBar, html.chatonly #warn, html.chatonly #histCard, html.chatonly #logCard, html.chatonly #setCard, html.chatonly #wpLayer, html.chatonly #wpShade{display:none !important}
+html:not(.chatonly) #tabBtnChat{display:none !important}
+.tunit{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#ffe066;color:#5c3d00;font-size:12px;font-weight:800}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -1439,6 +1445,7 @@ html:not(.ptonly) #tabPt > :not(#ptMoved){display:none !important}
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
 <script src="chest-bag.js"></script>
+<script src="th9-bank.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -1460,7 +1467,7 @@ html:not(.ptonly) #tabPt > :not(#ptMoved){display:none !important}
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/7 第 74 版";
+  const APP_VER = "12/7 第 75 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -3525,6 +3532,11 @@ ${c.context || ""}
     {"t": "Howard｜Inside the House：找不到手電筒", "ai": "爸爸 Dad", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u2"}, "pat": "Where's the flashlight? / It's in the dining room. / on the couch / under the bed"},
     {"t": "Howard｜We Can Do It!：腳踏車爆胎了", "ai": "朋友 Paul", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u3"}, "pat": "Can you help me out? / I got a flat tire. / I'll take the wheel off. / I'll be right back."},
     {"t": "Howard｜We Can Do It!：一起幫忙搬木頭", "ai": "鄰居 Neighbor", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u3"}, "pat": "put on gloves / make a pile of wood / push / pull / lift / Hurry!"},
+    // 2026-12-07：最近的單元多幾個（Howard Unit 3、Yuna Unit 1）
+    {"t": "Howard｜We Can Do It!：颱風過後一起整理院子", "ai": "鄰居 Uncle Buck", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u3"}, "pat": "The typhoon made a mess. / Can you help me? / You should put on gloves. / Let's make a pile of wood."},
+    {"t": "Howard｜We Can Do It!：早上快遲到了", "ai": "媽媽 Mom", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u3"}, "pat": "Get up! / Hurry! / We will meet at the bus stop. / You shouldn't run on the stairs."},
+    {"t": "Howard｜We Can Do It!：想念奶奶打電話給她", "ai": "奶奶 Grandma", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u3"}, "pat": "I miss you, Grandma. / I cut up the wood with Dad. / We walked around the neighborhood."},
+    {"t": "Howard｜We Can Do It!：在擠滿人的體育館看比賽", "ai": "朋友 Wally", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u3"}, "pat": "It's so crowded! / Everyone is cheering. / Push! Pull! / Our mouths fell open."},
     {"t": "Howard｜Visiting Museums：參觀科學博物館的太空船", "ai": "朋友 Alice", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u4"}, "pat": "Check it out! / It says here... / I can't believe it! / I wonder..."},
     {"t": "Howard｜Visiting Museums：在博物館問導覽員問題", "ai": "導覽員 Museum guide", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u4"}, "pat": "What is this? / When did it fly to the moon? / Can I look around? / pay attention"},
     {"t": "Howard｜Dinosaurs：聊恐龍報告", "ai": "同學 Classmate", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u5"}, "pat": "Is that a Brachiosaurus? / It was as heavy as 14 elephants. / Are you sure? / What else do you know?"},
@@ -3539,6 +3551,10 @@ ${c.context || ""}
     {"t": "Howard｜Getting There：問路找捷徑", "ai": "路人 Hiker", "me": "Howard", "c": "Howard的英文對話", "bk": {"k": "howard", "u": "u9"}, "pat": "Is there a shortcut? / Cross the river. / How far is it? / Thank you, that's helpful."},
     {"t": "Yuna｜Performances：準備學校的表演", "ai": "同學 Classmate", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "Let's put on a play. / I can design costumes. / We need to prepare for the show. / Break a leg!"},
     {"t": "Yuna｜Performances：表演後接受小記者採訪", "ai": "小記者 Reporter", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "How did you prepare for the show? / I was nervous. / Can I take a group photo? / Give them a big hand."},
+    {"t": "Yuna｜Performances：幫話劇設計戲服", "ai": "老師 Teacher", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "Would you mind if I design the costumes? / I need to measure the cloth. / Could you help me make puppets?"},
+    {"t": "Yuna｜Performances：演出前很緊張", "ai": "好朋友 Best friend", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "I'm so nervous. / Break a leg! / Why don't we practice one more time? / I'll be right back."},
+    {"t": "Yuna｜Performances：拍團體照", "ai": "攝影師 Photographer", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "Let's take a group photo. / Could you take another one? / Get your picture in the newspaper!"},
+    {"t": "Yuna｜Performances：同學被欺負", "ai": "同學 Classmate", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u1"}, "pat": "Don't pick on him. / It's none of your business. / Let's give him a big hand."},
     {"t": "Yuna｜Behavior：同學一直捉弄別人", "ai": "老師 Teacher", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u2"}, "pat": "He keeps picking on me. / He did it on purpose. / I didn't do it. It was by accident. / Please listen to both sides of the story."},
     {"t": "Yuna｜Behavior：跟朋友吵架後和好", "ai": "好朋友 Best friend", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u2"}, "pat": "I'm sorry I blamed you. / I didn't mean to... / Let's get along. / I care about you."},
     {"t": "Yuna｜Helping Others：在公車上讓座給老人", "ai": "老奶奶 Grandma", "me": "Yuna", "c": "Yuna的英文對話", "bk": {"k": "yuna", "u": "u3"}, "pat": "Please take my seat. / Can I help you? / Respect your elders. / You're welcome."},
@@ -3559,6 +3575,19 @@ ${c.context || ""}
     "Yuna的英文對話": "國小六年級，在補習班學何嘉仁 Tree House 9（大約 A1～A2 程度）。每句話要短（12 個英文字以內），用簡單常用的字，盡量用到課本的單字和句型"
   };
   TOPIC_CATS.push(...Object.keys(KID_CATS));
+  // 2026-12-07 家長：對話練習依帳號只給那個小朋友的對話，內容盡量跟最近在上的補習班單元有關
+  const kidCatOf = () => { let r = null; try{ r = readers.find(x => x.id === curReader); }catch(_){ return ""; } const c = r && (String(r.name).trim() + "的英文對話"); return c && KID_CATS[c] ? c : ""; };
+  function kidRecentUnit(){   // 最近在上哪個單元：照補習班上課日期（th9-bank.js 的 TH9／TH5），最後一堂過了 4 天就當作下一個單元
+    let r = null; try{ r = readers.find(x => x.id === curReader); }catch(_){ return null; }
+    const k = r ? String(r.name).trim().toLowerCase() : "";
+    const T = [window.TH9, window.TH5].find(x => x && x.kid === k); if (!T) return null;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const dt = s => { const m = String(s).split("-"); return new Date(+m[0], +m[1] - 1, +m[2]).getTime(); };
+    let u = null; T.units.forEach(x => { if (x.lessons && x.lessons.length && dt(x.lessons[0]) <= today.getTime() && (!u || x.no > u.no)) u = x; });
+    if (!u) return null;
+    let no = u.no; if (today.getTime() > dt(u.lessons[u.lessons.length - 1]) + 4 * 864e5) no++;
+    return {no: no, key: "u" + no, title: no === u.no ? u.title : "Unit " + no};
+  }
   function kidCtx(topic){
     const tp = findTopic(topic); if (!tp || !KID_CATS[tp.c]) return "";
     let txt = "\n這是給小朋友的課本對話練習。學生是" + KID_CATS[tp.c] + "。對話內容要跟課本單元有關、適合小學生，不要出現大人的情境或難字。";
@@ -3592,6 +3621,7 @@ ${c.context || ""}
       const b = el("button","topic" + (isAi || tp.src === "ai" ? " ai" : "") + (tp.src === "me" ? " mine" : "") + (cnt[tp.t] ? " done" : ""), tp.t);
       if (tp.src) b.title = (tp.src === "ai" ? "AI 生成的情境" : "你自己新增的情境") + (tp.c ? "（" + tp.c + "）" : "");
       if (cnt[tp.t]){ b.appendChild(el("span","tcount","✓ " + cnt[tp.t] + " 次")); b.title = "已經練過 " + cnt[tp.t] + " 次"; }
+      try{ const ru = kidCatOf() && kidRecentUnit(); if (ru && tp.bk && tp.bk.u === ru.key) b.appendChild(el("span","tunit","📘 最近的單元")); }catch(_){}
       b.onclick = () => {
         box.querySelectorAll(".topic").forEach(x => x.classList.remove("on")); b.classList.add("on");
         $("cTopic").value = tp.t; $("cAiRole").value = tp.ai || ""; $("cMeRole").value = tp.me || "";
@@ -3618,7 +3648,7 @@ ${c.context || ""}
   // 把一個新情境加進情境庫（已經有的就不加）
   function addMyTopic(item){
     if (!item || !item.t || findTopic(item.t)) return false;
-    myTopics.push({t: item.t, ai: item.ai || "", me: item.me || "", c: item.c || PENDING_CAT, src: item.src || "me", at: Date.now()});
+    myTopics.push({t: item.t, ai: item.ai || "", me: item.me || "", c: item.c || PENDING_CAT, src: item.src || "me", at: Date.now(), ...(item.bk ? {bk: item.bk} : {})});
     myTopics = myTopics.slice(-800); saveMyTopics();
     return true;
   }
@@ -3626,6 +3656,16 @@ ${c.context || ""}
   // 換一批：記住看過哪些，同一類別全部看過一輪之前不會重複
   let topicCat = store.get("topicCat", "全部");
   function shuffleTopics(){
+    if (kidCatOf()){   // 小朋友帳號：最近的單元排最前面，再往前幾個單元
+      const kc = kidCatOf(), ru = kidRecentUnit(), cnt = practiceCounts(), unitNo = x => +(String((x.bk || {}).u || "").replace(/\D/g, "")) || 0;
+      const pool = allTopics().filter(x => x.c === kc), rn = ru ? ru.no : Math.max(0, ...pool.map(unitNo));
+      const score = x => { const n = unitNo(x); return n === rn ? 0 : n && n < rn ? rn - n : n > rn ? 50 + n : 40; };
+      const pick = pool.slice().sort((a, b) => score(a) - score(b) || (cnt[a.t] || 0) - (cnt[b.t] || 0) || Math.random() - .5).slice(0, 15);
+      renderTopicChips(pick, false);
+      const now = pick.filter(x => unitNo(x) === rn).length;
+      $("aiTopicsNote").textContent = (ru ? "📘 最近在上 " + ru.title + "：" : "") + (now ? "前 " + now + " 個是這個單元的對話，先練這幾個 💪" : "這個單元還沒有對話，按「✨ AI 生成 10 個」幫你想跟這個單元有關的");
+      return;
+    }
     const pool = allTopics().filter(x => topicCat === "全部" || x.c === topicCat);
     if (!pool.length){ renderTopicChips([], false); $("aiTopicsNote").textContent = "這一類還沒有情境，按「✨ AI 生成 10 個」產生"; return; }
     let seenT = new Set(store.get("seenTopics", []));
@@ -3648,6 +3688,8 @@ ${c.context || ""}
   }
   function renderCats(){
     const box = $("topicCats"); box.innerHTML = "";
+    const kc = kidCatOf();
+    if (kc){ topicCat = kc; box.appendChild(el("button","tcat on", "💬 " + kc)); return; }   // 小朋友帳號：只有自己的對話
     const cats = ["全部", ...allCats()];
     if (!cats.includes(topicCat)) topicCat = "全部";
     // 每一類練過幾次：把這一類情境的練習次數加起來；「全部」就是所有對話練習的場數
@@ -3696,7 +3738,8 @@ ${c.context || ""}
     try{
       const existing = allTopics();
       const have = new Set(existing.map(x => topicNorm(x.t)));
-      const catHint = KID_CATS[topicCat] ? `情境要屬於「${topicCat}」這一類：學生是${KID_CATS[topicCat]}。情境要是小學生生活中會遇到的（學校、家裡、朋友、出去玩），主題跟課本單元有關：${TOPIC_POOL.filter(x => x.c === topicCat).map(x => x.t.split("｜")[1].split("：")[0]).filter((x, i, a) => a.indexOf(x) === i).join("、")}；t 的開頭請照「${topicCat.replace("的英文對話", "")}｜單元名稱：」的格式。` :
+      const ruH = KID_CATS[topicCat] ? kidRecentUnit() : null;
+      const catHint = KID_CATS[topicCat] ? `情境要屬於「${topicCat}」這一類：學生是${KID_CATS[topicCat]}。${ruH ? `學生最近在補習班上 ${ruH.title}，大部分情境（至少 10 個）要跟這個單元的主題和單字有關，bk 填 {"k":"${String(topicCat).replace("的英文對話", "").toLowerCase()}","u":"${ruH.key}"}。` : ""}情境要是小學生生活中會遇到的（學校、家裡、朋友、出去玩），主題跟課本單元有關：${TOPIC_POOL.filter(x => x.c === topicCat).map(x => x.t.split("｜")[1].split("：")[0]).filter((x, i, a) => a.indexOf(x) === i).join("、")}；t 的開頭請照「${topicCat.replace("的英文對話", "")}｜單元名稱：」的格式。` :
         (topicCat !== "全部" && topicCat !== PENDING_CAT) ? `情境要屬於「${topicCat}」這一類。` : "類別要多元，可以涵蓋旅遊、工作、生活、社交、醫療、購物、緊急狀況等，也可以有比較少見但真的會遇到的情況。";
       const r = await gemini(`你在幫一位台灣的英文學習者想「英文口說角色扮演」的練習情境。學生程度：${$("cLevel").value}。
 請想 14 個新的情境，${catHint}要實際、具體（有明確的地點和要解決的事，例如「在藥局問止痛藥能不能跟感冒藥一起吃」比「藥局買藥」更好），彼此不重複。
@@ -3711,8 +3754,9 @@ ${existing.map(x => x.t).join("、")}
         // 太像的也不要（例如「藥局買藥」和「去藥局買藥」）
         if ([...have].some(h => h.length >= 4 && k.length >= 4 && (h.includes(k) || k.includes(h)))) return;
         have.add(k);
-        const c = asText(x.c).trim().replace(/^✨\s*/, "").slice(0, 8) || (topicCat !== "全部" ? topicCat : PENDING_CAT);
-        fresh.push({t, ai: asText(x.ai), me: asText(x.me), c, src: "ai"});
+        const c = KID_CATS[topicCat] ? topicCat : asText(x.c).trim().replace(/^✨\s*/, "").slice(0, 8) || (topicCat !== "全部" ? topicCat : PENDING_CAT);
+        const bk = KID_CATS[topicCat] ? {k: topicCat.replace("的英文對話", "").toLowerCase(), u: (x.bk && /^u\d+$/.test(x.bk.u) ? x.bk.u : ruH ? ruH.key : "")} : null;   // 小朋友的對話：記住是哪個單元的
+        fresh.push({t, ai: asText(x.ai), me: asText(x.me), c, src: "ai", ...(bk && bk.u ? {bk} : {})});
       });
       const list = fresh.slice(0, 10);
       if (!list.length){ $("aiTopicsNote").textContent = "AI 想到的都跟現有的重複了，再按一次試試"; }
@@ -5064,6 +5108,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   if (!readers.some(x => x.id === curReader)) curReader = readers[0].id;
   // 網址帶 ?kid=<id>（從學習大冒險、學科測驗連過來）→ 直接用這個小朋友，並寫回 "reader"
   try{ const qk = String(new URLSearchParams(location.search).get("kid") || "").toLowerCase(), r = qk && readers.find(x => String(x.id).toLowerCase() === qk || String(x.name).toLowerCase() === qk); if (r) curReader = r.id; }catch(_){}
+  try{ renderCats(); shuffleTopics(); }catch(_){}   // 對話練習：知道是誰之後，只列他的對話、最近的單元排前面
   const saveReaders = () => { store.set("readers", readers); store.set("reader", curReader); };
   saveReaders();
   const readerName = id => (readers.find(x => x.id === id) || {}).name || "？";
@@ -5495,6 +5540,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   var cbLastHi = "";
   function onReaderChange(){
     try{ taskBadge(); }catch(_){}
+    try{ renderCats(); shuffleTopics(); }catch(_){}   // 對話練習：換人就換成他的對話
     try{ if (cbLastHi !== curReader){ cbLastHi = curReader; setTimeout(() => buddyMood("hi", {ms: 2000}), 300); } }catch(_){}
     try{ themeApply(); }catch(_){}
     [renderReaders, renderLessons, voWhoFill, voRenderSets, voDexRender, hwWhoFill, renderRHist, renderHwHist, renderChatHist, gPrefRender].forEach(f => { try{ f(); }catch(_){} });
@@ -8565,7 +8611,14 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   };
   $("ptR_chestTier").onchange = () => { ptRules.chestTier = $("ptR_chestTier").value; ptRulesSave(); chestInfo(); $("ptNote").textContent = "✅ 簽到寶箱改成" + tierName(ptRules.chestTier); };
   $("bagBtn").onclick = () => bagOpen(curReader); setTimeout(bagBtnTxt, 300);
-  if (/^#chat\b/.test(location.hash)) setTimeout(() => { try{ $("tabBtnChat").click(); }catch(_){} }, 400);   // 地圖天空之城的蘑菇熱氣球連過來
+  if (document.documentElement.classList.contains("chatonly")){   // 獨立的對話練習頁：上面一條「回到地圖」
+    const r = readers.find(x => x.id === curReader), bar = document.createElement("div");
+    bar.style.cssText = "position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;padding:10px 14px;margin:-8px -8px 12px;background:#1c3d5a;color:#fff;font-weight:900;font-size:20px;border-radius:0 0 14px 14px";
+    bar.innerHTML = "💬 英文對話練習" + (r ? "｜" + String(r.name).replace(/[<>&"]/g, "") : "") + '<a href="math-map.html?kid=' + encodeURIComponent(curReader) + '" style="margin-left:auto;background:#ffd43b;color:#1c3d5a;text-decoration:none;border-radius:12px;padding:8px 14px;font-size:17px">🗺️ 回到地圖</a>';
+    const tc = $("tabChat"); tc.parentNode.insertBefore(bar, tc);
+    document.title = "💬 英文對話練習";
+  }
+  if (/^#chat\b/.test(location.hash) && !document.documentElement.classList.contains("chatonly")) location.replace("index.html?only=chat&kid=" + encodeURIComponent(curReader));   // 舊的連結：改開獨立的對話練習頁
   if (/^#pt\b/.test(location.hash)) setTimeout(() => { try{ $("tabBtnPt").click(); setTimeout(() => $("taskCard").scrollIntoView({behavior: "smooth", block: "start"}), 300); }catch(_){} }, 400);   // 地圖「到英文 App 領取」連過來
   $("giftBtn").onclick = () => {
     const rid = $("giftWho").value, t = tierOk($("giftTier").value), why = $("giftWhy").value.trim(); if (!rid) return;
@@ -9056,7 +9109,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       scrollMem[prev] = window.scrollY;                       // 記住離開時看到哪裡
       if (prev === "chat") chatLogMem = $("chatLog").scrollTop;
     }
-    mode = t; if (!document.documentElement.classList.contains("ptonly")) store.set("tab", t);
+    mode = t; if (!document.documentElement.classList.contains("ptonly") && !document.documentElement.classList.contains("chatonly")) store.set("tab", t);
     if (prev === "read" && t !== "read"){ stopAll(); clearTimeout(rAutoTimer); }
     $("tabEcho").hidden = t !== "echo"; $("tabChat").hidden = t !== "chat"; $("tabRead").hidden = t !== "read"; $("tabHw").hidden = t !== "hw"; $("tabVo").hidden = t !== "vo"; $("tabPt").hidden = t !== "pt"; $("histCard").hidden = t !== "echo"; $("logCard").hidden = t === "read" || t === "hw" || t === "vo" || t === "pt";
     $("tabBtnEcho").setAttribute("aria-selected", t === "echo"); $("tabBtnChat").setAttribute("aria-selected", t === "chat"); $("tabBtnRead").setAttribute("aria-selected", t === "read"); $("tabBtnHw").setAttribute("aria-selected", t === "hw"); $("tabBtnVo").setAttribute("aria-selected", t === "vo"); $("tabBtnPt").setAttribute("aria-selected", t === "pt");
@@ -9088,7 +9141,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   $("tabBtnHw").onclick = () => setTab("hw");
   $("tabBtnVo").onclick = () => setTab("vo");
   $("tabBtnPt").onclick = () => setTab("pt");
-  setTab(document.documentElement.classList.contains("ptonly") ? "pt" : store.get("tab", "echo"));
+  { const H = document.documentElement.classList; setTab(H.contains("ptonly") ? "pt" : H.contains("chatonly") ? "chat" : (t => t === "chat" ? "echo" : t)(store.get("tab", "echo"))); }
 
   renderLog();
 })();
