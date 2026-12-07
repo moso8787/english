@@ -207,7 +207,7 @@ function TH_SETUP(T){
     (u.plan || []).forEach(function(p){
       var nW = (u.words || []).filter(function(w){ return w[4] === p.L; }).length;
       // 這堂沒有新的 Spelling Words（Howard 的 Lesson 4）：考寫＝複習前面教過的字，沒有考唸，考寫＋跟讀兩樣平均
-      H.push({h: H.length + 1, kind: "w", L: p.L, bids: p.wb, noSay: !nW, name: "Lesson " + p.L + " 單字心", desc: nW ? "考寫＋考唸這堂 " + nW + " 個字，再跟讀 " + p.w + "（三樣平均 4 星）" : "這堂沒有新單字：考寫複習前面教過的字，再跟讀 " + p.w + "（兩樣平均 4 星）"});
+      H.push({h: H.length + 1, kind: "w", L: p.L, bids: p.wb, noSay: !nW, name: "Lesson " + p.L + " 單字心", desc: nW ? "考寫＋考唸這堂 " + nW + " 個字，再跟讀 " + p.w + "（有考的幾樣平均 4 星，沒考的不算 0 分）" : "這堂沒有新單字：考寫複習前面教過的字，再跟讀 " + p.w + "（有考的平均 4 星，沒考的不算 0 分）"});
       H.push({h: H.length + 1, kind: "r", L: p.L, bids: p.rb, name: "Lesson " + p.L + " 跟讀心", desc: "跟讀 " + p.r + "（平均 4 星）"});
     });
     var n = (u.plan || []).length, qL = u.quizL || n + 1;   // quizL：上完第幾堂開小考（Yuna 第 5 堂 Review；Howard 第 4 堂上完，第 5 堂就考 Quiz）
@@ -237,11 +237,15 @@ function TH_SETUP(T){
         var avg;
         if (H.kind === "w"){
           var vs = d.V.filter(function(x){ return x.bookId === u.key + "-L" + H.L + "-voc" && (!x.owner || x.owner === kidId); })[0], sayP = 0;
-          if (vs){ var sc = (vs.scores || {})[kidId] || {}, W = vs.words || [], a = 0; W.forEach(function(_, i){ if ((sc.say || {})[i] === 1) a++; }); sayP = W.length ? a / W.length : 0; }
-          var w0 = wr[H.L] || {}, sayS = star(sayP);
-          v.write = w0.st || 0; v.say = sayS; v.vlink = vs ? "#vocab=" + vs.id : "";
-          v.sayInfo = !vs ? "英文 App 還沒有這堂的單字卡（重新整理英文 App 就會出現）" : "考唸 " + Math.round(sayP * 100) + "%";
-          avg = H.noSay ? (v.write + rdSt) / 2 : (v.write + v.say + rdSt) / 3;
+          // 2026-12-07 家長：英文 App 的「✏️ 考寫」也算考寫（跟學科測驗的考寫取比較好的）；沒考過的那樣不算 0 分，只平均有考的
+          var sayT = false, spP = 0, spT = false;
+          if (vs){ var sc = (vs.scores || {})[kidId] || {}, W = vs.words || [], a = 0, b = 0; W.forEach(function(_, i){ if ((sc.say || {})[i] === 1) a++; if ((sc.spell || {})[i] === 1) b++; }); sayP = W.length ? a / W.length : 0; spP = W.length ? b / W.length : 0; sayT = Object.keys(sc.say || {}).length > 0; spT = Object.keys(sc.spell || {}).length > 0; }
+          var w0 = wr[H.L] || {}, sayS = star(sayP), wrT = !!(w0.n || w0.st) || spT;
+          v.write = Math.max(w0.st || 0, spT ? star(spP) : 0); v.say = sayS; v.vlink = vs ? "#vocab=" + vs.id : "";
+          v.sayInfo = !vs ? "英文 App 還沒有這堂的單字卡（重新整理英文 App 就會出現）" : sayT ? "考唸 " + Math.round(sayP * 100) + "%" : "考唸還沒考";
+          v.tried = {write: wrT, say: !H.noSay && sayT, read: rdDone};
+          var parts = []; if (wrT) parts.push(v.write); if (!H.noSay && sayT) parts.push(v.say); if (rdDone) parts.push(rdSt);
+          avg = parts.length ? parts.reduce(function(x, y){ return x + y; }, 0) / parts.length : 0;
           if (H.noSay){ v.say = null; v.sayInfo = ""; }
         } else avg = rdSt;
         v.avg = avg;

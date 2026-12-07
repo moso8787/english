@@ -941,7 +941,7 @@
     if (s.kind === "w"){
       var a = app[s.h] || {}, f = function(x){ return (Math.round((x || 0) * 10) / 10) + " 星"; }, got2 = (o.st || 0) >= 4;
       box.innerHTML = '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + (st >= 4 ? "考寫過關！" : "考寫還差一點，要 4 顆星") + "</div>" +
-        '<div class="center" style="font-size:18px">Lesson ' + s.L + " 單字心＝" + (s.noSay ? "兩樣" : "三樣") + "平均：✏️ 考寫 " + f(a.write) + (s.noSay ? "" : "　🎤 考唸 " + f(a.say)) + "　📖 跟讀 " + f(a.read) + "<br>平均 " + f(a.avg) + "　" + (got2 ? (o.c === "y" ? "💛 已經拿到黃心！" : "❤️ 已經拿到這顆心！（平均 4.5 星以上是黃心）") : "平均 4 星才拿得到心，記得去英文 App 考唸、跟讀") + '</div><div class="center muted">這個單元目前 ' + (rec.hearts || []).length + " / " + HN + " 顆心</div>";
+        '<div class="center" style="font-size:18px">Lesson ' + s.L + " 單字心＝有考的幾樣平均（沒考的不算 0 分）：✏️ 考寫 " + f(a.write) + (s.noSay ? "" : "　🎤 考唸 " + ((a.tried || {}).say ? f(a.say) : "還沒考")) + "　📖 跟讀 " + ((a.tried || {}).read ? f(a.read) : "還沒考") + "<br>平均 " + f(a.avg) + "　" + (got2 ? (o.c === "y" ? "💛 已經拿到黃心！" : "❤️ 已經拿到這顆心！（平均 4.5 星以上是黃心）") : "平均 4 星才拿得到心，記得去英文 App 考唸、跟讀") + '</div><div class="center muted">這個單元目前 ' + (rec.hearts || []).length + " / " + HN + " 顆心</div>";
       return;
     }
     var msg = st >= 4 ? (!had ? "拿到「" + s.name + "」這顆心 " + (col === "y" ? "💛（答對 90% 以上，黃心！）" : "❤️（再拚到答對 90% 以上就是黃心）") : hadY || col !== "y" ? "這顆心之前就拿到了 👍" : "紅心升級成黃心 💛！")

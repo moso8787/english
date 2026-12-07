@@ -696,8 +696,12 @@ function engData(){
 }
 function engMine(x){ return x && (!x.owner || x.owner === kid.id || (x.scores && x.scores[kid.id])); }
 function dstr(t){ var d = new Date(t || Date.now()); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+// 2026-12-07 家長：Yuna 的英文地圖（Unit 1 以外）星星、愛心全部歸零——這個時間以前練的不算；之後再練那一份才重新算
+//   （Unit 1 是學科測驗的 10 顆心單元，不受影響；已經給過的點數、打開過的寶箱不動，心的點數也不會重複給）
+var ENG_RESET = {yuna: new Date(2026, 11, 7, 21, 45).getTime()};
+function engSc(x){ var sc = ((x && x.scores) || {})[kid.id] || {}, r = ENG_RESET[nameKey(kid.name)]; return r && (+sc.at || 0) < r ? {} : sc; }
 function engStat(it){
-  var x = it.x, sc = (x.scores || {})[kid.id] || {};
+  var x = it.x, sc = engSc(x);
   if (it.kind === "lesson"){
     var items = x.items || [], n = items.length || 1, st = sc.stars || {}, sum = 0, done = 0, weak = [];
     items.forEach(function(s, i){ var v = +st[i] || 0; sum += v; if (st[i] != null) done++; if (v < 4) weak.push({i: i, v: v, en: s.en || ""}); });
@@ -798,7 +802,7 @@ function buildEng(){
   var itemUid = function(it){ return "eng:" + (it.kind === "lesson" ? "L" : "V") + it.x.id; };
   var others = list, where = {};
   if (B){
-    var byU = {}, hws = hwList().filter(function(h){ return h.who === kid.id; }), hwU = {};
+    var byU = {}, rst = ENG_RESET[nameKey(kid.name)] || 0, hws = hwList().filter(function(h){ return h.who === kid.id && (+h.at || 0) >= rst; }), hwU = {};
     others = [];
     list.forEach(function(it){ var u = unitOf(it.x, B); if (u){ (byU[u.k] = byU[u.k] || []).push(it); where[itemUid(it)] = u.tag; } else others.push(it); });
     hws.forEach(function(h){ var u = unitOf(h, B); if (u) (hwU[u.k] = hwU[u.k] || []).push(h); });
@@ -842,7 +846,7 @@ function unitHearts(e){
     if (sl.kind === "vocab"){
       var vs = e.list.filter(function(it){ return it.kind === "vocab"; }), best = null;
       vs.forEach(function(it){
-        var sc = (it.x.scores || {})[kid.id] || {}, W = it.x.words || [], n = W.length || 1, a = 0, b = 0;
+        var sc = engSc(it.x), W = it.x.words || [], n = W.length || 1, a = 0, b = 0;
         W.forEach(function(_, i){ if ((sc.say || {})[i] === 1) a++; if ((sc.spell || {})[i] === 1) b++; });
         var r = {it: it, say: a / n, spell: b / n, at: sc.at || 0}; if (!best || Math.min(r.say, r.spell) > Math.min(best.say, best.spell)) best = r;
       });
