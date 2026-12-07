@@ -623,13 +623,13 @@ addEventListener("online", flushQ);
 function mapReadyChests(){
   var out = [], nm = nameKey(kid.name), ch = chests(), seen = {};
   WORLDS.forEach(function(w){
-    if (w.eng || !w.levels) return;
+    if (!w.levels) return;
     w.levels.forEach(function(lv){
-      if (!lv.uid || seen[lv.uid]) return; seen[lv.uid] = 1;
+      if (!hasChests(w, lv) || seen[lv.uid]) return; seen[lv.uid] = 1;
       [1, 2].forEach(function(k){
         var key = chestKey(lv.uid, k), t = k === 2 ? "blue" : "green";
         if (ch[key] || !chestReady(lv.uid, k)) return;
-        out.push({ref: "chest:sub:" + key + ":" + nm, t: t, why: w.name + "「" + lv.tag + " " + (lv.name || "") + "」" + (k === 2 ? "10" : "5") + " 顆心",
+        out.push({ref: "chest:sub:" + key + ":" + nm, t: t, why: w.name + "「" + lv.tag + " " + (lv.name || "") + "」" + chestNeedTxt(lv.uid, k),
           open: function(amt){ openChest(key, {t: t, amt: amt}); send({action: "earn", name: kid.name, amt: amt, why: "🎁 學習大冒險「" + lv.tag + " " + lv.name + "」" + CHEST_TIERS[t].name + "（" + (k === 2 ? 10 : 5) + " 顆心）：抽中 " + amt + " 點", ref: "chest:sub:" + key + ":" + nm}); }});
       });
     });
@@ -669,10 +669,10 @@ function tryOpenChest(i, k){
   k = k === 2 ? 2 : 1;
   var lv = world().levels[i], t = k === 2 ? "blue" : "green", key = chestKey(lv.uid, k), opened = chests()[key];
   if (opened){ var amt = typeof opened === "object" && opened.amt != null ? "，抽到 " + opened.amt + " 點" : ""; toast("🎁 " + lv.tag + " 的" + CHEST_TIERS[t].name + "已經打開過了" + amt); return; }
-  if (!chestReady(lv.uid, k)){ toast("🔒 " + lv.tag + " 集滿 " + (k === 2 ? 10 : 5) + " 顆心（現在 " + passN(lv.uid) + " 顆），就能打開這個" + CHEST_TIERS[t].name + "（可能抽到 " + chestList(t).map(function(x){ return x.amt; }).join("・") + " 點）", 4000); return; }
+  if (!chestReady(lv.uid, k)){ toast("🔒 " + lv.tag + " 拿到" + chestNeedTxt(lv.uid, k) + "（現在 " + (engChest(lv.uid) && !engChest(lv.uid).th ? engChest(lv.uid).got : passN(lv.uid)) + " 顆），就能打開這個" + CHEST_TIERS[t].name + "（可能抽到 " + chestList(t).map(function(x){ return x.amt; }).join("・") + " 點）", 4000); return; }
   var pz = chestDraw(t), nm = nameKey(kid.name);
   openChest(key, {t: t, amt: pz.amt});
-  var sent = send({action: "earn", name: kid.name, amt: pz.amt, why: "🎁 學習大冒險「" + lv.tag + " " + lv.name + "」" + CHEST_TIERS[t].name + "（" + (k === 2 ? 10 : 5) + " 顆心）：抽中 " + pz.amt + " 點", ref: "chest:sub:" + key + ":" + nm});
+  var sent = send({action: "earn", name: kid.name, amt: pz.amt, why: "🎁 學習大冒險「" + lv.tag + " " + lv.name + "」" + CHEST_TIERS[t].name + "（" + chestNeedTxt(lv.uid, k) + "）：抽中 " + pz.amt + " 點", ref: "chest:sub:" + key + ":" + nm});
   burst(lv.xy[0] + 42, lv.xy[1] - 12); ui();
   var done = exams().filter(function(ex){ var s2 = examStat(ex); return ex.uids.indexOf(lv.uid) >= 0 && s2.ready && !s2.opened; })[0];   // 範圍內每一關的綠、藍寶箱都打開
   if (done) setTimeout(function(){ toast("🎯 " + done.name + "範圍的寶箱全部打開了！地圖上的" + CHEST_TIERS[done.box].name + "可以開了 🎉", 5000); }, 2500);
@@ -931,7 +931,44 @@ function chestMigrate(){
   });
   if (ch){ store.set("subMapChest", a); if (window.SubSync) SubSync.soon(800); }
 }
-function chestReady(uid, k){ return passN(uid) >= (k === 2 ? 10 : 5); }
+function chestReady(uid, k){ var e = engChest(uid); if (e) return k === 2 ? e.blue : e.green; return passN(uid) >= (k === 2 ? 10 : 5); }
+// 2026-12-07 家長：天空之城（英文）每個單元也放兩個寶箱：第 1～6 顆心＝綠寶箱、第 7～10 顆心＝藍寶箱
+//   補習班 10 顆心單元（TH9／TH5）：照心的號碼（1～6 都拿到開綠、7～10 都拿到開藍）
+//   舊的 5 顆心單元（Review 2 顆）：照比例，拿到 6 成（5 顆的 3 顆、2 顆的 1 顆）開綠，全部拿到開藍
+function thUnitOf(uid){ var u = null; [window.TH9, window.TH5].forEach(function(T){ if (T) T.units.forEach(function(x){ if (x.id === uid) u = x; }); }); return u; }
+function engChest(uid){
+  if (!uid) return null;
+  var tu = thUnitOf(uid);
+  if (tu){
+    var sg = (recU(uid) || {}).stages || {}, HS = tu.T.hearts(tu), n1 = Math.min(6, HS.length), ok = function(a, b){ for (var h = a; h <= b; h++) if (!((sg[h] || {}).st >= 4)) return false; return true; };
+    return {green: ok(1, n1), blue: HS.length > n1 && ok(n1 + 1, HS.length), gN: n1, bN: HS.length, th: true};
+  }
+  if (uid.indexOf("eng:U:") === 0){
+    var r = recU(uid), mx = (r && r.max) || 5, got = r ? Math.min(r.best || 0, mx) : 0, g1 = Math.ceil(mx * .6);
+    return {green: got >= g1, blue: got >= mx, gN: g1, bN: mx, got: got};
+  }
+  return null;
+}
+function chestNeedTxt(uid, k){ var e = engChest(uid); if (e && e.th) return k === 2 ? "第 7～" + e.bN + " 顆心" : "第 1～" + e.gN + " 顆心"; if (e) return (k === 2 ? e.bN : e.gN) + " 顆心"; return (k === 2 ? 10 : 5) + " 顆心"; }
+function hasChests(w, lv){ return !!lv.uid && (!w.eng || !!engChest(lv.uid) || !/^eng:/.test(lv.uid)); }
+// 💗 天空之城每拿到一顆心給 3 點（2026-12-07 家長）：補習班單元靠 TH_PAY_HEARTS（th9-bank.js），舊的 5 顆心單元這裡算
+//   舊單元：這台第一次算的時候記下現在幾顆（以前拿到的不補發），之後每多一顆給 3 點；ref 每顆一個，雲端不會重複給
+function payEngHearts(){
+  var n = 0; try{ n = TH_PAY_HEARTS(kid.name, send); }catch(_){}
+  var w = WORLDS.filter(function(x){ return x.eng; })[0]; if (!w) return n;
+  var k = nameKey(kid.name), all = store.get("engHeartPaid", {}), mine = all[k] = all[k] || {}, dirty = false;
+  w.levels.forEach(function(lv){
+    if (!lv.uid || lv.uid.indexOf("eng:U:") !== 0) return;
+    var e = engChest(lv.uid); if (!e) return;
+    if (mine[lv.uid] == null){ mine[lv.uid] = e.got; dirty = true; return; }
+    for (var i = mine[lv.uid] + 1; i <= e.got; i++){
+      if (send({action: "earn", name: kid.name, amt: 3, why: "💗 天空之城「" + lv.tag + " " + (lv.name || "") + "」拿到第 " + i + " 顆心", ref: "heart:" + lv.uid + ":" + i + ":" + k}) === false) break;   // 還沒設定點數雲端：等設定好再給
+      mine[lv.uid] = i; dirty = true; n++;
+    }
+  });
+  if (dirty) store.set("engHeartPaid", all);
+  return n;
+}
 function heartRow(uid){ var H = heartsU(uid), s = "", t9 = /^e[59]a-/.test(uid || ""); for (var i = 0; i < HEART_N; i++) s += '<span class="hrt ' + (H[i] === "y" ? "y" : H[i] ? "r" : "e") + '">♥</span>' + (i === 4 ? (t9 ? '<span style="flex-basis:100%;height:4px"></span>' : '<span class="hsep">🎁</span>') : ""); return s + (t9 ? "" : '<span class="hsep">🎁</span>'); }   // Tree House 9：五顆一排、上下兩排，沒有寶箱
 function rules(){ return Object.assign({pts:[0,0,0,1,1,1], chest:5, unitBox:"green", reviewBox:"blue"}, store.get("subStarRules", {})); }
 function chests(){ return store.get("subMapChest", {})[nameKey(kid.name)] || {}; }
@@ -979,6 +1016,7 @@ function gradeLevels(){
 }
 function refresh(){
   load(); gradeLevels(); buildEng(); try{ chestMigrate(); }catch(_){}
+  try{ var hp = payEngHearts(); if (hp) setTimeout(function(){ toast("💗 天空之城拿到 " + hp + " 顆新的心，+" + (hp * 3) + " 點！", 4500); }, 900); }catch(_){}
   var k = nameKey(kid.name), seenAll = store.get("subMapSeen", {}), first = typeof seenAll[k] !== "object", seen = first ? {} : seenAll[k], news = null;
   WORLDS.forEach(function(w, a){ w.levels.forEach(function(lv, i){ var r = recU(lv.uid); if (r && r.hist.length !== (seen[lv.uid] || 0)){ seen[lv.uid] = r.hist.length; if (!news) news = {w:a, i:i, r:r, lv:lv}; } }); });
   seenAll[k] = seen; store.set("subMapSeen", seenAll);
@@ -1438,12 +1476,12 @@ function ui(){
     h += '<div class="teacher">' + teacherHTML(r) + "</div>";
     if (!r.unitHearts) h += '<div class="hist">最近幾次：' + r.hist.slice(-6).map(function(x){ return md(x.d) + " " + x.st + "★"; }).join("　") + "</div>";
   } else h += '<div class="teacher">' + (lv.engUnit ? (engById[lv.uid].list.length ? "這個單元有 " + engById[lv.uid].list.length + " 份課文／單字卡，還沒開始練。" : "還沒有這個單元的課文。") + "在英文口說練習用相機拍課本第 " + engById[lv.uid].unit.p[0] + "–" + engById[lv.uid].unit.p[1] + " 頁新增課文（一定要拍到頁碼），就會自動放進這一關。" : lv.eng ? "還沒開始練這一" + (engById[lv.uid] && engById[lv.uid].kind === "vocab" ? "組單字" : "課") + "。到英文口說練習" + (engById[lv.uid] && engById[lv.uid].kind === "vocab" ? "考單字小考" : "跟讀") + "，星星就會出現在這裡。" : "還沒挑戰過這一關。考完 AI 老師會講評，告訴你哪裡做得好、哪裡要加強。") + "</div>";
-  if (!w.eng){
+  if (hasChests(w, lv)){
   [1, 2].forEach(function(k){
     var bt = k === 2 ? "blue" : "green", op = chests()[chestKey(lv.uid, k)];
-    h += '<div class="chline">' + chestIco(bt) + "<b>" + CHEST_TIERS[bt].name + "</b>（" + (k === 2 ? 10 : 5) + " 顆心）　" +
+    h += '<div class="chline">' + chestIco(bt) + "<b>" + CHEST_TIERS[bt].name + "</b>（" + chestNeedTxt(lv.uid, k) + "）　" +
       (op ? "已經打開了（" + md(chestDate(op)) + (typeof op === "object" && op.amt != null ? "，抽到 " + op.amt + " 點" : "") + "）" :
-        chestReady(lv.uid, k) ? "可以打開了！點地圖上的寶箱 👆" : "集滿 " + (k === 2 ? 10 : 5) + " 顆心就能打開") +
+        chestReady(lv.uid, k) ? "可以打開了！點地圖上的寶箱 👆" : "拿到" + chestNeedTxt(lv.uid, k) + "就能打開") +
       '<span style="width:100%;font-size:14px;color:#6a8a70">可能抽到：' + chestList(bt).map(function(x){ return x.amt + " 點"; }).join("・") + "</span></div>";
   });
   }
@@ -1583,7 +1621,7 @@ function renderWorld(g, w, t, opt){
     }
     if (lv.uid) labels.push({x: x, y: yy, lv: lv, b: lv.heartMax ? (r ? r.best : 0) : b, sel: sel});
     g.restore();
-    if (lv.uid && !w.eng){   // 天空之城（英文）不放寶箱；學科關卡：綠寶箱（5 顆心）、藍寶箱（10 顆心）
+    if (hasChests(w, lv)){   // 學科關卡：綠寶箱（5 顆心）、藍寶箱（10 顆心）；天空之城英文單元（12/7）：綠寶箱第 1～6 顆心、藍寶箱第 7～10 顆心
       [1, 2].forEach(function(k){
         var ck = chests()[chestKey(lv.uid, k)];
         g.save(); g.translate(x + (k === 2 ? 70 : 38), y - 6); g.scale(.82, .82);
@@ -1611,6 +1649,10 @@ function renderWorld(g, w, t, opt){
       if (lv.uid && lv.uid.indexOf("eng:") !== 0 && !lv.heartMax){   // 學科關卡：顯示幾顆心
         // 10 顆愛心一顆一顆畫出來（2026-11-29）：上排 1～5（綠寶箱）、下排 6～10（藍寶箱）；黃＝90% 以上、紅＝4 星以上、白＝還沒拿到
         var Hh = heartsU(lv.uid);
+        if (lv.th9){   // 補習班單元：上排第 1～6 顆（綠寶箱）、下排第 7～10 顆（藍寶箱），照心的號碼
+          var sgH = (recU(lv.uid) || {}).stages || {};
+          for (var hj = 1; hj <= 10; hj++){ var oH = sgH[hj] || {}; drawHeart(g, hj <= 6 ? (hj - 3.5) * 15 : (hj - 8.5) * 15, hj <= 6 ? -60 : -44, 7, (oH.st || 0) >= 4 ? (oH.c || "r") : ""); }
+        } else
         for (var hi = 0; hi < HEART_N; hi++) drawHeart(g, (hi % 5 - 2) * 15, hi < 5 ? -60 : -44, 7, Hh[hi]);
       } else drawStars(g, o.b, -42, lv.heartMax, !!lv.heartMax);
       g.font = "bold 18px system-ui"; var w1 = g.measureText(lv.tag).width;
@@ -1644,6 +1686,15 @@ function renderWorld(g, w, t, opt){
   });
   // 名牌：最上層
   labels.forEach(drawLabel);
+  if (w.eng){   // 🍄 左上角的蘑菇熱氣球＝英文對話練習（2026-12-07 家長）
+    var bb = Math.sin(t * 1.6) * 3;
+    g.save(); g.font = "bold 18px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+    var bl = "💬 英文對話練習", bw = g.measureText(bl).width + 22;
+    g.fillStyle = "rgba(255,250,240,.95)"; rr(g, BALLOON[0] - bw / 2, BALLOON[1] + 70 + bb, bw, 32, 16); g.fill();
+    g.strokeStyle = "#ff6b6b"; g.lineWidth = 2.5; g.stroke();
+    g.fillStyle = "#c92a2a"; g.fillText(bl, BALLOON[0], BALLOON[1] + 86 + bb);
+    g.restore();
+  }
   if (!opt.plain){
     confetti = confetti.filter(function(p){ return p.life > 0; });
     confetti.forEach(function(p){ p.x += p.vx; p.y += p.vy; p.vy += .35; p.life--; g.fillStyle = p.c; g.fillRect(p.x - 4, p.y - 3, 8, 6); });
@@ -1709,7 +1760,11 @@ function xy(e){ var r = c.getBoundingClientRect(); return [(e.clientX - r.left) 
 function toMap(p){ return [(p[0] - ox) / z, (p[1] - oy) / z - world().oy]; }
 function pinAt(x, y){ var best = -1, bd = 48; world().levels.forEach(function(lv, i){ var d = Math.hypot(lv.xy[0] - x, lv.xy[1] - 25 - y); if (d < bd){ bd = d; best = i; } }); return best; }
 function examAt(x, y){ var L = exams(); for (var i = 0; i < L.length; i++){ var an = examAnchor(L[i]); if (an && Math.hypot(an.x - x, an.y - 10 - y) < 32) return L[i]; } return null; }
-function chestAt(x, y){ if (world().eng) return -1; var L = world().levels; for (var i = 0; i < L.length; i++){ if (!L[i].uid) continue; if (Math.hypot(L[i].xy[0] + 70 - x, L[i].xy[1] - 11 - y) < 17) return i + 1000; if (Math.hypot(L[i].xy[0] + 38 - x, L[i].xy[1] - 11 - y) < 17) return i; } return -1; }
+var BALLOON = [118, 108];
+window.__mm = {engChest: function(u){ return engChest(u); }, chestReady: function(u, k){ return chestReady(u, k); }, need: function(u, k){ return chestNeedTxt(u, k); }, goChat: function(){ goChat(); }};   // 測試用   // 天空之城底圖上蘑菇熱氣球的位置
+function balloonAt(x, y){ return world().eng && Math.abs(x - BALLOON[0]) < 80 && y > BALLOON[1] - 100 && y < BALLOON[1] + 110; }
+function goChat(){ location.href = ENG_PAGE + "?kid=" + encodeURIComponent(kid.id) + "#chat"; }
+function chestAt(x, y){ var w = world(), L = w.levels; for (var i = 0; i < L.length; i++){ if (!hasChests(w, L[i])) continue; if (Math.hypot(L[i].xy[0] + 70 - x, L[i].xy[1] - 11 - y) < 17) return i + 1000; if (Math.hypot(L[i].xy[0] + 38 - x, L[i].xy[1] - 11 - y) < 17) return i; } return -1; }
 function showTip(i, e){
   var tip = $("tip");
   if (i < 0 || flipping){ tip.style.display = "none"; return; }
@@ -1728,7 +1783,7 @@ function showTip(i, e){
 c.onpointerdown = function(e){ var p = xy(e); drag = {x:p[0], y:p[1], ox:ox, oy:oy, cx:e.clientX, cy:e.clientY}; try{ c.setPointerCapture(e.pointerId); }catch(err){} };
 c.onpointermove = function(e){
   var p = xy(e);
-  if (e.pointerType === "mouse" && !drag){ var m = toMap(p), i = pinAt(m[0], m[1]); hover = i; c.style.cursor = i >= 0 || chestAt(m[0], m[1]) >= 0 || examAt(m[0], m[1]) ? "pointer" : ""; showTip(i, e); }
+  if (e.pointerType === "mouse" && !drag){ var m = toMap(p), i = pinAt(m[0], m[1]); hover = i; c.style.cursor = i >= 0 || chestAt(m[0], m[1]) >= 0 || examAt(m[0], m[1]) || balloonAt(m[0], m[1]) ? "pointer" : ""; showTip(i, e); }
   if (!drag || z === 1) return;
   ox = Math.max(W * (1 - z), Math.min(0, drag.ox + p[0] - drag.x)); oy = Math.max(W * (1 - z), Math.min(0, drag.oy + p[1] - drag.y));
 };
@@ -1740,6 +1795,7 @@ c.onpointerup = function(e){
   if (z === 1 && Math.abs(dxs) > 70 && Math.abs(dxs) > Math.abs(dys) * 1.5){ drag = null; flipTo(wi + (dxs < 0 ? 1 : -1)); return; }
   if (Math.hypot(p[0] - drag.x, p[1] - drag.y) < 12 && !flipping){
     var m = toMap(p), ex = examAt(m[0], m[1]), ci = ex ? -1 : chestAt(m[0], m[1]), L = world().levels;
+    if (balloonAt(m[0], m[1]) && pinAt(m[0], m[1]) < 0){ goChat(); drag = null; return; }
     if (ex) tryOpenExam(ex);
     else if (ci >= 0) tryOpenChest(ci % 1000, ci >= 1000 ? 2 : 1);
     else {

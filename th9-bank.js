@@ -248,6 +248,7 @@ function TH_SETUP(T){
         o[H.h] = v;
         var st = Math.min(5, Math.floor(avg + 1e-9)), c = avg >= 4.5 ? "y" : "r", s0 = sg[H.h] || {};
         if (st > (s0.st || 0) || (st >= 4 && c === "y" && s0.c !== "y") || avg > (s0.avg || 0) + 0.04){
+          if (st >= 4 && !((s0.st || 0) >= 4)) s0.hd = today();   // 2026-12-07：第一次拿到這顆心的日子（每顆心 3 點用）
           s0.avg = Math.max(s0.avg || 0, avg); s0.st = Math.max(s0.st || 0, st); if (st >= 4 && (!s0.c || c === "y")) s0.c = c; s0.d = s0.d || today(); s0.src = "app"; sg[H.h] = s0; changed = true;
         }
       });
@@ -266,6 +267,34 @@ function TH_SETUP(T){
   };
 }
 TH_SETUP(window.TH9);
+// ════════════════════════════════════════════════════════════════
+//  💗 每完成一顆心給 3 點（2026-12-07 家長）：補習班單元（TH9／TH5）每顆心第一次拿到時給一次
+//  stages[h].hd＝第一次拿到這顆心的日子（12/7 以後才有；以前拿到的心不補發）。ref 每顆心一個，雲端不會重複給。
+//  send(obj)：各頁自己的 send。回傳這次給了幾顆心。
+// ════════════════════════════════════════════════════════════════
+var HEART_PT = 3, HEART_PT_FROM = "2026-12-07";
+function TH_PAY_HEARTS(kidName, send){
+  var k = String(kidName || "").trim().toLowerCase(), n = 0;
+  var all = {}, paid = {};
+  try{ all = JSON.parse(localStorage.getItem("subMap") || "{}"); paid = JSON.parse(localStorage.getItem("thHeartPaid") || "{}"); }catch(_){}
+  var mine = paid[k] = paid[k] || {};
+  [window.TH9, window.TH5].forEach(function(T){
+    if (!T || T.kid !== k) return;
+    T.units.forEach(function(u){
+      var rec = (all[k] || {})[u.id], sg = rec && rec.stages || {};
+      T.hearts(u).forEach(function(H){
+        var o = sg[H.h] || {}, key = u.id + ":" + H.h;
+        if (!((o.st || 0) >= 4) || !o.hd || o.hd < HEART_PT_FROM || mine[key]) return;
+        var ok = false;
+        try{ ok = send({action: "earn", name: kidName, amt: HEART_PT, why: "💗 " + T.short + " " + u.title.replace(/^Unit \d+ /, "Unit " + u.no + " ") + "「" + H.name + "」拿到 1 顆心", ref: "heart:" + u.id + ":h" + H.h + ":" + k}) !== false; }catch(_){}
+        if (!ok) return;   // 這台還沒設定點數雲端：先不記，等設定好再給
+        mine[key] = o.hd; n++;
+      });
+    });
+  });
+  if (n) try{ localStorage.setItem("thHeartPaid", JSON.stringify(paid)); }catch(_){}
+  return n;
+}
 
 // ════════════════════════════════════════════════════════════════
 //  Howard｜何嘉仁 Tree House Core 5：每堂 2 顆心（2026-12-07 家長：先出 Unit 3 看看）

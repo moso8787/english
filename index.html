@@ -1460,7 +1460,7 @@ html:not(.ptonly) #tabPt > :not(#ptMoved){display:none !important}
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/7 第 73 版";
+  const APP_VER = "12/7 第 74 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -8565,6 +8565,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   };
   $("ptR_chestTier").onchange = () => { ptRules.chestTier = $("ptR_chestTier").value; ptRulesSave(); chestInfo(); $("ptNote").textContent = "✅ 簽到寶箱改成" + tierName(ptRules.chestTier); };
   $("bagBtn").onclick = () => bagOpen(curReader); setTimeout(bagBtnTxt, 300);
+  if (/^#chat\b/.test(location.hash)) setTimeout(() => { try{ $("tabBtnChat").click(); }catch(_){} }, 400);   // 地圖天空之城的蘑菇熱氣球連過來
   if (/^#pt\b/.test(location.hash)) setTimeout(() => { try{ $("tabBtnPt").click(); setTimeout(() => $("taskCard").scrollIntoView({behavior: "smooth", block: "start"}), 300); }catch(_){} }, 400);   // 地圖「到英文 App 領取」連過來
   $("giftBtn").onclick = () => {
     const rid = $("giftWho").value, t = tierOk($("giftTier").value), why = $("giftWhy").value.trim(); if (!rid) return;

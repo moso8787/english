@@ -924,7 +924,7 @@
     rec.stages = rec.stages || {}; var o = rec.stages[s.h] || {}, had = (o.st || 0) >= 4, hadY = o.c === "y";
     if (s.kind === "w"){   // 考寫只是單字心的三分之一：記在 write，心由 TH9.syncApp 用三樣平均算
       rec.write = rec.write || {}; var w0 = rec.write[s.L] || {}; w0.st = Math.max(w0.st || 0, st); w0.d = today(); w0.n = (w0.n || 0) + 1; rec.write[s.L] = w0;
-    } else { o.st = Math.max(o.st || 0, st); if (st >= 4 && (!o.c || col === "y")) o.c = col; o.d = today(); o.n = (o.n || 0) + 1; rec.stages[s.h] = o; }
+    } else { if (st >= 4 && !had) o.hd = today(); o.st = Math.max(o.st || 0, st); if (st >= 4 && (!o.c || col === "y")) o.c = col; o.d = today(); o.n = (o.n || 0) + 1; rec.stages[s.h] = o; }
     if (paper) o.paper = Math.max(o.paper || 0, paper.got);
     rec.best = Math.max(rec.best || 0, st);
     rec.hist = (rec.hist || []).concat([{d: today(), st: st, s: sc, n: n, t: Date.now(), sec: Math.round(cur.sec || 0), h: s.h}]).slice(-40);
@@ -933,7 +933,9 @@
     var app = {}; try{ app = P.th9.T.syncApp(cur.kid, kidName())[P.id] || {}; }catch(_){}
     all = store.get("subMap", {}); rec = (all[k] || {})[P.id] || rec; o = (rec.stages || {})[s.h] || o;
     var HN = P.th9.T.hearts(P.th9).length;
+    var hPaid = 0; try{ hPaid = TH_PAY_HEARTS(kidName(), send); }catch(_){}   // 💗 新拿到的心每顆 3 點
     syncSoon();
+    if (hPaid){ var hp = document.createElement("div"); hp.textContent = "💗 拿到 " + hPaid + " 顆心，+" + (hPaid * 3) + " 點！"; hp.style.cssText = "position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:99999;background:#ff6b9a;color:#fff;font-weight:900;font-size:22px;padding:12px 22px;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.25)"; document.body.appendChild(hp); setTimeout(function(){ hp.remove(); }, 4000); }
     var box = $("rTeacher"); box.classList.remove("hide");
     var stars = ""; for (var i = 0; i < 5; i++) stars += '<span style="font-size:38px;' + (i < st ? "" : "opacity:.22") + '">⭐</span>';
     if (s.kind === "w"){
@@ -969,7 +971,7 @@
     return {add: add, upd: upd, same: same};
   }
   function th9Page(u){   // 單元頁：照補習班每堂課 2 顆心（2026-12-07 家長），最後兩顆是單元小考
-    var TB = u.th9.T, app = {}; try{ app = TB.syncApp(cur.kid, kidName())[u.id] || {}; }catch(_){}
+    var TB = u.th9.T, app = {}; try{ app = TB.syncApp(cur.kid, kidName())[u.id] || {}; TH_PAY_HEARTS(kidName(), send); }catch(_){}
     var rec = th9Rec(u), stg = rec.stages || {}, L = th9Lesson(u), par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn());
     var HS = TB.hearts(u.th9), nL = (u.th9.plan || []).length, qL = u.th9.quizL || nL + 1, qD = u.th9.quizDay || nL + 2, own = (u.th9.plan || []).some(function(p){ return p.wb; });
     $("scopes").classList.remove("hide");
@@ -2964,6 +2966,7 @@
         why = cur.unit.subjName + "「" + cur.unit.title.replace(/^[一二三四五六七八九十]+、/, "") + "」" + (isMath ? "得分 " : "答對 ") + s + "/" + n;
     // 每題給點：每個單元每天只有「第一次考完」給點（點數 = 得分 × 每題點數）；申訴成功分數變高時補差額
     var key = base + ":q", amt = r1(Math.round((cur.payScore || 0) * 10) / 10 * qRate(cur.unit.subject) * dailyMul(cur.unit.subject)), mine = cur.qTok === cur.token;   // 以前答對過的題目不算點
+    if (cur.unit.stage) amt = 0;   // 2026-12-07 家長：補習班單元（Tree House）改成每拿到一顆心 3 點，不再每題給點
     if (!earned[key] && amt > 0 && !mine){
       earned[key] = amt; cur.qTok = cur.token; cur.qPaid = amt; cur.gain += amt; commitPend();
       send({action:"earn", name: kidName(), amt: amt, why: why + " " + emo + "（每題 " + qRate(cur.unit.subject) + " 點）" + mulTag(dailyMul(cur.unit.subject)), ref: key});
@@ -2976,6 +2979,7 @@
     }
     // 做完一次測驗的獎勵（每個單元每天第一次）
     var dkey = base + ":done", dp = r1(donePt() * dailyMul(cur.unit.subject));
+    if (cur.unit.stage) dp = 0;   // 補習班單元：每顆心 3 點（th9Save 裡 TH_PAY_HEARTS）
     if (fromMap() && MAP_RE.test(cur.unit.id)) dp = 0;   // 地圖關卡：等 AI 老師打完星星、知道是黃心紅心再給（saveLevel）
     if (dp > 0 && !earned[dkey]){
       earned[dkey] = dp; cur.gain = r1(cur.gain + dp);
