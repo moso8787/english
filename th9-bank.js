@@ -12,6 +12,7 @@
 window.TH9 = {
   book: "何嘉仁 Tree House 9",
   kid: "yuna",
+  short: "Tree House 9", idp: "e9a", bid: "th9", grade: 6, since: new Date(2026, 10, 26).getTime(),   // 2026-12-07：Howard 的 Tree House 5 也用這個檔（window.TH5）
   // 補習班每週三、五上課；每個單元 6 堂（第 6 堂考 Quiz）。日期是預估，家長可以在家長區改「上到第幾堂」
   units: [
     {
@@ -148,15 +149,15 @@ window.TH9 = {
 //  舊的 5 顆心換算（2026-12-06 家長）：舊單字心（唸、寫都 80%）→ ❤️3 拼寫也算拿到；舊閱讀心（第 7 頁跟讀 4 星）→ ❤️6；作業心不換算
 //  作業小幫手：這個單元的作業訂正到全對（沒有錯、空白、看不清楚）才能考 ❤️9、❤️10 小考
 // ════════════════════════════════════════════════════════════════
-(function(){
-  var T = window.TH9; if (!T) return;
+function TH_SETUP(T){
+  if (!T) return;
   var get = function(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } };
   var vals = function(o){ return Object.keys(o || {}).map(function(k){ return o[k]; }); };
-  var SINCE = new Date(2026, 10, 26).getTime();   // 這天以前拍的是 Tree House 8
-  T.units.forEach(function(u){ var m = String(u.pages).match(/(\d+)\D+(\d+)/); u.p0 = m ? +m[1] : 0; u.p1 = m ? +m[2] : 0; u.id = "e9a-" + u.no; u.re = new RegExp("unit\\s*(" + ["one","two","three","four","five","six"][u.no - 1] + "|" + u.no + ")\\b", "i"); });
+  var SINCE = T.since || 0;   // Yuna：這天以前拍的是 Tree House 8
+  T.units.forEach(function(u){ var m = String(u.pages).match(/(\d+)\D+(\d+)/); u.p0 = m ? +m[1] : 0; u.p1 = m ? +m[2] : 0; u.id = T.idp + "-" + u.no; u.T = T; u.re = new RegExp("unit\\s*(" + ["one","two","three","four","five","six","seven","eight","nine"][u.no - 1] + "|" + u.no + ")\\b", "i"); });
   function pageOf(x){ var p = +x.page; if (p > 0) return p; var m = String(x.title || "").match(/(?:^|[^a-z])p(?:age)?\.?\s*(\d{1,3})\b|第\s*(\d{1,3})\s*頁/i); return m ? +(m[1] || m[2]) : 0; }
   function inUnit(x, u){
-    if (x.book && x.book !== "Tree House 9") return false;
+    if (x.book && x.book !== T.short) return false;
     if (!x.book && (+x.at || 0) && +x.at < SINCE) return false;
     if (x.unit) return x.unit === u.key;
     var p = pageOf(x); if (p) return p >= u.p0 && p <= u.p1;
@@ -204,12 +205,14 @@ window.TH9 = {
   T.hearts = function(u){
     var H = [];
     (u.plan || []).forEach(function(p){
-      H.push({h: H.length + 1, kind: "w", L: p.L, name: "Lesson " + p.L + " 單字心", desc: "考寫＋考唸這堂 6 個字，再跟讀 " + p.w + "（三樣平均 4 星）"});
-      H.push({h: H.length + 1, kind: "r", L: p.L, name: "Lesson " + p.L + " 跟讀心", desc: "跟讀 " + p.r + "（平均 4 星）"});
+      var nW = (u.words || []).filter(function(w){ return w[4] === p.L; }).length;
+      // 這堂沒有新的 Spelling Words（Howard 的 Lesson 4）：考寫＝複習前面教過的字，沒有考唸，考寫＋跟讀兩樣平均
+      H.push({h: H.length + 1, kind: "w", L: p.L, bids: p.wb, noSay: !nW, name: "Lesson " + p.L + " 單字心", desc: nW ? "考寫＋考唸這堂 " + nW + " 個字，再跟讀 " + p.w + "（三樣平均 4 星）" : "這堂沒有新單字：考寫複習前面教過的字，再跟讀 " + p.w + "（兩樣平均 4 星）"});
+      H.push({h: H.length + 1, kind: "r", L: p.L, bids: p.rb, name: "Lesson " + p.L + " 跟讀心", desc: "跟讀 " + p.r + "（平均 4 星）"});
     });
-    var n = (u.plan || []).length;
-    H.push({h: H.length + 1, kind: "q", quiz: 0, L: n + 1, name: "單元小考 A", desc: "照補習班考卷：聽力 3 題 12 分、拼寫 8 題 48 分、寫句子 4 題 40 分"});
-    H.push({h: H.length + 1, kind: "q", quiz: 1, L: n + 1, name: "單元小考 B", desc: "換一份，小考 A 和前面錯過的優先"});
+    var n = (u.plan || []).length, qL = u.quizL || n + 1;   // quizL：上完第幾堂開小考（Yuna 第 5 堂 Review；Howard 第 4 堂上完，第 5 堂就考 Quiz）
+    H.push({h: H.length + 1, kind: "q", quiz: 0, L: qL, name: "單元小考 A", desc: "照補習班考卷：聽力 3 題 12 分、拼寫 8 題 48 分、寫句子 4 題 40 分"});
+    H.push({h: H.length + 1, kind: "q", quiz: 1, L: qL, name: "單元小考 B", desc: "換一份，小考 A 和前面錯過的優先"});
     return H;
   };
   var star = function(p){ return p >= 1 ? 5 : p >= 0.85 ? 4 : p >= 0.7 ? 3 : p >= 0.5 ? 2 : p > 0 ? 1 : 0; };
@@ -224,10 +227,13 @@ window.TH9 = {
       var wr = rec.write || {};
       T.hearts(u).forEach(function(H){
         if (H.kind === "q") return;
-        var key = "th9-" + u.key + "-L" + H.L + "-" + H.kind;
-        var les = d.L.filter(function(x){ return x.bookId === key && (!x.owner || x.owner === kidId); })[0];
-        var rd = les ? lessonAvg(les, kidId) : null, rdSt = rd ? rd.avg : 0;
-        var v = {link: les ? "#lesson=" + les.id : "", has: !!les, read: rdSt, readInfo: !les ? "跟讀課文還沒放（請爸媽在這頁上面按「📂 上傳課文檔」）" : rd.done ? "跟讀平均 " + rdSt.toFixed(1) + " 星" : "跟讀還沒開始"};
+        // 跟讀的課文：Yuna 是家長上傳的 th9-u1-L1-w；Howard 用英文 App 內建的課本課文（plan 的 wb／rb，可以好幾份，取平均）
+        var keys = H.bids && H.bids.length ? H.bids : [T.bid + "-" + u.key + "-L" + H.L + "-" + H.kind];
+        var found = keys.map(function(key){ return d.L.filter(function(x){ return x.bookId === key && (!x.owner || x.owner === kidId); })[0] || null; });
+        var les = found.filter(function(x){ return x; }), sts = found.map(function(x){ return x ? lessonAvg(x, kidId) : {avg: 0, done: 0}; });
+        var rdSt = sts.reduce(function(a, b){ return a + b.avg; }, 0) / keys.length, rdDone = sts.some(function(x){ return x.done; });
+        var nextL = found.filter(function(x, i){ return x && sts[i].avg < 4; })[0] || les[0];
+        var v = {link: nextL ? "#lesson=" + nextL.id : "", has: les.length === keys.length, read: rdSt, readInfo: les.length < keys.length ? (H.bids ? "英文 App 還沒有這份課文（打開英文 App 一次就會自動放進來）" : "跟讀課文還沒放（請爸媽在這頁上面按「📂 上傳課文檔」）") : rdDone ? "跟讀平均 " + rdSt.toFixed(1) + " 星" : "跟讀還沒開始"};
         var avg;
         if (H.kind === "w"){
           var vs = d.V.filter(function(x){ return x.bookId === u.key + "-L" + H.L + "-voc" && (!x.owner || x.owner === kidId); })[0], sayP = 0;
@@ -235,7 +241,8 @@ window.TH9 = {
           var w0 = wr[H.L] || {}, sayS = star(sayP);
           v.write = w0.st || 0; v.say = sayS; v.vlink = vs ? "#vocab=" + vs.id : "";
           v.sayInfo = !vs ? "英文 App 還沒有這堂的單字卡（重新整理英文 App 就會出現）" : "考唸 " + Math.round(sayP * 100) + "%";
-          avg = (v.write + v.say + rdSt) / 3;
+          avg = H.noSay ? (v.write + rdSt) / 2 : (v.write + v.say + rdSt) / 3;
+          if (H.noSay){ v.say = null; v.sayInfo = ""; }
         } else avg = rdSt;
         v.avg = avg;
         o[H.h] = v;
@@ -257,4 +264,76 @@ window.TH9 = {
     out.changed = changed;
     return out;
   };
-})();
+}
+TH_SETUP(window.TH9);
+
+// ════════════════════════════════════════════════════════════════
+//  Howard｜何嘉仁 Tree House Core 5：每堂 2 顆心（2026-12-07 家長：先出 Unit 3 看看）
+//  補習班每週二、五；每個單元 5 堂：Lesson 1～4 上課，Lesson 5 當天考 Quiz（所以第 4 堂上完就開小考）。
+//  拼寫照補習班隨堂測驗的寫法：片語 (過去式)(詞性)，例如 hurry (hurried)(v.)。
+//  跟讀用英文 App 已經內建的 Tree House 5 課文（plan 的 wb／rb 是英文 App 的 bookId），
+//  加上 Claude 自己寫的兩份練習句（u3-L1-pat、u3-L2-phon，放在英文 App 的 BOOK_SEED.howard）。家長不用上傳課文檔。
+//  phon：發音聽寫（課本 p.24 短 i／長 i 的發音字）[字, "s" 短母音／"l" 長母音, 第幾堂]
+// ════════════════════════════════════════════════════════════════
+window.TH5 = {
+  book: "何嘉仁 Tree House 5",
+  kid: "howard",
+  short: "Tree House 5", idp: "e5a", bid: "th5", grade: 4, spellPastFirst: true,
+  units: [
+    {
+      no: 3, key: "u3", title: "Unit 3 We Can Do It!", pages: "p.20–27",
+      lessons: ["2026-12-01", "2026-12-04", "2026-12-08", "2026-12-11", "2026-12-15"],   // Class 11～15；12/15 考 Quiz 3，12/18 Test 1（Review 1）
+      quizL: 4, quizDay: 5,
+      plan: [
+        {L: 1, w: "p.23 對話", wb: ["u3-conv"], r: "句型練習（should／as／start・finish）", rb: ["u3-L1-pat"]},
+        {L: 2, w: "發音句子（短 i／長 i）", wb: ["u3-L2-phon"], r: "p.27 歌曲第 1 段", rb: ["u3-song-1"]},
+        {L: 3, w: "p.26 短文 A Simple Machine", wb: ["u3-read-1"], r: "p.26 短文 Big Machines", rb: ["u3-read-2"]},
+        {L: 4, w: "p.27 歌曲第 2 段", wb: ["u3-song-2"], r: "p.27 歌曲第 3 段", rb: ["u3-song-3"]}
+      ],
+      // 聯絡簿：12/4 Lesson 2 是 make a mess～crowded 6 個；12/4 隨堂測驗考 Lesson 1 的 hurry、meet at the bus stop、drive a truck、fall over
+      //   → 照拼字表順序推：Lesson 1 前 7 個、Lesson 2 中間 6 個、Lesson 3 最後 7 個（看到聯絡簿再對）
+      words: [
+        ["fall down", "跌倒；掉落", "v.", "fell", 1],
+        ["get up", "起立；起床", "v.", "got", 1],
+        ["hurry", "匆忙；趕快", "v.", "hurried", 1],
+        ["meet at the bus stop", "在公車站碰面", "v.", "met", 1],
+        ["mouths fall open", "吃驚地張大嘴巴", "v.", "fell", 1],
+        ["drive a truck", "開卡車", "v.", "drove", 1],
+        ["fall over", "朝下跌倒", "v.", "fell", 1],
+        ["make a mess", "弄亂", "v.", "made", 2],
+        ["pull", "拉；拖", "v.", "pulled", 2],
+        ["push", "推", "v.", "pushed", 2],
+        ["bring...to", "帶…給", "v.", "brought", 2],
+        ["cheer", "歡呼", "v.", "cheered", 2],
+        ["crowded", "擁擠的", "adj.", "", 2],
+        ["cut up", "切碎；鋸開", "v.", "cut", 3],
+        ["make a pile of wood", "將木材疊成一堆", "v.", "made", 3],
+        ["lift", "舉起", "v.", "lifted", 3],
+        ["miss Grandma", "想念奶奶", "v.", "missed", 3],
+        ["put on gloves", "戴上手套", "v.", "put", 3],
+        ["take off boots", "脫下靴子", "v.", "took", 3],
+        ["walk around the neighborhood", "在社區間逛", "v.", "walked", 3]
+      ],
+      gram: [],
+      gramName: {},
+      // 聽音辨字：短 i [ɪ]／長 i [aɪ]（課本 p.24–25）。12/4 隨堂測驗 Howard 把 writ 聽成長 i，這裡多練
+      snd: [["writ", "write", 1], ["write", "writ", 1], ["bit", "bite", 1], ["bite", "bit", 1], ["kit", "kite", 1], ["rid", "ride", 1], ["hid", "hide", 1], ["fine", "fin", 1],
+            ["slid", "slide", 2], ["pine", "pin", 2], ["rip", "ripe", 2], ["dime", "dim", 2], ["quit", "quite", 2], ["twin", "twine", 2], ["sit", "site", 2], ["kite", "kit", 2]],
+      // 發音聽寫（像隨堂測驗 B: Phonics）：聽字照發音規則拼出來，不給字母提示
+      phon: [["whiten", "l", 1], ["writ", "s", 1], ["pinch", "s", 1], ["zipper", "s", 1], ["lime", "l", 1], ["thigh", "l", 1], ["bison", "l", 1], ["itch", "s", 1], ["spring", "s", 1], ["chimp", "s", 1],
+             ["bride", "l", 2], ["sigh", "l", 2], ["slight", "l", 2], ["twist", "s", 2], ["limb", "s", 2], ["knight", "l", 2], ["quill", "s", 2], ["white", "l", 2], ["silk", "s", 2], ["wipe", "l", 2]],
+      // 小考 III：看情境用完整句子回答（Past／Now／Future），用到這單元的句型 should、as、start／finish Ving
+      write: [
+        {tag: "Past", sit: "昨天下午，Tim 一邊戴手套一邊唱歌。", q: "What did Tim do as he put on his gloves?", use: "as", L: 3, ans: "He sang as he put on his gloves."},
+        {tag: "Now", sit: "下雨了，樓梯很滑。Becky 想跑下樓。", q: "Should Becky hurry? (No)", use: "shouldn't", L: 1, ans: "No, she shouldn't hurry."},
+        {tag: "Future", sit: "明天早上 8:00，Paul 和 Wally 會在公車站碰面。", q: "What will Paul and Wally do at 8:00 tomorrow?", use: "meet", L: 1, ans: "They will meet at the bus stop at 8:00 tomorrow."},
+        {tag: "Past", sit: "上週六，Chuck 的爸爸開卡車去山上。", q: "What did Chuck's dad do last Saturday?", use: "drove", L: 1, ans: "He drove a truck last Saturday."},
+        {tag: "Past", sit: "派對上，小朋友把客廳弄得亂七八糟。", q: "What did the children do at the party?", use: "made a mess", L: 2, ans: "They made a mess at the party."},
+        {tag: "Now", sit: "外面很冷，Kate 要出門了。", q: "What should Kate do?", use: "should put on", L: 3, ans: "She should put on her gloves."},
+        {tag: "Future", sit: "下午 4:00，工人們會開始把木頭堆成一堆。", q: "What will the workers start doing at 4:00?", use: "start", L: 3, ans: "They will start making a pile of wood at 4:00."},
+        {tag: "Past", sit: "我們的球隊贏了，大家都在歡呼。", q: "What did everyone do after the game?", use: "cheered", L: 2, ans: "Everyone cheered after the game."}
+      ]
+    }
+  ]
+};
+TH_SETUP(window.TH5);

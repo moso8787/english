@@ -774,10 +774,11 @@ function buildEng(){
     list.forEach(function(it){ var u = unitOf(it.x, B); if (u){ (byU[u.k] = byU[u.k] || []).push(it); where[itemUid(it)] = u.tag; } else others.push(it); });
     hws.forEach(function(h){ var u = unitOf(h, B); if (u) (hwU[u.k] = hwU[u.k] || []).push(h); });
     var T9 = {};   // 2026-12-06 家長：Yuna 的 Tree House 9 改成學科測驗的「10 顆心」單元（th9-bank.js），有做好的單元就換過去
-    if (window.TH9 && B.name === "Tree House 9" && nameKey(kid.name) === TH9.kid){ try{ if (TH9.syncApp(kid.id, kid.name).changed) load(); }catch(_){} TH9.units.forEach(function(x){ T9[x.key] = x; }); }
+    var TB = [window.TH9, window.TH5].filter(function(T){ return T && B.name === T.short && nameKey(kid.name) === T.kid; })[0];   // 2026-12-07：Howard 的 Tree House 5 也有（TH5）
+    if (TB){ try{ if (TB.syncApp(kid.id, kid.name).changed) load(); }catch(_){} TB.units.forEach(function(x){ T9[x.key] = x; }); }
     B.units.forEach(function(u, i){
       var pi = B.pts[i], uid = "eng:U:" + u.k;
-      if (T9[u.k]){ lv[pi] = {xy: w.pts[pi], labelUp: up(pi), uid: "e9a-" + T9[u.k].no, th9: true, tag: u.tag, name: u.name, title: "🏠 " + B.name + "　" + u.tag + "：" + u.name + "（10 顆心）"}; return; }
+      if (T9[u.k]){ lv[pi] = {xy: w.pts[pi], labelUp: up(pi), uid: T9[u.k].id, th9: true, tag: u.tag, name: u.name, title: "🏠 " + B.name + "　" + u.tag + "：" + u.name + "（10 顆心）"}; return; }
       engById[uid] = {kind: "unit", unit: u, list: byU[u.k] || [], hw: hwU[u.k] || [], book: B.name};
       lv[pi] = {xy: w.pts[pi], labelUp: up(pi), uid: uid, eng: true, engUnit: true, review: u.review, heartMax: u.review ? 2 : 5, tag: u.tag, name: u.name,
         title: "📗 " + B.name + "　" + u.tag + "：" + u.name + "（課本 p." + u.p[0] + "–" + u.p[1] + "）"};
@@ -905,7 +906,7 @@ function chestMigrate(){
   if (ch){ store.set("subMapChest", a); if (window.SubSync) SubSync.soon(800); }
 }
 function chestReady(uid, k){ return passN(uid) >= (k === 2 ? 10 : 5); }
-function heartRow(uid){ var H = heartsU(uid), s = "", t9 = /^e9a-/.test(uid || ""); for (var i = 0; i < HEART_N; i++) s += '<span class="hrt ' + (H[i] === "y" ? "y" : H[i] ? "r" : "e") + '">♥</span>' + (i === 4 ? (t9 ? '<span style="flex-basis:100%;height:4px"></span>' : '<span class="hsep">🎁</span>') : ""); return s + (t9 ? "" : '<span class="hsep">🎁</span>'); }   // Tree House 9：五顆一排、上下兩排，沒有寶箱
+function heartRow(uid){ var H = heartsU(uid), s = "", t9 = /^e[59]a-/.test(uid || ""); for (var i = 0; i < HEART_N; i++) s += '<span class="hrt ' + (H[i] === "y" ? "y" : H[i] ? "r" : "e") + '">♥</span>' + (i === 4 ? (t9 ? '<span style="flex-basis:100%;height:4px"></span>' : '<span class="hsep">🎁</span>') : ""); return s + (t9 ? "" : '<span class="hsep">🎁</span>'); }   // Tree House 9：五顆一排、上下兩排，沒有寶箱
 function rules(){ return Object.assign({pts:[0,0,0,1,1,1], chest:5, unitBox:"green", reviewBox:"blue"}, store.get("subStarRules", {})); }
 function chests(){ return store.get("subMapChest", {})[nameKey(kid.name)] || {}; }
 function openChest(uid, info){ var a = store.get("subMapChest", {}), k = nameKey(kid.name), d = new Date(); a[k] = a[k] || {}; a[k][uid] = Object.assign({d: d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2)}, info || {}); store.set("subMapChest", a); if (window.SubSync) SubSync.soon(500); }

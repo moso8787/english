@@ -792,14 +792,14 @@
     {h:9, name:"📄 單元小考 A", desc:"照補習班考卷：I. 聽力 3 題 12 分、II. 拼寫 8 題 48 分、III. 寫句子 4 題 40 分，滿分 100", quiz:0, from:5},
     {h:10, name:"📄 單元小考 B", desc:"換一份題目，前面錯過的優先", quiz:1, from:5}
   ];
-  (function(){
-    var B = window.TH9; if (!B) return;
+  [window.TH9, window.TH5].forEach(function(B){   // 2026-12-07：Howard 的 Tree House 5（window.TH5）也用同一套
+    if (!B) return;
     B.units.forEach(function(d){
-      var id = "e9a-" + d.no, bank = [], W = d.words;
-      var tn = {voc:"單字意思", vocL:"聽發音選字", spell:"拼寫片語", past:"動詞過去式", read:"閱讀短文", snd:"聽音辨字", qW:"看情境寫句子"};
+      var id = B.idp + "-" + d.no, bank = [], W = d.words;
+      var tn = {voc:"單字意思", vocL:"聽發音選字", spell:"拼寫片語", past:"動詞過去式", read:"閱讀短文", snd:"聽音辨字", phon:"發音聽寫", qW:"看情境寫句子"};
       Object.keys(d.gramName || {}).forEach(function(k){ tn[k] = "文法：" + d.gramName[k]; });
       var LQ = function(q, l){ q.L = l || 0; bank.push(q); return q; };
-      var noPar = function(x){ return String(x).replace(/\s*\((someone|something)\)\s*/g, " ").replace(/\s+/g, " ").trim(); };
+      var noPar = function(x){ return String(x).replace(/\s*\((someone|something)\)\s*/g, " ").replace(/\.\.\.|…/g, " ").replace(/\s+/g, " ").trim(); };
       var accOf = function(x){ var a = [x, noPar(x), String(x).replace(/[()]/g, "")]; return a.filter(function(v, i){ return a.indexOf(v) === i; }); };
       var verb = function(x){ return String(x).split(" ")[0]; };
       var others = function(w, k){ var same = W.filter(function(x){ return x !== w && x[2] === w[2]; }), any = W.filter(function(x){ return x !== w; }); return shuffle(same.length >= 3 ? same : any).slice(0, 3).map(function(x){ return x[k]; }); };
@@ -808,8 +808,9 @@
         LQ(M("voc", "What does “" + w[0] + "” mean?", [w[1]].concat(others(w, 1)), 0, w[0] + "＝" + w[1]), w[4]);
         LQ(Object.assign(M("vocL", "🎧 Listen and choose the word you hear.", [w[0]].concat(others(w, 0)), 0, "唸的是 " + w[0] + "（" + w[1] + "）"), {say: noPar(w[0])}), w[4]);
         // 2026-12-06 家長：補習班拼寫要順便寫詞性和過去式，例如 put on a play (v.)(put)；慣用語只寫句子
-        var full = w[0] + (w[2] === "idiom" ? "" : " (" + w[2] + ")" + (w[3] ? "(" + w[3] + ")" : ""));
-        LQ({t:"spell", type:"fill", spellPOS: {phrase: accOf(w[0]), pos: w[2] === "idiom" ? "" : w[2], past: w[3] || ""}, q:"Write it in English：" + w[1] + (w[2] === "idiom" ? "" : "\n（後面加括號寫詞性" + (w[3] ? "和過去式" : "") + "）"), acc: [full], ans: full, exp: "完整寫法：" + full + "（" + w[1] + "）"}, w[4]);
+        // Howard（Tree House 5）補習班的寫法是過去式在前：hurry (hurried)(v.)
+        var full = w[0] + (w[2] === "idiom" ? "" : B.spellPastFirst ? (w[3] ? " (" + w[3] + ")" : "") + (w[3] ? "(" : " (") + w[2] + ")" : " (" + w[2] + ")" + (w[3] ? "(" + w[3] + ")" : ""));
+        LQ({t:"spell", type:"fill", spellPOS: {phrase: accOf(w[0]), pos: w[2] === "idiom" ? "" : w[2], past: w[3] || "", ex: B.spellPastFirst ? "片語 (過去式)(詞性)，例如 hurry (hurried)(v.)" : "片語 (詞性)(過去式)，例如 put on a play (v.)(put)"}, q:"Write it in English：" + w[1] + (w[2] === "idiom" ? "" : "\n（後面加括號寫詞性" + (w[3] ? "和過去式" : "") + "）"), acc: [full], ans: full, exp: "完整寫法：" + full + "（" + w[1] + "）"}, w[4]);
       });
       (d.syn || []).forEach(function(y){ var w = W.filter(function(x){ return x[0] === y[0]; })[0]; LQ(M("voc", "Which one means the same as “" + y[1] + "”?", [y[0]].concat(others(w || [y[0], "", ""], 0)), 0, y[1] + "＝" + y[0]), w ? w[4] : 0); });
       (d.gram || []).forEach(function(a){
@@ -821,16 +822,19 @@
       (d.read || []).forEach(function(r){
         r.qs.forEach(function(a){ var q = a[0] === "m" ? M("read", a[1], a[2], a[3], a[4]) : T("read", a[1], a[2], a[3]); q.pas = r.p; LQ(q, d.readLesson || 1); });
       });
-      (d.snd || []).forEach(function(x){ LQ(Object.assign(M("snd", "🎧 Listen and circle the word you hear.", [x[0], x[1]], 0, "唸的是 " + x[0] + "，不是 " + x[1] + "。注意字尾的音！"), {say: x[0]}), x[2] || 1); });
+      var iRule = function(x){ return /i[^aeiouy\s]e$/.test(x) ? "字尾有 e（i＋子音＋e），i 唸長音 [aɪ]" : /igh/.test(x) ? "igh 唸長 i [aɪ]" : /i/.test(x) ? "i 後面是子音、沒有 e，唸短音 [ɪ]" : ""; };
+      (d.snd || []).forEach(function(x){ var r = B.spellPastFirst ? iRule(x[0]) : ""; LQ(Object.assign(M("snd", "🎧 Listen and circle the word you hear.", [x[0], x[1]], 0, "唸的是 " + x[0] + "，不是 " + x[1] + "。" + (r ? x[0] + "：" + r + "。" : "注意字尾的音！")), {say: x[0]}), x[2] || 1); });
+      // 發音聽寫（Howard 隨堂測驗的 B: Phonics）：聽字拼出來，不給字母提示
+      (d.phon || []).forEach(function(x){ LQ({t:"phon", type:"fill", say: x[0], noHint: true, q:"🎧 Listen and write the word.（照發音規則拼出來）", acc: [x[0]], ans: x[0], exp: x[0] + "：" + (x[1] === "l" ? "長 i [aɪ]" : "短 i [ɪ]") + "。" + (iRule(x[0]) ? iRule(x[0]) + "。" : "")}, x[2] || 1); });
       (d.write || []).forEach(function(w, k){
         LQ({t:"qW", type:"sent", wi:k, tense: w.tag, q:"【" + w.tag + "】" + w.sit + "\n" + w.q + "\n(Answer with a complete sentence." + (w.use ? " Use: " + w.use : "") + ")", word: w.use || "", words: w.use ? [w.use] : [], ans: w.ans, exp: "參考答案：" + w.ans + "（時態：" + {Past:"過去式", Now:"現在（進行式）", Future:"未來式 will"}[w.tag] + "）", enW: w}, w.L || 1);
       });
       bank.forEach(function(q){ q.uid = id; q.ot = q.t; });
-      UNITS.push({id: id, grade: 6, subject: "eng", subjName: "英語", book: B.book, n: 15, th9: d, kidOnly: B.kid,
-        title: "🏠 Tree House 9｜" + d.title, desc: "補習班 " + d.title + "（課本 " + d.pages + "）" + th9Span(d) + "：照補習班每堂課 2 顆心（單字心、跟讀心），最後兩顆是單元小考。",
+      UNITS.push({id: id, grade: B.grade, subject: "eng", subjName: "英語", book: B.book, n: 15, th9: d, kidOnly: B.kid,
+        title: "🏠 " + B.short + "｜" + d.title, desc: "補習班 " + d.title + "（課本 " + d.pages + "）" + th9Span(d) + "：照補習班每堂課 2 顆心（單字心、跟讀心），最後兩顆是單元小考。",
         topicName: tn, scopes: [{id: "all", name: "全部", topics: Object.keys(tn)}], bank: bank, gramTopics: Object.keys(d.gramName || {})});
     });
-  })();
+  });
   // 2026-12-07 家長：日期寫出來（例：12/7（一））
   function th9MD(x){ if (!x) return ""; var p = x.split("-"), w = "日一二三四五六".charAt(new Date(+p[0], +p[1] - 1, +p[2]).getDay()); return (+p[1]) + "/" + (+p[2]) + "（" + w + "）"; }
   function th9Span(d){ var a = d.lessons || []; return a.length ? "，上課 " + th9MD(a[0]) + "～" + th9MD(a[a.length - 1]) : ""; }
@@ -895,7 +899,8 @@
       qs = w.concat(spreadPick(shuffle(all.filter(function(q){ return w.indexOf(q) < 0; })).sort(function(a, b){ return seenN(a) - seenN(b); }), s.n - w.length));
     } else if (s.kind === "w"){   // 單字心的「考寫」：這堂 6 個字的拼寫 (詞性)(過去式)，再聽 4 題選字
       var mine = function(t){ return P.bank.filter(function(q){ return q.t === t && q.L === s.L; }); };
-      return shuffle(mine("spell")).map(prepQ).concat(shuffle(mine("vocL")).slice(0, 4).map(prepQ));
+      if (!mine("spell").length) return shuffle(take(["spell"], 8)).map(prepQ).concat(shuffle(take(["snd", "phon"], 4)).map(prepQ));   // 這堂沒有新單字：複習前面教過的
+      return shuffle(mine("spell")).map(prepQ).concat(shuffle(mine("vocL")).slice(0, 4).map(prepQ), shuffle(mine("phon")).slice(0, 3).map(prepQ));
     } else if (s.h === 6){
       var rd = P.bank.filter(function(q){ return q.t === "read"; }), groups = {};   // 閱讀：同一篇的題目放在一起，挑 3 篇
       rd.forEach(function(q){ (groups[q.pas] = groups[q.pas] || []).push(q); });
@@ -909,7 +914,7 @@
   function th9Save(){   // 一關考完：0～5 星，4 星以上拿到這顆心（90% 以上黃心）
     var su = cur.unit, P = su.parent, s = su.stage, n = cur.qs.length, sc = Math.round(cur.score * 10) / 10, paper = null;
     if (s.quiz != null){   // 小考照考卷配分：聽力每題 4 分、拼寫每題 6 分、寫句子每題 10 分，滿分 100；星星照 100 分算
-      var PT = {snd: 4, spell: 6, past: 6, qW: 10}, got = 0, full = 0;
+      var PT = {snd: 4, phon: 4, spell: 6, past: 6, qW: 10}, got = 0, full = 0;
       cur.qs.forEach(function(q, i){ var w = PT[q.t] || 4, e = cur.res[i] || {}; full += w; got += w * Math.max(0, Math.min(1, +e.sc || 0)); });
       paper = {got: Math.round(got * 10) / 10, full: full};
     }
@@ -924,16 +929,16 @@
     rec.hist = (rec.hist || []).concat([{d: today(), st: st, s: sc, n: n, t: Date.now(), sec: Math.round(cur.sec || 0), h: s.h}]).slice(-40);
     rec.last = {d: today(), st: st, s: sc, n: n, t: Date.now(), h: s.h};
     m[P.id] = rec; store.set("subMap", all);
-    var app = {}; try{ app = TH9.syncApp(cur.kid, kidName())[P.id] || {}; }catch(_){}
+    var app = {}; try{ app = P.th9.T.syncApp(cur.kid, kidName())[P.id] || {}; }catch(_){}
     all = store.get("subMap", {}); rec = (all[k] || {})[P.id] || rec; o = (rec.stages || {})[s.h] || o;
-    var HN = TH9.hearts(P.th9).length;
+    var HN = P.th9.T.hearts(P.th9).length;
     syncSoon();
     var box = $("rTeacher"); box.classList.remove("hide");
     var stars = ""; for (var i = 0; i < 5; i++) stars += '<span style="font-size:38px;' + (i < st ? "" : "opacity:.22") + '">⭐</span>';
     if (s.kind === "w"){
       var a = app[s.h] || {}, f = function(x){ return (Math.round((x || 0) * 10) / 10) + " 星"; }, got2 = (o.st || 0) >= 4;
       box.innerHTML = '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + (st >= 4 ? "考寫過關！" : "考寫還差一點，要 4 顆星") + "</div>" +
-        '<div class="center" style="font-size:18px">Lesson ' + s.L + " 單字心＝三樣平均：✏️ 考寫 " + f(a.write) + "　🎤 考唸 " + f(a.say) + "　📖 跟讀 " + f(a.read) + "<br>平均 " + f(a.avg) + "　" + (got2 ? (o.c === "y" ? "💛 已經拿到黃心！" : "❤️ 已經拿到這顆心！（平均 4.5 星以上是黃心）") : "平均 4 星才拿得到心，記得去英文 App 考唸、跟讀") + '</div><div class="center muted">這個單元目前 ' + (rec.hearts || []).length + " / " + HN + " 顆心</div>";
+        '<div class="center" style="font-size:18px">Lesson ' + s.L + " 單字心＝" + (s.noSay ? "兩樣" : "三樣") + "平均：✏️ 考寫 " + f(a.write) + (s.noSay ? "" : "　🎤 考唸 " + f(a.say)) + "　📖 跟讀 " + f(a.read) + "<br>平均 " + f(a.avg) + "　" + (got2 ? (o.c === "y" ? "💛 已經拿到黃心！" : "❤️ 已經拿到這顆心！（平均 4.5 星以上是黃心）") : "平均 4 星才拿得到心，記得去英文 App 考唸、跟讀") + '</div><div class="center muted">這個單元目前 ' + (rec.hearts || []).length + " / " + HN + " 顆心</div>";
       return;
     }
     var msg = st >= 4 ? (!had ? "拿到「" + s.name + "」這顆心 " + (col === "y" ? "💛（答對 90% 以上，黃心！）" : "❤️（再拚到答對 90% 以上就是黃心）") : hadY || col !== "y" ? "這顆心之前就拿到了 👍" : "紅心升級成黃心 💛！")
@@ -963,9 +968,9 @@
     return {add: add, upd: upd, same: same};
   }
   function th9Page(u){   // 單元頁：照補習班每堂課 2 顆心（2026-12-07 家長），最後兩顆是單元小考
-    var app = {}; try{ app = (window.TH9 && TH9.syncApp ? TH9.syncApp(cur.kid, kidName()) : {})[u.id] || {}; }catch(_){}
+    var TB = u.th9.T, app = {}; try{ app = TB.syncApp(cur.kid, kidName())[u.id] || {}; }catch(_){}
     var rec = th9Rec(u), stg = rec.stages || {}, L = th9Lesson(u), par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn());
-    var HS = TH9.hearts(u.th9), nL = (u.th9.plan || []).length;
+    var HS = TB.hearts(u.th9), nL = (u.th9.plan || []).length, qL = u.th9.quizL || nL + 1, qD = u.th9.quizDay || nL + 2, own = (u.th9.plan || []).some(function(p){ return p.wb; });
     $("scopes").classList.remove("hide");
     var hw = app.hw || {ok: false}, kq = "index.html?kid=" + encodeURIComponent(cur.kid), uq = "&uk=" + u.th9.key + "&ut=" + encodeURIComponent("Unit " + u.th9.no) + "&pp=" + (u.th9.p0 ? u.th9.p0 + "-" + u.th9.p1 : "");
     $("scopes").previousElementSibling.textContent = "❤️ 這個單元的 " + HS.length + " 顆心（" + ((rec.hearts || []).length) + " / " + HS.length + "）";
@@ -974,8 +979,8 @@
     var dates = u.th9.lessons || [], md = th9MD;
     var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
     var ov = (store.get("th9Lesson", {})[u.id] || {}).n;
-    info.innerHTML = "📅 今天 " + esc(md(today())) + "，補習班" + (L ? "上到第 <b>" + L + "</b> 堂" + (L <= nL + 2 && dates[L - 1] ? "（" + esc(md(dates[L - 1])) + "）" : "") : "還沒開始上這個單元") + (ov ? "（家長調整的）" : "（照上課日期每天自動算）") +
-      "。<br>第 " + (nL + 1) + " 堂 Review " + esc(md(dates[nL] || "")) + " 上完開小考，第 " + (nL + 2) + " 堂 " + esc(md(dates[nL + 1] || "")) + " 在補習班考 Quiz。上完哪一堂，那一堂的 2 顆心就打開，下一堂上課前做完最好。";
+    info.innerHTML = "📅 今天 " + esc(md(today())) + "，補習班" + (L ? "上到第 <b>" + L + "</b> 堂" + (L <= qD && dates[L - 1] ? "（" + esc(md(dates[L - 1])) + "）" : "") : "還沒開始上這個單元") + (ov ? "（家長調整的）" : "（照上課日期每天自動算）") +
+      "。<br>" + (qL === nL + 1 ? "第 " + qL + " 堂 Review " : "第 " + qL + " 堂 ") + esc(md(dates[qL - 1] || "")) + " 上完開小考，第 " + qD + " 堂 " + esc(md(dates[qD - 1] || "")) + " 在補習班考 Quiz。上完哪一堂，那一堂的 2 顆心就打開，下一堂上課前做完最好。";
     sb.appendChild(info);
     var btn = function(txt, cls, fn, dis){ var b = document.createElement("button"); b.className = cls; b.style.cssText = "font-size:17px;padding:9px 12px;margin:4px 6px 0 0"; b.textContent = txt; if (dis) b.disabled = true; else b.onclick = fn; return b; };
     // 2026-12-07 家長：跟讀課文檔（Claude 整理的 .txt）在這裡上傳，不用再到英文 App
@@ -986,12 +991,12 @@
     var fi = document.createElement("input"); fi.type = "file"; fi.accept = ".txt,text/plain"; fi.hidden = true;
     var ub = btn(nLes >= nL * 2 ? "📂 重新上傳" : "📂 上傳課文檔（.txt）", "btn2", function(){ if (!par && !askPin()) return; fi.click(); });
     fi.onchange = function(){ var f = fi.files[0]; fi.value = ""; if (!f) return; f.text().then(function(t){ var r = th9Import(t, cur.kid); alert(r.err || "✅ 放進 " + kidName() + " 的跟讀課文：新增 " + r.add + " 份" + (r.upd ? "、更新 " + r.upd + " 份" : "") + (r.same ? "、" + r.same + " 份本來就有" : "") + "。\n打開英文 App 時會自動同步到雲端。"); renderUnit(); }, function(e){ alert("讀不到這個檔案：" + e.message); }); };
-    up.appendChild(ub); up.appendChild(fi); sb.appendChild(up);
+    up.appendChild(ub); up.appendChild(fi); if (!own) sb.appendChild(up);   // Howard 用英文 App 內建的課文，不用上傳
     var f1 = function(x){ return (Math.round((x || 0) * 10) / 10).toFixed(1); };
     HS.forEach(function(H){
       if (H.kind === "w" || H.kind === "q" && H.quiz === 0){
         var t = document.createElement("div"); t.style.cssText = "font-size:19px;font-weight:900;margin:14px 0 2px;color:#7a4b10";
-        t.textContent = H.kind === "q" ? "📄 Lesson " + H.L + " Review" + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "") + "：單元小考" + (dates[H.L] ? "，補習班 " + md(dates[H.L]) + " 考 Quiz" : "") : "📘 Lesson " + H.L + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "");
+        t.textContent = H.kind === "q" ? (qL === nL + 1 ? "📄 Lesson " + H.L + " Review" + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "") + "：單元小考" : "📄 單元小考（Lesson " + H.L + " 上完就開）") + (dates[qD - 1] ? "，補習班 " + md(dates[qD - 1]) + " 考 Quiz" : "") : "📘 Lesson " + H.L + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "");
         sb.appendChild(t);
       }
       var o = stg[H.h] || {}, got = (o.st || 0) >= 4, lock = H.L > L && !par, a = app[H.h] || {}, hwLock = H.kind === "q" && !hw.ok && !par && !lock;
@@ -1000,16 +1005,16 @@
       var heart = got ? (o.c === "y" ? "💛" : "❤️") : "🤍";
       var stars = o.st ? "⭐".repeat(o.st) + '<span style="opacity:.25">' + "⭐".repeat(5 - o.st) + "</span>" + (o.paper ? "（" + o.paper + " 分）" : "") : "";
       var det = "";
-      if (H.kind === "w") det = "✏️ 考寫 " + f1(a.write) + "　🎤 考唸 " + f1(a.say) + "　📖 跟讀 " + f1(a.read) + "　→ 平均 <b>" + f1(a.avg) + "</b> 星" + (a.has ? "" : '<br><span class="muted">' + esc(a.readInfo || "") + "</span>");
+      if (H.kind === "w") det = "✏️ 考寫 " + f1(a.write) + (H.noSay ? "" : "　🎤 考唸 " + f1(a.say)) + "　📖 跟讀 " + f1(a.read) + "　→ 平均 <b>" + f1(a.avg) + "</b> 星" + (a.has ? "" : '<br><span class="muted">' + esc(a.readInfo || "") + "</span>");
       else if (H.kind === "r") det = "📖 跟讀平均 <b>" + f1(a.avg) + "</b> 星" + (a.has ? "" : '<br><span class="muted">' + esc(a.readInfo || "") + "</span>");
       var right = document.createElement("div"); right.style.flex = "1";
-      right.innerHTML = '<div style="font-size:19px;font-weight:800">' + esc(H.name) + '</div><div class="muted" style="font-size:15px">' + esc(H.desc) + '</div>' + (H.kind === "q" && dates[H.L - 1] ? '<div style="font-size:15px;color:#7a4b10">📅 ' + esc(md(dates[H.L - 1])) + " 上完 Review 開放" + (dates[H.L] ? "，" + esc(md(dates[H.L])) + " 補習班考試前做完" : "") + "</div>" : "") + '<div style="font-size:15px;margin-top:3px">' + stars + (stars && det ? "　" : "") + det + "</div>" +
+      right.innerHTML = '<div style="font-size:19px;font-weight:800">' + esc(H.name) + '</div><div class="muted" style="font-size:15px">' + esc(H.desc) + '</div>' + (H.kind === "q" && dates[H.L - 1] ? '<div style="font-size:15px;color:#7a4b10">📅 ' + esc(md(dates[H.L - 1])) + " 上完" + (qL === nL + 1 ? " Review" : "") + " 開放" + (dates[qD - 1] ? "，" + esc(md(dates[qD - 1])) + " 補習班考試前做完" : "") + "</div>" : "") + '<div style="font-size:15px;margin-top:3px">' + stars + (stars && det ? "　" : "") + det + "</div>" +
         (hwLock ? '<div style="color:#c2410c;font-size:15px">📝 ' + (hw.n ? "作業小幫手還有 " + hw.bad + " 題要訂正，訂正到全對才能考小考" : "要先用英文 App 的作業小幫手檢查這個單元的作業，訂正到全對才能考小考") + "</div>" : "");
       var bx = document.createElement("div");
       if (lock) bx.appendChild(btn("🔒 第 " + H.L + " 堂上完才開" + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + "）" : ""), "btn2", null, true));
       else if (H.kind === "w"){
         bx.appendChild(btn("✏️ 考寫", "btn", function(){ if (asgGate()) return; cur.unit = th9Stage(u, H); cur.scope = "all"; var qs = th9Build(); if (!qs.length){ alert("這一堂的題目還沒準備好"); cur.unit = u; return; } startQuiz(qs, false); }));
-        bx.appendChild(btn("🎤 考唸", "btn2", function(){ location.href = kq + (a.vlink || "") + uq; }));
+        if (!H.noSay) bx.appendChild(btn("🎤 考唸", "btn2", function(){ location.href = kq + (a.vlink || "") + uq; }));
         bx.appendChild(btn("📖 跟讀", "btn2", function(){ location.href = kq + (a.link || "") + uq; }));
       } else if (H.kind === "r") bx.appendChild(btn(got ? "📖 再練" : "📖 去跟讀", "btn2", function(){ location.href = kq + (a.link || "") + uq; }));
       else if (hwLock) bx.appendChild(btn("📝 去檢查作業", "btn2", function(){ location.href = kq + "#hw" + uq; }));
@@ -1022,10 +1027,10 @@
     pb.textContent = "👨‍👩‍👧 家長：調整補習班上到第幾堂";
     pb.onclick = function(){
       if (!par && !askPin()) return;
-      var v = prompt("補習班 " + u.th9.title + " 上到第幾堂？（1～" + (nL + 2) + "，空白＝照日期自動算）", (store.get("th9Lesson", {})[u.id] || {}).n || "");
+      var v = prompt("補習班 " + u.th9.title + " 上到第幾堂？（1～" + qD + "，空白＝照日期自動算）", (store.get("th9Lesson", {})[u.id] || {}).n || "");
       if (v === null) return;
       var all = store.get("th9Lesson", {}), n = Math.floor(+v);
-      if (n >= 1 && n <= nL + 2) all[u.id] = {n: n, d: today()}; else delete all[u.id];
+      if (n >= 1 && n <= qD) all[u.id] = {n: n, d: today()}; else delete all[u.id];
       store.set("th9Lesson", all); renderUnit();
     };
     sb.appendChild(pb);
@@ -2065,7 +2070,8 @@
   // ── 💡 提示（2026-11-28）：不扣分。選擇題刪掉一個錯的選項；填充題說字數、遮住答案的解說；造句給詞義和句子開頭；計算題給解題方向 ──
   function maskAns(txt, q){ var s = String(txt || ""); (q.acc || []).concat(q.word ? [q.word] : []).forEach(function(a){ if (a) s = s.split(a).join(Array(String(a).length + 1).join("○")); }); return s; }
   function hintOf(q){
-    if (q.spellPOS){ var hq = Object.assign({}, q, {acc: [q.spellPOS.phrase[1] || q.spellPOS.phrase[0]], spellPOS: null}); return hintOf(hq) + (q.spellPOS.pos ? "<br>格式：片語 (詞性)" + (q.spellPOS.past ? "(過去式)" : "") + "，例如 put on a play (v.)(put)" : ""); }
+    if (q.noHint) return "";   // 發音聽寫不給字母提示
+    if (q.spellPOS){ var hq = Object.assign({}, q, {acc: [q.spellPOS.phrase[1] || q.spellPOS.phrase[0]], spellPOS: null}); return hintOf(hq) + (q.spellPOS.pos ? "<br>格式：" + (q.spellPOS.ex || "片語 (詞性)" + (q.spellPOS.past ? "(過去式)" : "") + "，例如 put on a play (v.)(put)") : ""); }
     if (q.type === "fill" && /^[\x00-\x7F]+$/.test(String(q.acc[0])) && /[A-Za-z]/.test(String(q.acc[0]))){   // 英文填空：露出一半左右的字母（2026-12-06 家長：提示多幾個字母）
       var A = String(q.acc[0]).replace(/\s*\((someone|something)\)\s*/g, " ").trim(), k0 = 0, nL = A.replace(/[^A-Za-z]/g, "").length;
       var shown = A.split("").map(function(c, i){ if (!/[A-Za-z]/.test(c)) return c === " " ? "　" : c; var first = i === 0 || !/[A-Za-z]/.test(A.charAt(i - 1)); k0++; return first || k0 % 2 === 1 ? c : "_"; }).join(" ");
@@ -2191,7 +2197,7 @@
       "給分：1＝有用到這個詞、詞義和用法正確、句子通順完整、意思合理、沒有錯字；0.5＝有用到但不太通順、太短、或有 1～2 個錯字；0＝沒用到這個詞（照筆跡看，寫錯字的詞不算有用到）、詞義用錯、句子不合理或看不出來。不要因為句子簡單就扣分。\n" + JS + ",\"better\":\"不是滿分時，給一個改好的句子\"}";
     else p = "你是台灣國小" + g + "年級的" + ((cur.unit && cur.unit.subjName) || "國語") + "老師，在批改填充題。題目：" + q.q + "\n可以接受的答案：「" + acc.join("」或「") + "」" + (en ? "（英文，大小寫不拘）" : "（繁體字）") + "。\n" + READ +
       "給分：1＝和可以接受的答案之一完全一樣" + (en ? "（拼字完全正確）" : "（每個字都寫對，錯字、別字、同音字、簡體字、用注音代替都算錯）") + "；0.5＝答案有兩個字以上，一半以上寫對；0＝其他。\n" + JS + "}";
-    if (q.spellPOS) p = "你是台灣補習班的英語老師。學生看中文「" + q.q.split("\n")[0].replace(/^Write it in English：/, "") + "」，要寫出英文片語，後面用括號寫詞性和動詞過去式，例如 put on a play (v.)(put)。\n" + READ + "請把學生寫的內容（包括括號和裡面的字）一字不漏照抄在 seen。\n只回傳 JSON：{\"seen\":\"學生寫的內容\",\"sc\":0,\"comment\":\"\"}";
+    if (q.spellPOS) p = "你是台灣補習班的英語老師。學生看中文「" + q.q.split("\n")[0].replace(/^Write it in English：/, "") + "」，要寫出英文片語，後面用括號寫詞性和動詞過去式（格式：" + (q.spellPOS.ex || "例如 put on a play (v.)(put)") + "）。\n" + READ + "請把學生寫的內容（包括括號和裡面的字）一字不漏照抄在 seen。\n只回傳 JSON：{\"seen\":\"學生寫的內容\",\"sc\":0,\"comment\":\"\"}";
     var norm = function(x){ return en ? String(x || "").toLowerCase().replace(/[^a-z]/g, "") : normTxt(x); };
     return callGemini([{inlineData:{mimeType:"image/jpeg", data: img}}, {text: p}], {think: "low", temp: 0.1, timeout: 40000}).then(function(j){
       if (q.spellPOS){ var sp0 = String(j.seen || "").slice(0, 120), g0 = th9Spell(q, sp0); return {sc: g0.sc, seen: sp0, comment: g0.comment.replace(/<br>/g, "　"), better: g0.sc < 1 ? q.ans : ""}; }
