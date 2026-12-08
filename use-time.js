@@ -207,7 +207,7 @@
   }
   function loadHwCheck(cb){
     if (window.HWCheck) return cb();
-    var sc = document.createElement("script"); sc.src = "hw-check.js?v=1"; sc.onload = cb;
+    var sc = document.createElement("script"); sc.src = "hw-check.js?v=2"; sc.onload = cb;
     sc.onerror = function(){ var n = document.getElementById("useTimeNote"); if (n) n.textContent = "拍照功能載入失敗，請檢查網路"; };
     document.head.appendChild(sc);
   }

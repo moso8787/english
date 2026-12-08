@@ -1411,6 +1411,9 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     <div class="row"><label>麥克風診斷</label><span class="muted" id="micDiag" style="flex:1;min-width:0">按一次麥克風後，這裡會顯示每個步驟花了多久</span></div>
     <div class="row"><label for="gkey">Gemini 金鑰</label><input type="password" id="gkey" placeholder="貼上 API 金鑰，就能取得 AI 發音說明和回答建議" autocomplete="off"><button class="b" id="gtest">測試</button></div>
     <div class="row"><label for="gkey2">備用 Gemini 金鑰</label><input type="password" id="gkey2" placeholder="（選填）另一個 Google 帳號的金鑰：第一組額度用完或塞車時自動換用" autocomplete="off"><button class="b" id="gtest2">測試</button></div>
+    <div class="row"><label for="groqKey">Groq 金鑰</label><input type="password" id="groqKey" placeholder="（免費）console.groq.com 的金鑰：英文對話、口說教練會先用它，回得很快" autocomplete="off"><button class="b" id="groqTest">測試</button></div>
+    <div class="row"><label for="dsKey">DeepSeek 金鑰</label><input type="password" id="dsKey" placeholder="（付費，很便宜）platform.deepseek.com 的金鑰：其他 AI 老師都在忙時的最後備胎" autocomplete="off"><button class="b" id="dsTest">測試</button></div>
+    <div class="row"><label>AI 老師排班</label><span class="muted" id="aiRouteInfo" style="flex:1;min-width:0;font-size:13px"></span><button class="b" id="aiCoolReset">全部老師回來上班</button></div>
     <div class="row" id="gPrefRow"><label>優先用備用金鑰的人</label><span id="gPref"></span><span class="muted" style="font-size:12px;flex-basis:100%">勾起來的小朋友會先用「備用金鑰」，其他人先用第一組；用完或塞車時兩組會互相支援。這樣大家的額度比較不會互搶。</span></div>
     <div class="row"><label for="gmodel">AI 模型</label>
       <select id="gmodel">
@@ -1443,6 +1446,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
 </div>
 
 <script src="ai-bot.js"></script>
+<script src="ai-router.js?v=1"></script>
 <script src="use-time.js"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
@@ -1467,7 +1471,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/8 第 80 版";
+  const APP_VER = "12/9 第 81 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -1486,7 +1490,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     try{
       const o = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
       if (o && o.app === "kousuo" && confirm("要用這組設定嗎？\n（Gemini 金鑰、Azure 金鑰、機器人網址和連線密碼會存到這台）")){
-        ["gkey", "gkey2", "azKey", "azRegion", "ptCloudUrl", "ptCloudKey"].forEach(k => { if (o[k]) store.set(k, o[k]); });
+        ["gkey", "gkey2", "azKey", "azRegion", "ptCloudUrl", "ptCloudKey", "groqKey", "dsKey"].forEach(k => { if (o[k]) store.set(k, o[k]); });
         if (o.ptPin) store.set("ptPin", o.ptPin);
         store.set("setupJustDone", Date.now());
       }
@@ -1510,6 +1514,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
   $("pause").value = store.get("pause", 1.5);
   $("lang").value = store.get("lang", "en-US");
   $("gkey").value = store.get("gkey", ""); $("gkey2").value = store.get("gkey2", "");
+  $("groqKey").value = store.get("groqKey", ""); $("dsKey").value = store.get("dsKey", "");
   $("gmodel").value = store.get("gmodel", "gemini-3.6-flash");
   ["auto","rec","beep","aiAuto"].forEach(k => $(k).checked = store.get(k, true));
   $("sendMode").value = store.get("sendMode", store.get("autoSend", true) === false ? "manual" : "confirm");
@@ -1810,15 +1815,16 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     const g2 = $("gkey2").value.trim(); if ((g2 || byUser === "gkey2") && g2 !== store.get("gkey2", "")) store.set("gkey2", g2);
     if ((a || byUser === "azKey") && a !== store.get("azKey", "")) store.set("azKey", a);
     if (r && r !== store.get("azRegion", "")) store.set("azRegion", r);
+    ["groqKey", "dsKey"].forEach(id => { const v = $(id).value.trim(); if ((v || byUser === id) && v !== store.get(id, "")) store.set(id, v); });
   }
   // 輸入框被瀏覽器清空時，把存好的金鑰填回去
   function restoreKeyFields(){
-    [["gkey", ""], ["gkey2", ""], ["azKey", ""], ["azRegion", "eastasia"]].forEach(([id, d]) => {
+    [["gkey", ""], ["gkey2", ""], ["azKey", ""], ["azRegion", "eastasia"], ["groqKey", ""], ["dsKey", ""]].forEach(([id, d]) => {
       const v = store.get(id, d); if (!$(id).value.trim() && v) $(id).value = v;
     });
     try{ bkInfo(); }catch(_){}
   }
-  ["gkey","gkey2","azKey","azRegion"].forEach(id => { $(id).addEventListener("input", () => { flushKeys(id); try{ bkInfo(); }catch(_){} }); $(id).addEventListener("blur", () => flushKeys()); });
+  ["gkey","gkey2","azKey","azRegion","groqKey","dsKey"].forEach(id => { $(id).addEventListener("input", () => { flushKeys(id); try{ bkInfo(); }catch(_){} }); $(id).addEventListener("blur", () => flushKeys()); });
   $("gkey").addEventListener("change", () => refreshModels(true));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushKeys(); else restoreKeyFields(); });
   window.addEventListener("pagehide", () => flushKeys());
@@ -2617,7 +2623,21 @@ ${c.context || ""}
       if (backup) hedgeT = setTimeout(() => { if (!st.claimed && !st.done && !st.started.includes(backup)) start(backup); }, wait);
     });
   }
+  // 2026-12-09：AI 老師排班（ai-router.js）。文字先請 Groq（快、免費），看圖先請 Gemini，DeepSeek 最後備胎；
+  // 錄音（audio）只有 Gemini 聽得懂，直接用 Gemini。測試 Gemini 金鑰時（gKeyOnly）也只用 Gemini。
   async function gemini(prompt, onText, onModel){
+    if (gKeyOnly || !window.AIRouter) return geminiCore(prompt, onText, onModel);
+    const parts = typeof prompt === "string" ? [] : (prompt.parts || []);
+    if (parts.some(p => p.inlineData && !/^image\//.test(p.inlineData.mimeType || ""))) return geminiCore(prompt, onText, onModel);
+    const images = parts.filter(p => p.inlineData).map(p => p.inlineData.data);
+    const text = typeof prompt === "string" ? prompt : prompt.text;
+    const hasG = !!($("gkey").value.trim() || $("gkey2").value.trim());
+    return AIRouter.run({kind: images.length ? "vision" : "fast", text, images, temp: 0.6,
+      onText: onText ? (t => { try{ onText(t); }catch(_){} }) : null,
+      gemini: hasG ? (isLive => geminiCore(prompt, onText ? (t => { if (isLive()) onText(t); }) : null, onModel)) : null});
+  }
+  function aiCancel(){ try{ userAbort && userAbort(); }catch(_){} try{ window.AIRouter && AIRouter.cancelAll(); }catch(_){} }
+  async function geminiCore(prompt, onText, onModel){
     const fmt = "\n\n（格式提醒：JSON 字串內容裡不要使用英文雙引號，需要引用英文時用「」括起來）";
     if (typeof prompt === "string") prompt += fmt; else prompt = {...prompt, text: prompt.text + fmt};
     let keys = [$("gkey").value.trim(), $("gkey2").value.trim()].filter((k, i, a) => k && a.indexOf(k) === i);
@@ -2834,6 +2854,25 @@ ${c.context || ""}
   var gKeyOnly = null; // 測試時只用指定的那一把
   $("gtest").onclick = () => gKeyTest("gkey", "Gemini 金鑰");
   $("gtest2").onclick = () => gKeyTest("gkey2", "備用 Gemini 金鑰");
+  // Groq／DeepSeek 金鑰測試＋AI 老師排班狀態（ai-router.js）
+  async function oKeyTest(prov, id, label){
+    const k = $(id).value.trim(); store.set(id, k);
+    if (!k){ $("gHelp").textContent = "❌ 請先貼上" + label; return; }
+    $("gHelp").textContent = label + "測試中…";
+    try{ await AIRouter.test(prov, k); $("gHelp").textContent = "✅ " + label + "可以用！"; }
+    catch(e){ $("gHelp").textContent = "❌ " + label + "：" + e.message + (/401|invalid/i.test(e.message) ? "（金鑰貼錯了）" : /402|balance|Insufficient/i.test(e.message) ? "（DeepSeek 要先儲值）" : /Failed to fetch|Load failed|連不上/.test(e.message) ? "（連不上，可能是網路或對方擋瀏覽器）" : ""); }
+    aiRouteShow();
+  }
+  $("groqTest").onclick = () => oKeyTest("groq", "groqKey", "Groq 金鑰");
+  $("dsTest").onclick = () => oKeyTest("ds", "dsKey", "DeepSeek 金鑰");
+  function aiRouteShow(){
+    const box = $("aiRouteInfo"); if (!box || !window.AIRouter) return;
+    const st = AIRouter.status();
+    box.textContent = "對話、口說：⚡Groq → ♊Gemini → 🐋DeepSeek；看圖：♊Gemini → 🐼Groq 千問 → 🐋DeepSeek。AI 想太久時畫面下方會出現「🔄 換代課老師」。" +
+      (st.today.length ? "　今天：" + st.today.join("、") + "。" : "") + (st.resting.length ? "　休息中：" + st.resting.join("；") : "");
+  }
+  aiRouteShow(); setInterval(aiRouteShow, 30000);
+  $("aiCoolReset").onclick = () => { AIRouter.resetCool(); aiRouteShow(); $("gHelp").textContent = "✅ 所有 AI 老師都回來上班了（下次會重新試每一位）"; };
   function gPrefRender(){
     const box = $("gPref"); if (!box) return; box.innerHTML = "";
     const pref = store.get("gKeyPref", {});
@@ -4110,7 +4149,7 @@ ${historyText()}
     chatBusy = true;
     const loading = el("div","msg ai"); const ld = el("div","loading");
     const ltxt = el("span",null,"對方正在想…"); const cancel = el("button","s","取消");
-    cancel.onclick = () => { userAbort && userAbort(); };
+    cancel.onclick = () => aiCancel();
     ld.append(thinkDot(), ltxt, cancel);
     loading.appendChild(ld); $("chatLog").appendChild(loading); scrollChat();
     const t0 = Date.now(); let curModel = "";
@@ -4654,7 +4693,7 @@ ${chat.hints.map(h => "- " + h.en).join("\n") || "（沒有）"}
   function continueTurn(said){
     if (!chat || chat.finished || listening || chat.lastSaid !== said) return;
     said.cancelled = true;
-    if (userAbort) userAbort();
+    aiCancel();
     stopAll();
     let n = said.node; while (n){ const nx = n.nextSibling; n.remove(); n = nx; }
     chat.turns.length = said.turnIndex; chat.stats.length = said.statIndex;
@@ -9082,7 +9121,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const box = $("setupQRBox");
     if (!box.hidden){ box.hidden = true; box.innerHTML = ""; return; }
     try{ flushKeys(); }catch(_){}
-    const o = {app: "kousuo", gkey: store.get("gkey2", "") || store.get("gkey", ""), gkey2: store.get("gkey2", "") ? store.get("gkey", "") : "", azKey: store.get("azKey", ""), azRegion: store.get("azRegion", ""), ptCloudUrl: ptCloud.url, ptCloudKey: ptCloud.key, ptPin: store.get("ptPin", "")};
+    const o = {app: "kousuo", gkey: store.get("gkey2", "") || store.get("gkey", ""), gkey2: store.get("gkey2", "") ? store.get("gkey", "") : "", azKey: store.get("azKey", ""), azRegion: store.get("azRegion", ""), ptCloudUrl: ptCloud.url, ptCloudKey: ptCloud.key, ptPin: store.get("ptPin", ""), groqKey: store.get("groqKey", ""), dsKey: store.get("dsKey", "")};
     const code = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(o)))));
     const url = location.origin.startsWith("http") ? location.origin + location.pathname : "https://moso8787.github.io/english/";
     const link = url + "#setup=" + code;
@@ -9106,7 +9145,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
   // ════════════════ 💾 備份與還原 ════════════════
   // 請瀏覽器盡量不要自動清掉這個網站的資料
   try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(ok => { window.__persist = ok; bkInfo(); }); }catch(_){}
-  const BK_SECRET = ["gkey", "azKey"];
+  const BK_SECRET = ["gkey", "gkey2", "azKey", "groqKey", "dsKey"];
   function bkInfo(){
     const box = $("bkInfo"); if (!box) return;
     let ls = []; try{ ls = lessons; }catch(_){}
@@ -9122,7 +9161,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const keyState = (id, label) => { const f = $(id).value.trim(), st = store.get(id, ""); return label + (st ? " ✅ 已存" : f ? " ⚠️ 有填但沒存到" : " 未設定"); };
     [["🔖 版本", APP_VER],
      ["🧪 存資料測試", health],
-     ["🔑 金鑰", keyState("gkey", "Gemini") + "・" + keyState("azKey", "Azure")],
+     ["🔑 金鑰", keyState("gkey", "Gemini") + "・" + keyState("azKey", "Azure") + "・" + keyState("groqKey", "Groq") + "・" + keyState("dsKey", "DeepSeek")],
      ["🌐 目前網址", location.host || "（本機檔案）"],
      ["📱 打開方式", inApp ? "主畫面圖示（跟瀏覽器裡的資料是分開的）" : "瀏覽器分頁（跟主畫面圖示的資料是分開的）"],
      ["📚 這裡的資料", ls.length + " 課・" + log.length + " 筆跟讀紀錄・" + ((readers || []).length) + " 個人・約 " + Math.max(1, Math.round(size / 1024)) + " KB"],

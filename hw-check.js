@@ -83,7 +83,14 @@
   }
 
   // ── Gemini ──
+  // 2026-12-09：走 AI 老師排班（ai-router.js，use-time.js 會先載入）：Gemini → DeepSeek（看圖）→ Groq 千問
   function ai(prompt, img){
+    if (!window.AIRouter) return aiCore(prompt, img);
+    var hasG = !!(String(get("gkey", "") || "").trim() || String(get("gkey2", "") || "").trim());
+    return AIRouter.run({kind: "visionThink", text: prompt, images: [img.split(",")[1]], temp: 0.2, think: "high", limitMs: 130000,
+      gemini: hasG ? function(){ return aiCore(prompt, img); } : null}).then(function(j){ if (j && !j._model) try{ j._model = j.__teacher || ""; }catch(_){} return j; });
+  }
+  function aiCore(prompt, img){
     var keys = [get("gkey", ""), get("gkey2", "")].map(function(k){ return String(k || "").trim(); }).filter(function(k, i, a){ return k && a.indexOf(k) === i; });
     if (!keys.length) return Promise.reject(new Error("這台還沒有 Gemini 金鑰，請爸媽在英文 App 設定"));
     var bad = get("hwBadModels", {}), month = dk().slice(0, 7);

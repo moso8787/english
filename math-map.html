@@ -195,6 +195,7 @@ small{display:block;color:rgba(255,255,255,.8);font-weight:500;font-size:15px;ma
 </main>
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
+<script src="ai-router.js?v=1"></script>
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
@@ -1099,7 +1100,13 @@ function weekData(){
   return {wk: wk, from: ws, to: we, kid: kid.name, grade: kidGrade(), 本週做測驗總時間: qt && qt.week > 0 ? fmtMin(qt.week) : null, 科目: out};
 }
 // 呼叫 Gemini（金鑰用英文 App 存好的）
-function mapGemini(prompt){
+function mapGemini(prompt){   // 2026-12-09：本週檢討走 AI 老師排班（Gemini → DeepSeek → Groq 千問）
+  if (!window.AIRouter) return mapGeminiCore(prompt);
+  var hasG = !!(String(store.get("gkey", "") || "").trim() || String(store.get("gkey2", "") || "").trim());
+  return AIRouter.run({kind: "chinese", text: prompt, temp: 0.6, think: "medium", gemini: hasG ? function(){ return mapGeminiCore(prompt); } : null})
+    .catch(function(e){ throw new Error(/nokey/.test(e.message) ? "nokey" : e.message); });
+}
+function mapGeminiCore(prompt){
   var keys = [store.get("gkey", ""), store.get("gkey2", "")].map(function(x){ return String(x || "").trim(); }).filter(function(x, i, a){ return x && a.indexOf(x) === i; });
   if (!keys.length) return Promise.reject(new Error("nokey"));
   var ms = [store.get("subGoodModel", ""), store.get("gmodel", ""), "gemini-3.6-flash", "gemini-3.5-flash", "gemini-2.5-flash"].filter(function(m, i, a){ return m && a.indexOf(m) === i; });

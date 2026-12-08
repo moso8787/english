@@ -367,6 +367,7 @@
 
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
+<script src="ai-router.js?v=1"></script>
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
@@ -3715,8 +3716,22 @@
     var l = [good].concat(MODELS).filter(function(m, i, a){ return m && a.indexOf(m) === i && !(bad[m] && bad[m].slice(0, 7) === month); });
     return l.length ? l : MODELS;
   }
-  // parts：文字或 [{text}, {inlineData}]；opt：{think:"low"|"medium", temp, timeout}
+  // parts：文字或 [{text}, {inlineData}]；opt：{think:"low"|"medium", temp, timeout, kind}
+  // 2026-12-09：改走 AI 老師排班（ai-router.js）：講解先請 Groq 千問老師，看圖、出題先請 Gemini，DeepSeek 最後備胎。
   function callGemini(parts, opt){
+    opt = opt || {};
+    if (!window.AIRouter) return callGeminiCore(parts, opt);
+    var ps = typeof parts === "string" ? [{text: parts}] : parts;
+    var images = ps.filter(function(p){ return p.inlineData; }).map(function(p){ return p.inlineData.data; });
+    var text = ps.filter(function(p){ return p.text; }).map(function(p){ return p.text; }).join("\n");
+    var deep = opt.think === "medium" || opt.think === "high", subj = (cur && cur.unit && cur.unit.subject) || "";
+    var kind = opt.kind || (images.length ? (deep || subj === "chi" || subj === "math" ? "visionThink" : "vision")
+                                          : (deep || (opt.timeout || 0) >= 60000 ? "think" : subj === "chi" ? "chinese" : "teach"));
+    var hasG = !!(String(store.get("gkey", "") || "").trim() || String(store.get("gkey2", "") || "").trim());
+    return AIRouter.run({kind: kind, text: text, images: images, temp: opt.temp, think: opt.think,
+      gemini: hasG ? function(){ return callGeminiCore(parts, opt); } : null});
+  }
+  function callGeminiCore(parts, opt){
     opt = opt || {};
     if (typeof parts === "string") parts = [{text: parts}];
     var keys = [store.get("gkey", ""), store.get("gkey2", "")].map(function(k){ return String(k || "").trim(); }).filter(function(k, i, a){ return k && a.indexOf(k) === i; });
