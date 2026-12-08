@@ -138,6 +138,229 @@ window.TH9 = {
         {tag: "Now", sit: "你想請攝影師再幫大家拍一張團體照，要有禮貌地問。", q: "What can you say to the photographer?", use: "Could you", L: 1, ans: "Could you take another group photo, please?"},
         {tag: "Now", sit: "音樂會的票 500 元，電影票 200 元。", q: "Which ticket is more expensive?（用 a lot ＋ 比較級）", use: "a lot", L: 1, ans: "The concert ticket is a lot more expensive than the movie ticket."}
       ]
+    },
+    // ════════ Unit 2 Behavior（2026-12-08 家長：先做 Unit 2、3）════════
+    //   跟讀用 Claude 自己寫的練習句（文法句型、對話重點、故事讀本 Ch.2 重點重述、短文重點重述），放在英文 App 的 BOOK_SEED.yuna，家長不用上傳。
+    //   上課日期是預估（1/1 元旦先當放假），照聯絡簿再改。Spelling Words 照課本 p.64 拼字表每 6 個一堂（跟英文 App u2-voc 同順序）。
+    {
+      no: 2, key: "u2", title: "Unit 2 Behavior", pages: "p.12–19",
+      lessons: ["2026-12-18", "2026-12-23", "2026-12-25", "2026-12-30", "2027-01-06", "2027-01-08"],
+      plan: [
+        {L: 1, w: "p.14 文法句型（stop／進行式）＋p.16 對話重點", wb: ["u2-L1-w"], r: "故事讀本 Ch.2 pp.20–25 重點重述", rb: ["u2-L1-story"]},
+        {L: 2, w: "p.15 文法句型（had been／remember・forget／turn）", wb: ["u2-L2-w"], r: "故事讀本 pp.26–29 重點重述", rb: ["u2-L2-story"]},
+        {L: 3, w: "故事讀本 pp.30–31 重點重述", wb: ["u2-L3-w"], r: "故事讀本 pp.31–32 重點重述", rb: ["u2-L3-story"]},
+        {L: 4, w: "p.18 短文 Bullying 重點重述", wb: ["u2-L4-w"], r: "p.18 短文 The Golden Rule 重點重述", rb: ["u2-L4-r"]}
+      ],
+      words: [
+        ["beat (someone) up", "痛打（某人）", "v.", "beat", 1],
+        ["behave well", "表現良好", "v.", "behaved", 1],
+        ["blame", "責備", "v.", "blamed", 1],
+        ["impolite", "無禮的", "adj.", "", 1],
+        ["now and then", "有時", "adv.", "", 1],
+        ["warn", "警告", "v.", "warned", 1],
+        ["Drive (someone) crazy.", "逼瘋（某人）。", "idiom", "", 2],
+        ["get along with others", "與他人相處和睦", "v.", "got", 2],
+        ["listen to both sides of the story", "聽取兩方對此事的說法", "v.", "listened", 2],
+        ["on purpose", "故意", "adv.", "", 2],
+        ["tell on", "告發", "v.", "told", 2],
+        ["threaten to hurt", "威脅要傷害", "v.", "threatened", 2],
+        ["Bite off more than you can chew.", "自不量力。", "idiom", "", 3],
+        ["care about", "對…關心", "v.", "cared", 3],
+        ["exhausted", "精疲力竭的", "adj.", "", 3],
+        ["think twice", "三思", "v.", "thought", 3],
+        ["treat others politely", "待人有禮", "v.", "treated", 3],
+        ["trip", "絆倒", "v.", "tripped", 3],
+        ["by accident", "偶然地；不小心", "adv.", "", 4],
+        ["catch up to", "追上；趕上", "v.", "caught", 4],
+        ["get in trouble", "惹上麻煩", "v.", "got", 4],
+        ["get revenge (on)", "向…報復", "v.", "got", 4],
+        ["Shut up!", "閉嘴！", "idiom", "", 4],
+        ["successful", "成功的", "adj.", "", 4]
+      ],
+      syn: [
+        ["treat others politely", "treat others kindly"], ["exhausted", "really tired"], ["impolite", "rude"], ["now and then", "sometimes"],
+        ["beat (someone) up", "hit someone many times"], ["Drive (someone) crazy.", "Really annoy someone."], ["Bite off more than you can chew.", "Try to do something that is too hard for you."],
+        ["by accident", "not on purpose"]
+      ],
+      gram: [
+        // 1. Stop：stop (someone) from Ving／stop to V／stop Ving（p.14）
+        ["m", "stop", "The lifeguard stopped Jimmy ___ into the pool.", ["from jumping", "to jump", "jump", "jumped"], 0, "stop (someone) from Ving＝阻止某人做…"],
+        ["m", "stop", "Alice was walking. Then she stopped ___ her shoe. (她停下來去綁鞋帶)", ["to tie", "tying", "from tying", "tie"], 0, "stop to V＝停下來，去做另一件事。"],
+        ["m", "stop", "Chuck was exhausted, so he stopped ___. (他不游了)", ["swimming", "to swim", "swim", "from swim"], 0, "stop Ving＝停止正在做的事。"],
+        ["t", "stop", "\"Tim stopped to eat.\" means Tim didn't eat anymore.", false, "stop to eat＝停下來去吃東西；stop eating 才是不吃了。"],
+        ["o", "stop", "Put the words in order.", ["The", "teacher", "stopped", "him", "from", "fighting."], "stop (someone) from Ving。"],
+        // 2. 進行式：現在進行、現在完成進行（since／for）、過去進行（when／while）（p.14）
+        ["m", "cont", "Becky ___ since 9:00. (她從九點一直在讀書)", ["has been reading", "is reading", "was reading", "reads"], 0, "現在完成進行式 have/has been ＋ Ving；since＋時間點。"],
+        ["m", "cont", "Paul has been playing chess ___ two hours.", ["for", "since", "at", "in"], 0, "for＋一段時間；since＋時間點。"],
+        ["m", "cont", "I was eating dinner ___ the phone rang.", ["when", "while", "since", "for"], 0, "(was/were Ving) when (過去式)：正在…的時候，…發生了。"],
+        ["m", "cont", "___ Mom was cooking, Dad was washing the car.", ["While", "Since", "For", "Until"], 0, "While ＋ 過去進行式：在…的時候。"],
+        ["f", "cont", "The kids were ______ when it started to rain.（swim）", ["swimming"], "過去進行式 were ＋ Ving；swim 要重複 m：swimming。"],
+        // 3. 過去完成進行式 had been Ving（p.15）
+        ["m", "pp", "Dad ___ for two hours when Mom woke him up.", ["had been sleeping", "has been sleeping", "is sleeping", "sleeps"], 0, "過去某個時間點之前一直在做：had been ＋ Ving。"],
+        ["f", "pp", "We had been ______ for an hour when the bus finally came.（wait）", ["waiting"], "had been ＋ Ving：waiting。"],
+        // 4. Remember／Forget（p.15）
+        ["m", "rf", "Don't forget ___ the door when you leave.", ["to lock", "locking", "lock", "locked"], 0, "forget to V＝忘了要去做。"],
+        ["m", "rf", "I remember ___ this movie last year. (我記得看過)", ["watching", "to watch", "watch", "watched"], 0, "remember Ving＝記得做過。"],
+        ["m", "rf", "Remember ___ your homework tonight!", ["to do", "doing", "do", "did"], 0, "remember to V＝記得要去做。"],
+        ["m", "rf", "Do you remember ___ a knot?", ["how to tie", "how tying", "tying how", "to how tie"], 0, "remember how to V＝記得怎麼做。"],
+        ["t", "rf", "\"I forgot calling Grandma.\" means I didn't call Grandma.", false, "沒打電話要說 I forgot to call Grandma.；forget Ving 是忘記自己做過。"],
+        ["o", "rf", "Put the words in order.", ["Remember", "to", "treat", "others", "politely."], "remember to V。"],
+        // 5. turn 片語動詞（p.15）
+        ["m", "turn", "It's dark. Please ___ the light.", ["turn on", "turn off", "turn over", "turn around"], 0, "turn on＝打開（燈、電器）。"],
+        ["m", "turn", "The music is too loud. Can you ___?", ["turn it down", "turn it up", "turn it into", "turn it on"], 0, "turn down＝調小聲；turn up＝調大聲。"],
+        ["m", "turn", "Someone called my name, so I ___.", ["turned around", "turned off", "turned down", "turned on"], 0, "turn around＝轉身。"],
+        ["m", "turn", "The magician turned the rabbit ___ a bird.", ["into", "on", "up", "off"], 0, "turn A into B＝把 A 變成 B。"]
+      ],
+      gramLesson: {stop: 1, cont: 1, pp: 2, rf: 2, turn: 2},
+      readLesson: 4,
+      gramName: {stop: "Stop：from Ving／to V／Ving", cont: "進行式：has been／was Ving", pp: "過去完成進行式 had been Ving", rf: "Remember／Forget＋Ving／to V", turn: "turn 片語動詞"},
+      // 閱讀短文（自己寫的，主題跟課本一樣：霸凌、黃金律、學校給家長的信）
+      read: [
+        {p: "Bullying means hurting or scaring another person again and again. Bullies may hit, push, or say mean things. Bullying can happen at school, at the park, or even on the Internet. If someone bullies you, tell a teacher or your parents right away.",
+         qs: [["m", "Where can bullying happen?", ["at school, at the park, or on the Internet", "only at home", "only on the bus", "only at the hospital"], 0, "Bullying can happen at school, at the park, or even on the Internet."],
+              ["m", "What should you do if someone bullies you?", ["tell a teacher or your parents right away", "get revenge", "keep it a secret", "beat him up"], 0, "Tell a teacher or your parents right away."],
+              ["t", "Bullying only means hitting people.", false, "Bullies may hit, push, or say mean things.（說難聽的話也是霸凌）"]]},
+        {p: "The Golden Rule is a very old idea: treat others the way you want to be treated. If you want people to be kind to you, be kind to them. If you don't like being laughed at, don't laugh at others. When everyone follows this rule, it is easier to get along with others.",
+         qs: [["m", "What does the Golden Rule say?", ["Treat others the way you want to be treated.", "Always win the game.", "Never talk to strangers.", "Get revenge on bullies."], 0, "treat others the way you want to be treated"],
+              ["m", "If you don't like being laughed at, what should you do?", ["Don't laugh at others.", "Laugh louder.", "Tell on everyone.", "Shut up."], 0, "If you don't like being laughed at, don't laugh at others."],
+              ["t", "The Golden Rule is a new idea.", false, "It is a very old idea."]]},
+        {p: "Dear Parents, On Sports Day, a student threatened to hurt a classmate. The classmate tripped her by accident, but she thought he did it on purpose. The teacher listened to both sides of the story. This is her first warning. Students who get three warnings will get in big trouble. — Principal Smith",
+         qs: [["m", "Why was the student angry?", ["She thought the classmate tripped her on purpose.", "She lost the race.", "She forgot her shoes.", "Her teacher blamed her."], 0, "she thought he did it on purpose"],
+              ["m", "How many warnings has the student got?", ["one", "two", "three", "none"], 0, "This is her first warning."],
+              ["t", "The teacher only listened to the student who was angry.", false, "The teacher listened to both sides of the story."]]}
+      ],
+      // 故事讀本 The Bully's Revenge Ch.2 的理解題（自己出的）：[m|t, 題目, 選項|對錯, 答案, 解說, 第幾堂]
+      story: [
+        ["m", "Why did Wally turn around when he saw the bully?", ["He didn't want any trouble.", "He forgot his money.", "He wanted to go home.", "He saw Becky."], 0, "Wally 看到惡霸，不想惹麻煩，所以轉身走另一個方向。", 1],
+        ["t", "When the bullies left, they pushed Wally by accident.", false, "他們是故意（on purpose）推 Wally 的。", 1],
+        ["m", "How did the puppet show for the parents go?", ["It was very successful.", "Nobody came.", "It was a lousy show.", "It rained."], 0, "表演很成功，父母很感動，孩子們很自豪。", 1],
+        ["m", "Where was Wally when the bully came on the first day of school?", ["at his locker", "in the restroom", "at the store", "at the hospital"], 0, "Wally 在置物櫃拿數學課本。", 2],
+        ["t", "The bullies cared about being late for class.", false, "惡霸說他們不在乎遲到。", 2],
+        ["m", "Who told the boys to go to class?", ["a teacher", "the principal", "Pam", "Wally's mom"], 0, "一位老師從教室出來，叫他們進教室上課。", 2],
+        ["m", "What did the bullies do now and then?", ["tried to trip Wally", "gave Wally presents", "helped Wally with homework", "made puppets"], 0, "他們有時想絆倒 Wally、打掉他的書、推他。", 3],
+        ["m", "What did Pam want Wally to do?", ["tell on the bully", "fight the bully", "change schools", "stop talking to her"], 0, "Pam 叫他去告發惡霸（tell on him）。", 3],
+        ["t", "Pam warned Wally, \"Don't bite off more than you can chew.\"", true, "Pam 提醒他不要不自量力。", 3]
+      ],
+      snd: [["warned", "warns", 1], ["blamed", "blames", 1], ["behaved", "behaves", 1], ["beat", "bit", 1],
+            ["threatened", "threatens", 2], ["told", "tell", 2], ["listened", "listens", 2], ["sides", "side", 2],
+            ["tripped", "trips", 3], ["cared", "cares", 3], ["treated", "treats", 3], ["thought", "taught", 3],
+            ["caught", "catch", 4], ["successful", "success", 4], ["accident", "accidents", 4], ["trouble", "troubles", 4]],
+      write: [
+        {tag: "Past", sit: "昨天在游泳池，Jimmy 不小心絆倒了 Tim。", q: "What happened at the pool yesterday?", use: "by accident", L: 4, ans: "Jimmy tripped Tim by accident."},
+        {tag: "Now", sit: "Paul 從下午三點開始玩遊戲，現在五點了，他還在玩。", q: "How long has Paul been playing the game?", use: "has been", L: 1, ans: "He has been playing the game for two hours."},
+        {tag: "Future", sit: "明天要上游泳課，Becky 會記得帶泳衣。", q: "What will Becky remember to do tomorrow?", use: "remember to", L: 2, ans: "She will remember to bring her swimsuit."},
+        {tag: "Past", sit: "救生員阻止 Jimmy 跳進泳池。", q: "What did the lifeguard do?", use: "stopped", L: 1, ans: "The lifeguard stopped Jimmy from jumping into the pool."},
+        {tag: "Past", sit: "Patty 威脅要傷害一個同學，結果惹上麻煩。", q: "Why did Patty get in trouble?", use: "threatened to hurt", L: 2, ans: "She got in trouble because she threatened to hurt a classmate."},
+        {tag: "Now", sit: "老師現在正在聽兩邊的說法。", q: "What is the teacher doing now?", use: "listening to both sides", L: 2, ans: "The teacher is listening to both sides of the story."},
+        {tag: "Future", sit: "Chuck 明天要跑很遠的比賽，跑完一定會累壞。", q: "How will Chuck feel after the race?", use: "exhausted", L: 3, ans: "He will feel exhausted after the race."},
+        {tag: "Past", sit: "Tim 跑得很快，追上了 Paul。", q: "What did Tim do?", use: "caught up to", L: 4, ans: "Tim caught up to Paul."}
+      ]
+    },
+    // ════════ Unit 3 Helping Others ════════
+    {
+      no: 3, key: "u3", title: "Unit 3 Helping Others", pages: "p.20–27",
+      lessons: ["2027-01-13", "2027-01-15", "2027-01-20", "2027-01-22", "2027-01-27", "2027-02-03"],
+      plan: [
+        {L: 1, w: "p.22 文法句型（who／whom／whose／which）＋p.24 對話重點", wb: ["u3-L1-w"], r: "故事讀本 Ch.3 pp.36–39 重點重述", rb: ["u3-L1-story"]},
+        {L: 2, w: "p.23 文法句型（what 子句、look／watch／find）", wb: ["u3-L2-w"], r: "故事讀本 pp.40–43 重點重述", rb: ["u3-L2-story"]},
+        {L: 3, w: "故事讀本 pp.44–45 重點重述", wb: ["u3-L3-w"], r: "故事讀本 pp.46–48 重點重述", rb: ["u3-L3-story"]},
+        {L: 4, w: "p.26 短文 The Red Cross 重點重述", wb: ["u3-L4-w"], r: "p.26 短文 Guide Dogs 重點重述", rb: ["u3-L4-r"]}
+      ],
+      words: [
+        ["feel sorry for (someone)", "為（某人）感到難過", "v.", "felt", 1],
+        ["lean against a tree", "倚靠著樹", "v.", "leaned", 1],
+        ["punish the thief (thieves)", "懲罰小偷", "v.", "punished", 1],
+        ["respect your elders", "尊重你的長輩", "v.", "respected", 1],
+        ["restroom", "廁所", "n.", "", 1],
+        ["stranger", "陌生人", "n.", "", 1],
+        ["a blank piece of paper", "一張空白的紙", "n.", "", 2],
+        ["check e-mail", "查看電子郵件", "v.", "checked", 2],
+        ["get a computer virus", "電腦中毒", "v.", "got", 2],
+        ["play a video", "播放一部影片", "v.", "played", 2],
+        ["use the Internet", "使用網路", "v.", "used", 2],
+        ["volunteer to help", "自願幫忙", "v.", "volunteered", 2],
+        ["donate old clothing", "捐贈舊衣物", "v.", "donated", 3],
+        ["explain the plan", "解釋計畫", "v.", "explained", 3],
+        ["fold a blanket", "摺毯子", "v.", "folded", 3],
+        ["in the front of the bus", "在公車車廂前端", "adv.", "", 3],
+        ["pass out lunchboxes", "發放午餐盒", "v.", "passed", 3],
+        ["send a message", "發送一則訊息", "v.", "sent", 3],
+        ["depend on your parents", "依賴你的父母", "v.", "depended", 4],
+        ["give out your e-mail address", "公佈你的電郵帳號", "v.", "gave", 4],
+        ["in the back of the bus", "在公車車廂後端", "adv.", "", 4],
+        ["plan a field trip", "計劃校外教學", "v.", "planned", 4],
+        ["sharpen a pencil", "削鉛筆", "v.", "sharpened", 4],
+        ["show up on time", "準時出席", "v.", "showed", 4]
+      ],
+      syn: [
+        ["donate old clothing", "give away old clothing"], ["pass out lunchboxes", "hand out lunchboxes"], ["give out your e-mail address", "hand out your e-mail address"],
+        ["show up on time", "arrive on time"], ["a blank piece of paper", "an empty piece of paper"], ["restroom", "bathroom"], ["stranger", "someone you don't know"],
+        ["respect your elders", "respect older people"]
+      ],
+      gram: [
+        // 1. 關係代名詞 who／whom／whose；that／which（p.22）
+        ["m", "rel", "We met the astronaut ___ went to the moon.", ["who", "whose", "which", "what"], 0, "人當主詞用 who。"],
+        ["m", "rel", "Susie knows the musician ___ trumpet broke.", ["whose", "who", "whom", "which"], 0, "「…的」用 whose：whose trumpet。"],
+        ["m", "rel", "I like the vet ___ we visited yesterday.", ["whom", "whose", "which", "what"], 0, "人當受詞用 whom（口語也可以用 who）。"],
+        ["m", "rel", "Dad drank the juice ___ was in the refrigerator.", ["which", "who", "whom", "whose"], 0, "東西用 which 或 that。"],
+        ["m", "rel", "The boy picked up the bottle ___ was in the trash.", ["that", "who", "whom", "whose"], 0, "東西用 that／which。"],
+        ["f", "rel", "The girl ______ is planning the field trip is smiling.（關係代名詞）", ["who", "that"], "人當主詞：who（也可以用 that）。"],
+        ["o", "rel", "Put the words in order.", ["I", "helped", "the", "man", "whose", "car", "broke."], "whose＋名詞＝…的。"],
+        ["t", "rel", "We use \"which\" or \"that\" for things and animals.", true, "東西、動物用 which／that；人才用 who／whom。"],
+        // 2. 名詞子句 what（p.23）：問句裡用直述句順序
+        ["m", "what", "I showed Mom ___ I made at school.", ["what", "which", "who", "whose"], 0, "what＝…的東西（名詞子句）。"],
+        ["m", "what", "Do you know what ___?", ["he did", "did he do", "does he did", "he does did"], 0, "問句裡的名詞子句用直述句順序：what he did。"],
+        ["o", "what", "Put the words in order.", ["Tell", "me", "what", "you", "lost."], "what ＋ 主詞 ＋ 動詞。"],
+        ["t", "what", "\"I don't know what did happen.\" is correct.", false, "要說 I don't know what happened."],
+        // 3. 看的字：notice／look at／see／watch／look around／look for／find／look up（p.23）
+        ["m", "see", "I'm ___ my keys. Have you seen them?", ["looking for", "looking at", "watching", "noticing"], 0, "look for＝尋找。"],
+        ["m", "see", "Let's ___ a video about guide dogs.", ["watch", "look", "notice", "look for"], 0, "看影片、電視用 watch。"],
+        ["m", "see", "Did you ___ the new girl? She has red shoes.", ["notice", "look for", "look up", "look around"], 0, "notice＝注意到。"],
+        ["m", "see", "I don't know this word. I'll ___ in the dictionary.", ["look it up", "look for it", "look at it", "watch it"], 0, "look up＝查（字典）。"],
+        ["m", "see", "Finally, I ___ my toy car under the bed!", ["found", "looked for", "looked", "watched"], 0, "find（found）＝找到；look for 只是「在找」。"]
+      ],
+      gramLesson: {rel: 1, what: 2, see: 2},
+      readLesson: 4,
+      gramName: {rel: "關係代名詞 who／whom／whose／which／that", what: "名詞子句 what…", see: "看的字：look for／watch／notice／find"},
+      read: [
+        {p: "About 160 years ago, Henry Dunant saw a terrible battle. Many soldiers were hurt, and nobody helped them. He felt sorry for them, so he started the Red Cross. Today, the Red Cross helps people who are hurt in wars, looks for missing soldiers, and protects people who are not soldiers.",
+         qs: [["m", "Who started the Red Cross?", ["Henry Dunant", "a soldier who was hurt", "a doctor in a hospital", "a king"], 0, "Henry Dunant started the Red Cross."],
+              ["m", "Why did he start the Red Cross?", ["He felt sorry for the hurt soldiers.", "He wanted to be a soldier.", "He wanted money.", "He liked battles."], 0, "He felt sorry for them, so he started the Red Cross."],
+              ["t", "The Red Cross only helps soldiers.", false, "It also protects people who are not soldiers."]]},
+        {p: "Guide dogs help people who are blind. They lead their owners safely down the street. A guide dog understands only simple commands. If a command is dangerous, the dog will not obey it. Young guide dogs first learn to behave well. Then they train for two or three months.",
+         qs: [["m", "Who do guide dogs help?", ["people who are blind", "people who are lost", "police officers", "farmers"], 0, "Guide dogs help people who are blind."],
+              ["m", "What does a guide dog do if a command is dangerous?", ["It does not obey it.", "It runs away.", "It barks at the owner.", "It obeys it right away."], 0, "If a command is dangerous, the dog will not obey it."],
+              ["t", "Guide dogs train for two or three years.", false, "They train for two or three months."]]},
+        {p: "★ Donate Time! ★ Be a volunteer at Green Park Library. Read books to kids every Saturday from 10:00 to 12:00. You must be 10 years old or older. The first 100 volunteers get a free T-shirt. Sign up on our website. Please don't give out your password to anyone!",
+         qs: [["m", "When do volunteers read to kids?", ["every Saturday from 10:00 to 12:00", "every Sunday at 2:00", "every day after school", "on Monday nights"], 0, "every Saturday from 10:00 to 12:00"],
+              ["m", "Who can volunteer?", ["kids who are 10 or older", "only adults", "anyone who has a dog", "only teachers"], 0, "You must be 10 years old or older."],
+              ["t", "Every volunteer gets a free T-shirt.", false, "只有前 100 位（The first 100 volunteers）有。"]]}
+      ],
+      story: [
+        ["m", "What did the bully want from Wally?", ["the answers to the math test", "Wally's lunch", "Larry's video camera", "money"], 0, "惡霸要明天數學考試的答案。", 1],
+        ["t", "All the answers Wally wrote down were right.", false, "Wally 寫的答案全部是錯的，想給惡霸一個教訓。", 1],
+        ["m", "Why did the bully get up during the test?", ["to sharpen his pencil", "to go to the restroom", "to ask a question", "to open the window"], 0, "考試中惡霸起來削鉛筆。", 1],
+        ["m", "What did the principal say the two boys planned to do?", ["cheat on the test", "fight after school", "skip class", "put on a show"], 0, "校長說他們兩個計劃作弊。", 2],
+        ["m", "What did Wally's mom say after he explained everything?", ["You should have told us.", "Good job!", "Go to bed.", "That's funny."], 0, "媽媽說：你應該告訴我們的。", 2],
+        ["t", "Wally's parents asked him a lot of questions.", false, "他的父母只是聽，沒有問任何問題。", 2],
+        ["m", "Who sent Wally a video?", ["Larry", "Pam", "the bully", "the principal"], 0, "Larry 寄了影片給 Wally（Becky 給了他 e-mail）。", 3],
+        ["m", "What did the video show?", ["what happened in the restroom", "the puppet show", "the math test", "a soccer game"], 0, "影片拍到昨天在廁所發生的事。", 3],
+        ["t", "The principal punished Wally.", false, "校長決定不處罰 Wally；惡霸和同伴被停學一週。", 3]
+      ],
+      snd: [["leaned", "leans", 1], ["punished", "punishes", 1], ["felt", "fell", 1], ["strangers", "stranger", 1],
+            ["checked", "checks", 2], ["played", "plays", 2], ["used", "uses", 2], ["volunteered", "volunteers", 2],
+            ["folded", "folds", 3], ["sent", "send", 3], ["donated", "donates", 3], ["explained", "explains", 3],
+            ["planned", "plans", 4], ["sharpened", "sharpens", 4], ["showed", "shows", 4], ["depended", "depends", 4]],
+      write: [
+        {tag: "Past", sit: "上週六，Becky 自願幫忙發午餐盒。", q: "What did Becky do last Saturday?", use: "volunteered", L: 3, ans: "She volunteered to pass out lunchboxes last Saturday."},
+        {tag: "Now", sit: "那個靠著樹的男孩是 Paul 的哥哥。", q: "Who is the boy leaning against the tree?（用 who）", use: "who", L: 1, ans: "The boy who is leaning against the tree is Paul's brother."},
+        {tag: "Future", sit: "明天全班要去校外教學，大家會準時到。", q: "What will the class do tomorrow?", use: "show up on time", L: 4, ans: "They will show up on time for the field trip."},
+        {tag: "Past", sit: "Wally 昨天晚上傳了一則訊息給 Larry。", q: "What did Wally do last night?", use: "sent a message", L: 3, ans: "Wally sent a message to Larry last night."},
+        {tag: "Past", sit: "Tim 打開一封奇怪的電子郵件，電腦就中毒了。", q: "What happened to Tim's computer?", use: "got a computer virus", L: 2, ans: "His computer got a computer virus."},
+        {tag: "Now", sit: "媽媽正在摺毯子，要捐出去。", q: "What is Mom doing now?", use: "folding", L: 3, ans: "She is folding a blanket."},
+        {tag: "Future", sit: "下週我們要把舊衣服捐出去。", q: "What will we do next week?", use: "donate", L: 3, ans: "We will donate our old clothing next week."},
+        {tag: "Now", sit: "一個陌生人在網路上問你的電子郵件地址。", q: "Should you give out your e-mail address to a stranger?", use: "shouldn't", L: 4, ans: "No, I shouldn't give out my e-mail address to a stranger."}
+      ]
     }
   ]
 };
