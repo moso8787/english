@@ -2127,9 +2127,42 @@
   }
   // ── 國語填充題、造句（2026-11-28）：填充照標準答案比對；造句請 AI 老師批改，連不上時先用簡單規則 ──
   // ── 複選題、排序題、英語聽力（2026-11-28）──
-  function sayIt(txt, rate){
+  // 🔊 2026-12-08 家長：英文聽力、聽寫原本只用 iPad 內建語音（機械音）→ 改成先用 Azure 微軟語音（跟英文 App 同一把金鑰、同一個英文聲音），不能用才改內建語音
+  function sayItB(txt, rate){
     try{ var sy = window.speechSynthesis; if (!sy) return; sy.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "en-US"; u.rate = rate || 0.85;
       var v = (sy.getVoices() || []).filter(function(x){ return /^en(-|_)US/i.test(x.lang); })[0]; if (v) u.voice = v; sy.speak(u); }catch(_){}
+  }
+  var sayTok = 0, azSayDown = 0;
+  // 用 Azure 唸一段話（英文或中文）；失敗就叫 fb()
+  function azSay(txt, voice, rate, gapMs, fb){
+    if (!azKeyOk() || Date.now() < azSayDown) return fb();
+    var my = ++sayTok;
+    try{ window.speechSynthesis && speechSynthesis.cancel(); }catch(_){}
+    try{ tAudio.pause(); }catch(_){}
+    var key = String(store.get("azKey", "") || "").trim(), region = String(store.get("azRegion", "eastasia") || "eastasia").toLowerCase().replace(/\s+/g, "");
+    var pct = Math.round((rate - 1) * 100), ck = "say|" + voice + "|" + pct + "|" + (gapMs || 0) + "|" + txt;
+    var x = function(t){ return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+    var inner = gapMs ? String(txt).trim().split(/\s+/).map(x).join('<break time="' + gapMs + 'ms"/> ') : x(txt);
+    if (pct) inner = '<prosody rate="' + (pct > 0 ? "+" : "") + pct + '%">' + inner + "</prosody>";
+    var ssml = '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="' + voice.slice(0, 5) + '"><voice name="' + voice + '">' + inner + "</voice></speak>";
+    var got = azCache[ck] ? Promise.resolve(azCache[ck]) : (function(){
+      var ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(function(){ try{ ctl && ctl.abort(); }catch(_){} }, 10000);
+      return fetch("https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1", {method: "POST", signal: ctl ? ctl.signal : undefined,
+        headers: {"Ocp-Apim-Subscription-Key": key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3"}, body: ssml})
+        .then(function(r){ clearTimeout(tm); if (!r.ok){ if (r.status === 401 || r.status === 403 || r.status === 429) azSayDown = Date.now() + 120000; throw new Error("azure " + r.status); } return r.blob(); })
+        .then(function(b){ if (!b.size) throw new Error("empty"); return (azCache[ck] = URL.createObjectURL(b)); });
+    })();
+    got.then(function(url){
+      if (my !== sayTok) return;
+      tAudio.onplaying = tAudio.onended = null; tAudio.onerror = function(){ if (my === sayTok) fb(); };
+      tAudio.src = url; tAudio.playbackRate = 1;
+      var pp = tAudio.play(); if (pp) pp.catch(function(e){ if (my === sayTok && !/NotAllowed/i.test((e && e.name) || "")) fb(); });   // iPad 擋自動播放時不改機械音，按「再聽一次」就會唸
+    }, function(){ if (my === sayTok) fb(); });
+  }
+  function enVoice(){ var v = String(store.get("azVoice", "") || ""); return /^en-/.test(v) ? v : "en-US-AvaMultilingualNeural"; }
+  function sayIt(txt, rate){
+    rate = rate || 0.85;
+    azSay(txt, enVoice(), rate, rate < 0.7 ? 250 : 0, function(){ sayItB(txt, rate); });
   }
   // ── 配合題（2026-11-28）：每一個左邊的項目選一個右邊的答案；對幾組得幾分之幾 ──
   function renderMatch(q, box){
@@ -2237,6 +2270,9 @@
   if (window.AIBot) AIBot.speaker(function(){ return (window.speechSynthesis && speechSynthesis.speaking) || (typeof tAudio !== "undefined" && tAudio && !tAudio.paused && !tAudio.ended && tAudio.src && tAudio.src.indexOf("blob:") === 0); });   // 🗣 唸聽寫題時 AI 老師嘴巴跟著動
   function sayZh(txt){
     if (/^en:/.test(txt)) return sayIt(txt.slice(3));   // 英語聽寫
+    azSay(txt, ttsCfg().voice, 0.8, 0, function(){ sayZhB(txt); });   // 國語聽寫也先用 Azure 中文聲音
+  }
+  function sayZhB(txt){
     try{ var sy = window.speechSynthesis; if (!sy) return; sy.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "zh-TW"; u.rate = 0.75;
       var v = (sy.getVoices() || []).filter(function(x){ return /zh[-_]TW/i.test(x.lang); })[0]; if (v) u.voice = v; sy.speak(u); }catch(_){}
   }
@@ -2544,7 +2580,7 @@
     })();
     return my;
   }
-  function hushTeach(){ if (teach){ teach.stop = true; teach = null; } try{ window.speechSynthesis && speechSynthesis.cancel(); }catch(_){} try{ tAudio.pause(); }catch(_){} }
+  function hushTeach(){ sayTok++; if (teach){ teach.stop = true; teach = null; } try{ window.speechSynthesis && speechSynthesis.cancel(); }catch(_){} try{ tAudio.pause(); }catch(_){} }
   function stopTeach(){ hushTeach(); var r = $("replayBtn"); if (r) r.remove(); }
   // 🤔 2026-12-02 家長：答錯時「我聽不懂，換個講法」＋「🙋 問 AI 老師」，都要用適合小朋友程度的說法
   function kidLv(){ var g = (cur.unit && cur.unit.grade) || 4; return "國小" + g + "年級"; }
