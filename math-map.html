@@ -812,7 +812,7 @@ function buildEng(){
     if (TB){ try{ if (TB.syncApp(kid.id, kid.name).changed) load(); }catch(_){} TB.units.forEach(function(x){ T9[x.key] = x; }); }
     B.units.forEach(function(u, i){
       var pi = B.pts[i], uid = "eng:U:" + u.k;
-      if (T9[u.k]){ lv[pi] = {xy: w.pts[pi], labelUp: up(pi), uid: T9[u.k].id, th9: true, tag: u.tag, name: u.name, title: "🏠 " + B.name + "　" + u.tag + "：" + u.name + "（10 顆心）"}; return; }
+      if (T9[u.k]){ var hN9 = T9[u.k].T.hearts(T9[u.k]).length; lv[pi] = {xy: w.pts[pi], labelUp: up(pi), uid: T9[u.k].id, th9: true, heartN: hN9, tag: u.tag, name: u.name, title: "🏠 " + B.name + "　" + u.tag + "：" + u.name + "（" + hN9 + " 顆心）"}; return; }
       engById[uid] = {kind: "unit", unit: u, list: byU[u.k] || [], hw: hwU[u.k] || [], book: B.name};
       lv[pi] = {xy: w.pts[pi], labelUp: up(pi), uid: uid, eng: true, engUnit: true, review: u.review, heartMax: u.review ? 2 : 5, tag: u.tag, name: u.name,
         title: "📗 " + B.name + "　" + u.tag + "：" + u.name + "（課本 p." + u.p[0] + "–" + u.p[1] + "）"};
@@ -925,7 +925,7 @@ function heartsOf(r){
 }
 function heartsU(uid){ return heartsOf(recU(uid)); }
 function passN(uid){ return heartsU(uid).length; }
-function passU(uid){ return uid && uid.indexOf("eng:") === 0 ? bestU(uid) >= PASS : passN(uid) >= HEART_N; }
+function passU(uid){ if (uid && /^e[59]a-/.test(uid)){ var tu = thUnitOf(uid); if (tu) return passN(uid) >= tu.T.hearts(tu).length; } return uid && uid.indexOf("eng:") === 0 ? bestU(uid) >= PASS : passN(uid) >= HEART_N; }
 // 綠寶箱沿用舊的 key，藍寶箱加 #2。
 // 2026-11-29 家長：集心規則（11/28）以前用「拿 5 顆星」開過的舊寶箱不算，重新放一個新的綠寶箱 → 舊的記號 old:1，新的綠寶箱 key 改成 uid#1
 function chestKey(uid, k){ if (k === 2) return uid + "#2"; var r = chests()[uid]; return r && r.old ? uid + "#1" : uid; }
@@ -977,7 +977,7 @@ function payEngHearts(){
   if (dirty) store.set("engHeartPaid", all);
   return n;
 }
-function heartRow(uid){ var H = heartsU(uid), s = "", t9 = /^e[59]a-/.test(uid || ""); for (var i = 0; i < HEART_N; i++) s += '<span class="hrt ' + (H[i] === "y" ? "y" : H[i] ? "r" : "e") + '">♥</span>' + (i === 4 ? (t9 ? '<span style="flex-basis:100%;height:4px"></span>' : '<span class="hsep">🎁</span>') : ""); return s + (t9 ? "" : '<span class="hsep">🎁</span>'); }   // Tree House 9：五顆一排、上下兩排，沒有寶箱
+function heartRow(uid){ var H = heartsU(uid), s = "", t9 = /^e[59]a-/.test(uid || ""), tu = t9 && thUnitOf(uid), NN = tu ? tu.T.hearts(tu).length : HEART_N; for (var i = 0; i < NN; i++) s += '<span class="hrt ' + (H[i] === "y" ? "y" : H[i] ? "r" : "e") + '">♥</span>' + (i === 4 ? (t9 ? '<span style="flex-basis:100%;height:4px"></span>' : '<span class="hsep">🎁</span>') : ""); return s + (t9 ? "" : '<span class="hsep">🎁</span>'); }   // Tree House 9：五顆一排、上下兩排，沒有寶箱
 function rules(){ return Object.assign({pts:[0,0,0,1,1,1], chest:5, unitBox:"green", reviewBox:"blue"}, store.get("subStarRules", {})); }
 function chests(){ return store.get("subMapChest", {})[nameKey(kid.name)] || {}; }
 function openChest(uid, info){ var a = store.get("subMapChest", {}), k = nameKey(kid.name), d = new Date(); a[k] = a[k] || {}; a[k][uid] = Object.assign({d: d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2)}, info || {}); store.set("subMapChest", a); if (window.SubSync) SubSync.soon(500); }
@@ -1520,7 +1520,7 @@ function ui(){
   if (lv.uid && lv.uid.indexOf("eng:") === 0) h += '<div class="stars">' + starHTML(b) + ' <span class="cnt">最佳 ' + b + " / 5" + (b >= PASS ? "　✅ 過關" : r ? "　還差 " + (PASS - b) + " 顆星過關" : "") + "</span></div>";
   else {
     var hn = passN(lv.uid);
-    h += '<div class="hearts10">' + heartRow(lv.uid) + '</div><div class="stars"><span class="cnt">' + (hn >= 10 ? "✅ 集滿 10 顆心，過關！" : "❤️ " + hn + " / 10 顆心" + (!lv.th9 && (hn === 4 || hn === 9) ? "　🎯 下一次以錯過的題目為主" : "")) + (b ? "　最佳 " + b + " 顆星" : "") + "</span></div>" +
+    h += '<div class="hearts10">' + heartRow(lv.uid) + '</div><div class="stars"><span class="cnt">' + (hn >= (lv.heartN || 10) ? "✅ 集滿 " + (lv.heartN || 10) + " 顆心，過關！" : "❤️ " + hn + " / " + (lv.heartN || 10) + " 顆心" + (!lv.th9 && (hn === 4 || hn === 9) ? "　🎯 下一次以錯過的題目為主" : "")) + (b ? "　最佳 " + b + " 顆星" : "") + "</span></div>" +
       (lv.th9 ? '<div class="rule">照補習班每堂課 2 顆心（單字心＝考寫、考唸、跟讀平均；跟讀心），最後兩顆是單元小考：平均 4 顆星以上拿到心，答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心。考唸、跟讀在英文 App 練，小考要先把作業訂正到全對。</div>' : '<div class="rule">每次 ' + (lv.uid && /^m/.test(lv.uid) ? mathQ() : 20) + ' 題。拿到 4 顆星以上得 1 顆心：答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心；沒到 4 顆星不給心。集滿 5 顆心開綠寶箱、10 顆心開藍寶箱並過關。第 5、第 10 顆心那一次，題目以前面錯過的為主。集滿以後再考拿到黃心，會把紅心升級成黃心。</div>');
   }
   if (r){
@@ -1707,7 +1707,7 @@ function renderWorld(g, w, t, opt){
         var Hh = heartsU(lv.uid);
         if (lv.th9){   // 補習班單元：上排第 1～6 顆（綠寶箱）、下排第 7～10 顆（藍寶箱），照心的號碼
           var sgH = (recU(lv.uid) || {}).stages || {};
-          for (var hj = 1; hj <= 10; hj++){ var oH = sgH[hj] || {}; drawHeart(g, hj <= 6 ? (hj - 3.5) * 15 : (hj - 8.5) * 15, hj <= 6 ? -60 : -44, 7, (oH.st || 0) >= 4 ? (oH.c || "r") : ""); }
+          var nH9 = lv.heartN || 10; for (var hj = 1; hj <= nH9; hj++){ var oH = sgH[hj] || {}; drawHeart(g, nH9 < 10 ? (hj - (nH9 + 1) / 2) * 15 : hj <= 6 ? (hj - 3.5) * 15 : (hj - 8.5) * 15, nH9 < 10 || hj <= 6 ? -60 : -44, 7, (oH.st || 0) >= 4 ? (oH.c || "r") : ""); }
         } else
         for (var hi = 0; hi < HEART_N; hi++) drawHeart(g, (hi % 5 - 2) * 15, hi < 5 ? -60 : -44, 7, Hh[hi]);
       } else drawStars(g, o.b, -42, lv.heartMax, !!lv.heartMax);

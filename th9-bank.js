@@ -430,12 +430,12 @@ function TH_SETUP(T){
     (u.plan || []).forEach(function(p){
       var nW = (u.words || []).filter(function(w){ return w[4] === p.L; }).length;
       // 這堂沒有新的 Spelling Words（Howard 的 Lesson 4）：考寫＝複習前面教過的字，沒有考唸，考寫＋跟讀兩樣平均
-      H.push({h: H.length + 1, kind: "w", L: p.L, bids: p.wb, noSay: !nW, name: "Lesson " + p.L + " 單字心", desc: nW ? "考寫＋考唸這堂 " + nW + " 個字，再跟讀 " + p.w + "（有考的幾樣平均 4 星，沒考的不算 0 分）" : "這堂沒有新單字：考寫複習前面教過的字，再跟讀 " + p.w + "（有考的平均 4 星，沒考的不算 0 分）"});
-      H.push({h: H.length + 1, kind: "r", L: p.L, bids: p.rb, name: "Lesson " + p.L + " 跟讀心", desc: "跟讀 " + p.r + "（平均 4 星）"});
+      H.push({h: H.length + 1, kind: "w", L: p.L, bids: p.wb, noSay: !nW || !!p.noSay, name: (u.review ? "總複習" : "Lesson " + p.L) + " 單字心", desc: p.noSay ? "考寫 Unit 1～3 的字（每次抽 12 個），再跟讀 " + p.w + "（有考的平均 4 星，沒考的不算 0 分）" : nW ? "考寫＋考唸這堂 " + nW + " 個字，再跟讀 " + p.w + "（有考的幾樣平均 4 星，沒考的不算 0 分）" : "這堂沒有新單字：考寫複習前面教過的字，再跟讀 " + p.w + "（有考的平均 4 星，沒考的不算 0 分）"});
+      H.push({h: H.length + 1, kind: "r", L: p.L, bids: p.rb, name: (u.review ? "總複習" : "Lesson " + p.L) + " 跟讀心", desc: "跟讀 " + p.r + "（平均 4 星）"});
     });
     var n = (u.plan || []).length, qL = u.quizL || n + 1;   // quizL：上完第幾堂開小考（Yuna 第 5 堂 Review；Howard 第 4 堂上完，第 5 堂就考 Quiz）
-    H.push({h: H.length + 1, kind: "q", quiz: 0, L: qL, name: "單元小考 A", desc: "照補習班考卷：聽力 3 題 12 分、拼寫 8 題 48 分、寫句子 4 題 40 分"});
-    H.push({h: H.length + 1, kind: "q", quiz: 1, L: qL, name: "單元小考 B", desc: "換一份，小考 A 和前面錯過的優先"});
+    H.push({h: H.length + 1, kind: "q", quiz: 0, L: qL, name: u.review ? "Test 模擬考 A" : "單元小考 A", desc: "照補習班考卷：聽力 3 題 12 分、拼寫 8 題 48 分、寫句子 4 題 40 分"});
+    H.push({h: H.length + 1, kind: "q", quiz: 1, L: qL, name: u.review ? "Test 模擬考 B" : "單元小考 B", desc: "換一份，小考 A 和前面錯過的優先"});
     return H;
   };
   var star = function(p){ return p >= 1 ? 5 : p >= 0.85 ? 4 : p >= 0.7 ? 3 : p >= 0.5 ? 2 : p > 0 ? 1 : 0; };
@@ -606,4 +606,215 @@ window.TH5 = {
     }
   ]
 };
+// ════════════════════════════════════════════════════════════════
+//  Howard Tree House 5：Unit 1、Unit 2（已經上過，補做複習用）、Review 1（Test 1 複習）、Unit 4（2026-12-09 家長）
+//  做法跟 Unit 3 一樣：每堂 2 顆心＋單元小考 A、B。題目、故事題、寫句子都是自己出的，不是課本或考卷原題。
+//  拼字每堂分法照 Unit 3（聯絡簿確認過的 7／6／7 個，照課本 p.82 拼字表順序），聯絡簿不一樣時再改。
+//  vowel：這個單元課本 Phonics 頁教的母音（U1 a、U2 e、U3 i、U4 o），發音聽寫、聽音辨字的講解用。
+//  Review 1：Unit 1～3 的單字、發音、故事、寫句子全部合起來，12/11（Unit 3 Lesson 4）上完就開，12/18 補習班考 Test 1。
+// ════════════════════════════════════════════════════════════════
+(function(){
+  var T = window.TH5; if (!T) return;
+  var U3 = T.units.filter(function(u){ return u.key === "u3"; })[0];
+  if (U3) U3.vowel = "i";
+  var U1 = {
+    no: 1, key: "u1", title: "Unit 1 Weather", pages: "p.4–11", vowel: "a", noHw: true,
+    lessons: ["2026-10-27", "2026-10-30", "2026-11-03", "2026-11-06", "2026-11-10"],   // Class 1～5（從 12/1＝Class 11 往回推，每週二、五）；11/10 Quiz 1
+    quizL: 4, quizDay: 5,
+    plan: [
+      {L: 1, w: "p.6 句型練習（and／but、進行式）", wb: ["u1-L1-pat"], r: "故事讀本 Ch.1 pp.2–7 重點重述", rb: ["u1-L1-story"]},
+      {L: 2, w: "p.7 對話", wb: ["u1-conv"], r: "故事讀本 pp.8–11 重點重述", rb: ["u1-L2-story"]},
+      {L: 3, w: "p.10 短文 Rainbows", wb: ["u1-read-1"], r: "故事讀本 pp.12–16 重點重述", rb: ["u1-L3-story"]},
+      {L: 4, w: "p.10 短文 The Water Cycle＋發音句子（短 a／長 a）", wb: ["u1-read-2", "u1-L4-phon"], r: "p.11 歌曲（3 段平均）", rb: ["u1-song-1", "u1-song-2", "u1-song-3"]}
+    ],
+    words: [
+      ["easy", "簡單的", "adj.", "", 1], ["put down", "放下", "v.", "put", 1], ["stay inside", "待在室內", "v.", "stayed", 1], ["turn on the TV", "打開電視", "v.", "turned", 1],
+      ["typhoon", "颱風", "n.", "", 1], ["close the door", "關門", "v.", "closed", 1], ["clouds", "雲", "n.", "", 1],
+      ["cloudy", "多雲的", "adj.", "", 2], ["go outside", "到戶外", "v.", "went", 2], ["open the window", "開窗", "v.", "opened", 2], ["give...to", "拿給", "v.", "gave", 2],
+      ["pick up", "撿起", "v.", "picked", 2], ["rain", "雨", "n.", "", 2],
+      ["rainy", "下雨的", "adj.", "", 3], ["take...from", "從…拿走", "v.", "took", 3], ["dangerous", "危險的", "adj.", "", 3], ["storm", "暴風雨", "n.", "", 3],
+      ["turn off the computer", "關掉電腦", "v.", "turned", 3], ["wind", "風", "n.", "", 3], ["windy", "風大的", "adj.", "", 3]
+    ],
+    gram: [
+      ["m", "conj", "Pam likes rainy days, ___ Becky doesn't like them.", ["but", "and", "so", "or"], 0, "前後意思相反（＋、－）用 but。"],
+      ["m", "conj", "It's windy, ___ it's rainy, too.", ["and", "but", "or", "so"], 0, "兩件事都是「有」（＋、＋）用 and。"],
+      ["f", "conj", "I opened the window, ______ the wind blew in.（and／but）", ["and"], "前後兩件事都發生了，用 and。"],
+      ["t", "conj", "\"It is cloudy, ___ it isn't rainy.\" We should use \"but\" here.", true, "前面肯定（＋）、後面否定（－）用 but。"],
+      ["m", "prog", "Look! Chuck's dad ___ putting down the fruit.", ["is", "are", "was", "am"], 0, "現在進行式：he／she／it ＋ is ＋ Ving。"],
+      ["m", "prog", "Chuck and Susie ___ standing by the sink now.", ["are", "is", "was", "am"], 0, "兩個人（they）用 are ＋ Ving。"],
+      ["f", "prog", "Look! Wally ______ the door now.（close）", ["is closing"], "現在進行式：is ＋ closing（close 去 e 加 ing）。"],
+      ["m", "prog", "Who ___ eating pizza now?", ["is", "are", "was", "does"], 0, "Who 當主詞用單數：Who is eating…?"],
+      ["m", "pprog", "What ___ you doing at one o'clock yesterday?", ["were", "was", "are", "did"], 0, "過去進行式：you 用 were ＋ Ving。"],
+      ["m", "pprog", "At eleven o'clock, Chuck ___ turning off the computer.", ["was", "were", "is", "are"], 0, "過去進行式：he 用 was ＋ Ving。"],
+      ["f", "pprog", "Susie ______ the yo-yo to Chuck at 11:00.（not give）", ["wasn't giving", "was not giving"], "過去進行式否定：wasn't ＋ Ving。"],
+      ["o", "pprog", "Put the words in order.", ["They", "were", "sitting", "down", "at", "one", "o'clock."], "was／were ＋ Ving ＋ 時間。"]
+    ],
+    gramLesson: {conj: 1, prog: 1, pprog: 1},
+    gramName: {conj: "連接詞 and／but", prog: "現在進行式 is／am／are ＋ Ving", pprog: "過去進行式 was／were ＋ Ving"},
+    story: [
+      ["m", "What were the kids doing at the beginning of the story?", ["working on their tree house", "watching TV", "swimming in a pool", "playing video games"], 0, "孩子們在整修樹屋，外面風很大。", 1],
+      ["m", "Which piece of wood did Wally want?", ["the long one", "the short one", "both pieces", "a round one"], 0, "Wally 說要長的那塊，Becky 撿起來拿給他。", 1],
+      ["m", "How did Paul know a typhoon was coming?", ["He saw it on TV.", "His mom told him.", "He read it in a book.", "Pam's dad told him."], 0, "Paul 說他在電視上看到的。", 1],
+      ["m", "What did Tim say a typhoon is?", ["a big rain storm with really strong wind", "a big fire", "a kind of tree", "a sunny day"], 0, "Tim 說颱風是有很強的風的大暴風雨。", 2],
+      ["t", "Wally said typhoons are not dangerous.", false, "Wally 很認真地說颱風很危險，會弄壞東西、讓人受傷。", 2],
+      ["m", "Where did Pam's mom take Pam and Becky?", ["to the clothes shop", "to the park", "to school", "to the hospital"], 0, "她們要去服飾店，在颱風來之前把店準備好。", 2],
+      ["m", "Why did they put bags of sand in front of the doors?", ["so water can't go into the shop", "so the kids can play", "so the wind can come in", "so the door looks nice"], 0, "颱風雨很大、街上會淹水，沙包可以擋水。", 3],
+      ["m", "What did the girls put on the windows?", ["big Xs with tape", "paper flowers", "bags of sand", "paint"], 0, "她們用膠帶在窗戶貼大大的 X，窗戶破了才不會碎成小片。", 3],
+      ["t", "Pam went home with Becky's family.", true, "Pam 很開心地跟 Becky 一家回家，可以一起玩。", 3]
+    ],
+    snd: [["cap", "cape", 1], ["cape", "cap", 1], ["mad", "made", 1], ["plan", "plane", 1], ["hat", "hate", 1], ["tap", "tape", 1], ["can", "cane", 2], ["pan", "pain", 2],
+          ["ran", "rain", 2], ["pal", "pail", 2], ["mat", "mate", 3], ["bat", "bait", 3], ["man", "main", 3], ["tack", "take", 3]],
+    phon: [["tack", "s", 1], ["ladder", "s", 1], ["cane", "l", 1], ["pail", "l", 1], ["blast", "s", 1], ["flake", "l", 1], ["bait", "l", 1], ["clasp", "s", 1], ["sway", "l", 1], ["staff", "s", 1],
+           ["act", "s", 2], ["sail", "l", 2], ["bay", "l", 2], ["knack", "s", 2], ["phase", "l", 2], ["pass", "s", 2], ["cannon", "s", 2], ["fray", "l", 2], ["bandit", "s", 2], ["sate", "l", 2]],
+    write: [
+      {tag: "Past", sit: "昨天晚上颱風來的時候，Becky 正在家裡看電視。", q: "What was Becky doing when the typhoon came?", use: "was watching", L: 1, ans: "She was watching TV when the typhoon came."},
+      {tag: "Now", sit: "外面風好大，Tim 現在正在關門。", q: "What is Tim doing now?", use: "closing", L: 1, ans: "He is closing the door."},
+      {tag: "Future", sit: "明天颱風會來，我們會待在室內。", q: "What will we do tomorrow?", use: "stay inside", L: 1, ans: "We will stay inside tomorrow."},
+      {tag: "Past", sit: "昨天 Pam 把一塊木板拿給 Wally。", q: "What did Pam do yesterday?", use: "gave", L: 2, ans: "She gave a piece of wood to Wally."},
+      {tag: "Now", sit: "現在外面是多雲的，可是沒有下雨。", q: "What's the weather like now?（用 but）", use: "but", L: 2, ans: "It is cloudy, but it isn't rainy."},
+      {tag: "Past", sit: "下午三點的時候，Paul 正在撿樹葉。", q: "What was Paul doing at three o'clock?", use: "picking up", L: 2, ans: "He was picking up leaves at three o'clock."},
+      {tag: "Future", sit: "暴風雨要來了，媽媽會把電腦關掉。", q: "What will Mom do?", use: "turn off", L: 3, ans: "She will turn off the computer."},
+      {tag: "Past", sit: "昨天風很大，也一直下雨。", q: "What was the weather like yesterday?（用 and）", use: "and", L: 3, ans: "It was windy and rainy yesterday."}
+    ]
+  };
+  var U2 = {
+    no: 2, key: "u2", title: "Unit 2 Inside the House", pages: "p.12–19", vowel: "e", noHw: true,
+    lessons: ["2026-11-13", "2026-11-17", "2026-11-20", "2026-11-24", "2026-11-27"],   // Class 6～10；11/27 Quiz 2
+    quizL: 4, quizDay: 5,
+    plan: [
+      {L: 1, w: "p.14 句型練習（time to／for、before／after、when）", wb: ["u2-L1-pat"], r: "故事讀本 Ch.2 pp.18–23 重點重述", rb: ["u2-L1-story"]},
+      {L: 2, w: "p.15 對話", wb: ["u2-conv"], r: "故事讀本 pp.24–27 重點重述", rb: ["u2-L2-story"]},
+      {L: 3, w: "p.18 短文 Susie's E-mail", wb: ["u2-read-1"], r: "故事讀本 pp.28–32 重點重述", rb: ["u2-L3-story"]},
+      {L: 4, w: "p.18 短文 Pam's Card＋發音句子（短 e／長 e）", wb: ["u2-read-2", "u2-L4-phon"], r: "p.19 歌曲（3 段平均）", rb: ["u2-song-1", "u2-song-2", "u2-song-3"]}
+    ],
+    words: [
+      ["run upstairs", "跑上樓", "v.", "ran", 1], ["shake the gift", "搖禮物", "v.", "shook", 1], ["time to eat", "吃飯時間到了", "idiom", "", 1], ["wake up", "醒來", "v.", "woke", 1],
+      ["What's the matter?", "發生什麼事？", "idiom", "", 1], ["answer the telephone", "接電話", "v.", "answered", 1], ["blow away", "吹走", "v.", "blew", 1],
+      ["cell phone", "手機", "n.", "", 2], ["couch", "長沙發", "n.", "", 2], ["go downstairs", "下樓", "v.", "went", 2], ["across the street", "在對街", "prep.", "", 2],
+      ["in the dining room", "在飯廳", "prep.", "", 2], ["in the kitchen", "在廚房", "prep.", "", 2],
+      ["in the living room", "在客廳", "prep.", "", 3], ["on the balcony", "在陽台", "prep.", "", 3], ["during dinner", "在晚餐期間", "prep.", "", 3], ["flashlight", "手電筒", "n.", "", 3],
+      ["It's raining cats and dogs.", "正下著傾盆大雨。", "idiom", "", 3], ["time for bed", "睡覺時間到了", "idiom", "", 3], ["under the stairs", "在樓梯下方", "prep.", "", 3]
+    ],
+    gram: [
+      ["m", "tt", "It's time ___ bed.", ["for", "to", "at", "in"], 0, "time for ＋ 名詞（bed、school、a snack）。"],
+      ["m", "tt", "It's time ___ eat dinner.", ["to", "for", "at", "on"], 0, "time to ＋ 原形動詞。"],
+      ["f", "tt", "It's time ______ school.（to／for）", ["for"], "school 是名詞，用 time for。"],
+      ["f", "tt", "Tim, it's time ______ come inside!（to／for）", ["to"], "come 是動詞，用 time to。"],
+      ["m", "ba", "Alice woke up ___ breakfast. (She woke up first. Then she ate.)", ["before", "after", "when", "during"], 0, "先醒來、再吃早餐 → before breakfast。"],
+      ["m", "ba", "Chuck will mop the floor ___ the party. (The party ends first.)", ["after", "before", "during", "when"], 0, "派對先結束、再拖地 → after the party。"],
+      ["o", "ba", "Put the words in order.", ["Tim", "will", "put", "on", "his", "pajamas", "after", "he", "runs", "upstairs."], "after ＋ 主詞 ＋ 動詞。"],
+      ["m", "ba", "Did Wally go downstairs ___ he went to school? — Yes, he did.", ["before", "during", "for", "to"], 0, "先下樓、再去上學 → before he went to school。"],
+      ["m", "when", "Kate and Jimmy felt excited ___ their cards blew away.", ["when", "before", "but", "for"], 0, "when＝當…的時候。"],
+      ["m", "when", "Did Alice sing when she ___ a shower?", ["took", "takes", "taking", "take"], 0, "說過去的事，when 後面也用過去式：took。"],
+      ["t", "when", "\"Wally eats French fries when he watches TV.\" means he eats them while he watches TV.", true, "when＝在…的時候。"]
+    ],
+    gramLesson: {tt: 1, ba: 1, when: 1},
+    gramName: {tt: "time to ＋ 動詞／time for ＋ 名詞", ba: "before／after", when: "連接詞 when"},
+    story: [
+      ["m", "What did Becky's mom mean by \"It's raining cats and dogs\"?", ["There is a lot of rain.", "Cats and dogs are falling.", "The pets are outside.", "It is sunny."], 0, "Becky 跟弟弟解釋：媽媽的意思是雨下得很大。", 1],
+      ["t", "Pam was scared of the typhoon.", false, "Pam 說那只是風和雨，不會傷害你，她不怕。", 1],
+      ["m", "What game did the kids play first after dinner?", ["duck, duck, goose", "hide-and-seek", "cards", "video games"], 0, "他們先玩 duck, duck, goose，Pam 每次都贏。", 1],
+      ["m", "What happened after the flash of lightning?", ["The lights and the TV went out.", "The window broke.", "Jimmy cried.", "Dad went outside."], 0, "雷聲很大，燈和電視都熄了。", 2],
+      ["m", "What did the girls use to look for Jimmy?", ["flashlights", "cell phones", "candles", "a ladder"], 0, "停電了，女孩們拿手電筒找 Jimmy。", 2],
+      ["t", "Kate thought the typhoon blew Jimmy away.", true, "Kate 大喊：颱風把他吹走了！", 2],
+      ["m", "What fell on a car?", ["a large sign", "a tree", "a window", "a ladder"], 0, "風把一塊大招牌吹掉，掉在一輛車上。", 3],
+      ["m", "Where did Kate find Jimmy?", ["behind the teddy bear", "under the stairs", "on the balcony", "in the kitchen"], 0, "Jimmy 跟絨毛玩偶睡在一起，Kate 在泰迪熊後面找到他。", 3],
+      ["m", "Who called Pam the next morning?", ["Wally", "Becky", "Pam's mom", "Uncle Buck"], 0, "隔天早上 Wally 打 Pam 的手機，聽起來很難過。", 3]
+    ],
+    snd: [["bed", "bead", 1], ["met", "meat", 1], ["set", "seat", 1], ["men", "mean", 1], ["bet", "beet", 2], ["fed", "feed", 2], ["net", "neat", 2], ["step", "steep", 2],
+          ["wed", "weed", 2], ["sell", "seal", 3], ["ten", "teen", 3], ["check", "cheek", 3], ["pep", "peep", 3], ["bled", "bleed", 3]],
+    phon: [["mess", "s", 1], ["pebble", "s", 1], ["gene", "l", 1], ["eel", "l", 1], ["leak", "l", 1], ["tweed", "l", 1], ["vend", "s", 1], ["blend", "s", 1], ["please", "l", 1], ["fence", "s", 1],
+           ["press", "s", 2], ["jeep", "l", 2], ["hectic", "s", 2], ["dream", "l", 2], ["wreck", "s", 2], ["knee", "l", 2], ["sheet", "l", 2], ["theme", "l", 2], ["deft", "s", 2], ["these", "l", 2]],
+    write: [
+      {tag: "Past", sit: "今天早上，Becky 在吃早餐之前就醒了。", q: "When did Becky wake up?", use: "before", L: 1, ans: "She woke up before breakfast."},
+      {tag: "Now", sit: "晚上九點了，媽媽跟 Jimmy 說該睡覺了。", q: "What does Mom say to Jimmy?", use: "time for bed", L: 3, ans: "It's time for bed, Jimmy."},
+      {tag: "Future", sit: "Tim 回到家以後，會跑上樓。", q: "What will Tim do after he gets home?", use: "run upstairs", L: 1, ans: "He will run upstairs after he gets home."},
+      {tag: "Past", sit: "電話響的時候，爸爸接了電話。", q: "What did Dad do when the telephone rang?", use: "answered", L: 1, ans: "He answered the telephone when it rang."},
+      {tag: "Now", sit: "Susie 現在在客廳裡看電視。", q: "Where is Susie watching TV?", use: "in the living room", L: 3, ans: "She is watching TV in the living room."},
+      {tag: "Past", sit: "停電的時候，Kate 拿著手電筒下樓。", q: "What did Kate do when the lights went out?", use: "went downstairs", L: 2, ans: "She went downstairs with a flashlight."},
+      {tag: "Now", sit: "外面的雨下得好大好大。", q: "What's the weather like?（用慣用語）", use: "raining cats and dogs", L: 3, ans: "It's raining cats and dogs."},
+      {tag: "Future", sit: "今天晚餐的時候，大家會在飯廳吃飯。", q: "Where will everyone eat during dinner?", use: "in the dining room", L: 2, ans: "They will eat in the dining room during dinner."}
+    ]
+  };
+  var U4 = {
+    no: 4, key: "u4", title: "Unit 4 Visiting Museums", pages: "p.30–37", vowel: "o",
+    lessons: ["2026-12-22", "2026-12-25", "2026-12-29", "2027-01-01", "2027-01-05"],   // Class 17～21（預估；1/1 元旦可能放假，看聯絡簿再改）；1/5 Quiz 4
+    quizL: 4, quizDay: 5,
+    plan: [
+      {L: 1, w: "p.32 句型練習（will…in、be going to、anyone／everyone）", wb: ["u4-L1-pat"], r: "故事讀本 Digging for Fossils Ch.1 pp.2–7 重點重述", rb: ["u4-L1-story"]},
+      {L: 2, w: "p.33 對話", wb: ["u4-conv"], r: "故事讀本 pp.8–11 重點重述", rb: ["u4-L2-story"]},
+      {L: 3, w: "p.36 短文 The Woolly Mammoth", wb: ["u4-read-1"], r: "故事讀本 pp.12–16 重點重述", rb: ["u4-L3-story"]},
+      {L: 4, w: "p.36 短文 Our Solar System＋發音句子（短 o／長 o）", wb: ["u4-read-2", "u4-L4-phon"], r: "p.37 歌曲（2 段平均）", rb: ["u4-song-1", "u4-song-2"]}
+    ],
+    words: [
+      ["earth", "地球", "n.", "", 1], ["month", "月", "n.", "", 1], ["planet", "行星", "n.", "", 1], ["science museum", "科學博物館", "n.", "", 1],
+      ["year", "年", "n.", "", 1], ["dig a hole", "挖洞", "v.", "dug", 1], ["find", "發現；找到", "v.", "found", 1],
+      ["pay attention", "專心", "v.", "paid", 2], ["scientist", "科學家", "n.", "", 2], ["skeleton", "骨骼", "n.", "", 2], ["have an idea", "有個想法", "v.", "had", 2],
+      ["It's made of clay.", "這是泥土做的。", "idiom", "", 2], ["look around", "環顧", "v.", "looked", 2],
+      ["point at", "指著", "v.", "pointed", 3], ["promise to be good", "答應要乖", "v.", "promised", 3], ["fall", "秋天", "n.", "", 3], ["jump up and down", "上下跳", "v.", "jumped", 3],
+      ["spring", "春天", "n.", "", 3], ["summer", "夏天", "n.", "", 3], ["winter", "冬天", "n.", "", 3]
+    ],
+    gram: [
+      ["m", "will", "Tim will dig a hole ___ two months.", ["in", "after", "on", "at"], 0, "will ＋ 動詞 ＋ in（多久以後）：in two months＝兩個月後。"],
+      ["m", "will", "Susie ___ be angry in a week.", ["will", "is", "was", "did"], 0, "未來式：will ＋ 原形動詞。"],
+      ["f", "will", "Jimmy ______ jump up and down in eight months.（未來式）", ["will"], "will ＋ 原形動詞。"],
+      ["t", "will", "\"Tim won't be a scientist in two months.\" means Tim will be a scientist soon.", false, "won't＝will not＝不會。"],
+      ["m", "going", "Chuck's dad is going ___ watch television.", ["to", "for", "at", "in"], 0, "be going to ＋ 原形動詞。"],
+      ["m", "going", "___ Pam and her grandfather going to plant a tree?", ["Are", "Is", "Do", "Will"], 0, "兩個人用 are：Are they going to…?"],
+      ["f", "going", "I'm going to ______ attention to the teacher.（pay）", ["pay"], "be going to 後面接原形動詞 pay。"],
+      ["o", "going", "Put the words in order.", ["Alice", "isn't", "going", "to", "help", "Tim."], "否定：isn't going to ＋ 原形動詞。"],
+      ["m", "pron", "Is anyone looking at the tiger? — No, ___ is looking at the tiger.", ["no one", "anyone", "everyone", "someone"], 0, "沒有人＝no one。"],
+      ["m", "pron", "___ is in the science museum. All the students are there.", ["Everyone", "No one", "Anything", "Nothing"], 0, "每個人＝everyone。"],
+      ["m", "pron", "Tim is going to find ___. (一樣東西)", ["something", "someone", "no one", "anyone"], 0, "某樣東西＝something；某個人＝someone。"],
+      ["m", "pron", "Will Chuck eat anything? — Yes, Chuck will eat ___.", ["everything", "nothing", "no one", "someone"], 0, "全部的東西＝everything。"]
+    ],
+    gramLesson: {will: 1, going: 1, pron: 1},
+    gramName: {will: "未來式 will…in（時間）", going: "未來式 be going to", pron: "anyone／everyone／someone／no one、something…"},
+    story: [
+      ["m", "Where did Emma's class go on a field trip?", ["the science museum", "the zoo", "a dinosaur dig", "the park"], 0, "Emma 全班去科學博物館校外教學。", 1],
+      ["m", "Why didn't Emma pay attention in the planet section?", ["She couldn't wait to see the dinosaurs.", "She was tired.", "She was hungry.", "She was talking to friends."], 0, "她等不及要去看恐龍。", 1],
+      ["m", "Who is Mr. Allard?", ["their school science teacher", "Emma's dad", "a museum guard", "a bus driver"], 0, "Allard 老師是學校的自然老師。", 1],
+      ["m", "Which dinosaur did Emma say was the smallest?", ["Compsognathus", "T. rex", "Triceratops", "Brachiosaurus"], 0, "Emma 說美頜龍最小，跟一隻雞差不多大。", 2],
+      ["t", "Emma said all the dinosaurs died.", false, "Emma 說恐龍沒有全部死掉，鳥類就是恐龍。", 2],
+      ["m", "Why did the guard yell at two students?", ["They were making a mess in the flower garden.", "They were running.", "They touched the skeleton.", "They were eating."], 0, "兩個學生在花園挖來挖去想找化石，把花園弄亂了。", 2],
+      ["m", "What did Emma want to do for her birthday?", ["dig for dinosaur fossils", "go to the zoo", "have a big party", "buy a dinosaur toy"], 0, "她想去挖化石，也答應不會覺得無聊。", 3],
+      ["m", "What did Emma's mom think?", ["The girls will get bored.", "It's too dangerous.", "It's too expensive.", "It's the best idea ever."], 0, "媽媽覺得那很辛苦，女孩們會覺得無聊。", 3],
+      ["m", "When will they go?", ["in two weeks", "tomorrow", "next year", "in a month"], 0, "兩個星期後，學期結束以後就去。", 3]
+    ],
+    snd: [["hop", "hope", 1], ["hope", "hop", 1], ["not", "note", 1], ["rod", "rode", 1], ["cot", "coat", 1], ["got", "goat", 2], ["rob", "robe", 2], ["cod", "code", 2],
+          ["mop", "mope", 2], ["slop", "slope", 3], ["sock", "soak", 3], ["con", "cone", 3], ["glob", "globe", 3], ["tot", "tote", 3]],
+    phon: [["moss", "s", 1], ["locker", "s", 1], ["bone", "l", 1], ["toast", "l", 1], ["snow", "l", 1], ["dock", "s", 1], ["moth", "s", 1], ["crone", "l", 1], ["floss", "s", 1], ["throat", "l", 1],
+           ["loaf", "l", 2], ["loft", "s", 2], ["moat", "l", 2], ["stroke", "l", 2], ["phone", "l", 2], ["coax", "l", 2], ["stow", "l", 2], ["frond", "s", 2], ["flow", "l", 2], ["spotless", "s", 2]],
+    write: [
+      {tag: "Future", sit: "兩個月後，Tim 會去科學博物館。", q: "Where will Tim go in two months?", use: "in two months", L: 1, ans: "He will go to the science museum in two months."},
+      {tag: "Future", sit: "明天 Emma 打算在院子裡挖一個洞。", q: "What is Emma going to do tomorrow?", use: "going to", L: 1, ans: "She is going to dig a hole tomorrow."},
+      {tag: "Past", sit: "在博物館裡，Emma 指著恐龍骨骼。", q: "What did Emma do at the museum?", use: "pointed at", L: 3, ans: "She pointed at the dinosaur skeleton."},
+      {tag: "Past", sit: "老師上課的時候，Paul 很專心。", q: "What did Paul do in class?", use: "paid attention", L: 2, ans: "He paid attention to the teacher."},
+      {tag: "Now", sit: "動物園裡，沒有人在看老虎。", q: "Is anyone looking at the tiger? (No)", use: "no one", L: 1, ans: "No, no one is looking at the tiger."},
+      {tag: "Past", sit: "昨天 Chuck 想到一個好主意。", q: "What happened to Chuck yesterday?", use: "had an idea", L: 2, ans: "He had a good idea yesterday."},
+      {tag: "Past", sit: "去博物館之前，Jimmy 答應媽媽會乖乖的。", q: "What did Jimmy promise?", use: "promised", L: 3, ans: "He promised to be good."},
+      {tag: "Now", sit: "這個恐龍模型是泥土做的。", q: "What is the dinosaur model made of?", use: "made of clay", L: 2, ans: "It's made of clay."}
+    ]
+  };
+  // Review 1（Test 1 複習）：Unit 1～3 全部合起來，全部算第 1 堂
+  var R1 = {
+    no: "R1", key: "r1", title: "Review 1（Test 1 複習）", pages: "p.28–29", review: true, noHw: true,
+    lessons: ["2026-12-11", "2026-12-18"],   // 12/11 Unit 3 Lesson 4 上完就開；12/18（五）Class 16 考 Test 1
+    quizL: 1, quizDay: 2,
+    plan: [{L: 1, w: "Unit 1～3 單字總複習＋p.29 短文 Typhoons", wb: ["r1-a"], r: "p.29 短文 Tunnels", rb: ["r1-b"], noSay: true}],
+    words: [], gram: [], gramLesson: {}, gramName: {}, story: [], snd: [], phon: [], write: []
+  };
+  [U1, U2, U3].forEach(function(u){
+    if (!u) return;
+    (u.words || []).forEach(function(w){ R1.words.push(w.slice(0, 4).concat([1])); });
+    (u.gram || []).forEach(function(g){ R1.gram.push(g); });
+    Object.keys(u.gramName || {}).forEach(function(k){ R1.gramName[k] = u.gramName[k]; R1.gramLesson[k] = 1; });
+    (u.story || []).forEach(function(s){ R1.story.push(s.slice(0, -1).concat([1])); });
+    (u.snd || []).forEach(function(x){ R1.snd.push([x[0], x[1], 1, u.vowel]); });
+    (u.phon || []).forEach(function(x){ R1.phon.push([x[0], x[1], 1, u.vowel]); });
+  });
+  // 寫句子：Unit 1、2、3 輪流排（小考 A、B 各拿 4 題，才不會都是 Unit 1）
+  for (var i = 0; i < 8; i++) [U1, U2, U3].forEach(function(u){ var w = u && (u.write || [])[i]; if (w) R1.write.push(Object.assign({}, w, {L: 1, sit: "（Unit " + u.no + "）" + w.sit})); });
+  T.units = [U1, U2].concat(U3 ? [U3] : [], [R1, U4]);
+})();
 TH_SETUP(window.TH5);
