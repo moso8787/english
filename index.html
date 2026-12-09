@@ -1446,7 +1446,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
 </div>
 
 <script src="ai-bot.js"></script>
-<script src="ai-router.js?v=1"></script>
+<script src="ai-router.js?v=2"></script>
 <script src="use-time.js"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
@@ -1471,7 +1471,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/9 第 81 版";
+  const APP_VER = "12/9 第 82 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -2859,7 +2859,10 @@ ${c.context || ""}
     const k = $(id).value.trim(); store.set(id, k);
     if (!k){ $("gHelp").textContent = "❌ 請先貼上" + label; return; }
     $("gHelp").textContent = label + "測試中…";
-    try{ await AIRouter.test(prov, k); $("gHelp").textContent = "✅ " + label + "可以用！"; }
+    try{
+      const r = await AIRouter.test(prov, k), m = r && r.models;
+      $("gHelp").textContent = "✅ " + label + "可以用！" + (m ? "上班的老師：" + (m.ok.join("、") || "無") + (m.no.length ? "；這把金鑰不能用的（自動停班）：" + m.no.join("、") : "") : "");
+    }
     catch(e){ $("gHelp").textContent = "❌ " + label + "：" + e.message + (/401|invalid/i.test(e.message) ? "（金鑰貼錯了）" : /402|balance|Insufficient/i.test(e.message) ? "（DeepSeek 要先儲值）" : /Failed to fetch|Load failed|連不上/.test(e.message) ? "（連不上，可能是網路或對方擋瀏覽器）" : ""); }
     aiRouteShow();
   }

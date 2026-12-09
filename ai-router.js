@@ -24,7 +24,7 @@
   };
   // ── 排班表：左邊先上，失敗或冷卻中就換右邊 ──
   var ROUTES = {
-    fast:        ["groq:openai/gpt-oss-120b", "groq:llama-3.3-70b-versatile", "gemini", "groq:openai/gpt-oss-20b", "ds:deepseek-flash"],   // 英文對話、口說教練、英文造句
+    fast:        ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "gemini", "groq:llama-3.3-70b-versatile", "ds:deepseek-flash"],   // 英文對話、口說教練、英文造句
     teach:       ["groq:qwen/qwen3.8-27b", "gemini", "groq:openai/gpt-oss-120b", "ds:deepseek-flash"],                                       // 數學／自然／社會講解
     think:       ["gemini", "groq:openai/gpt-oss-120b", "ds:deepseek-flash"],                                                                  // AI 出題、要算對的
     chinese:     ["gemini", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b"],                                                                     // 國語、作文講評、本週檢討
@@ -213,15 +213,34 @@
     });
   }
   // 測試金鑰（設定頁用）
+  // Groq：先問這把金鑰能用哪些模型，不能用的老師停班 30 天（12/9 家長的帳號沒有 llama-3.3-70b）
+  function groqModels(key){
+    return fetch("https://api.groq.com/openai/v1/models", {headers: {"Authorization": "Bearer " + key}}).then(function(res){
+      return res.json().catch(function(){ return {}; }).then(function(d){
+        if (!res.ok) throw {status: res.status, msg: (d && d.error && d.error.message) || ("HTTP " + res.status)};
+        var have = (d.data || []).map(function(m){ return m.id; }), ok = [], no = [];
+        Object.keys(T).forEach(function(id){
+          if (T[id].prov !== "groq") return;
+          if (have.indexOf(T[id].model) >= 0){ ok.push(T[id].name); var c = coolGet(); delete c[id]; put("aiCool", c); }
+          else { no.push(T[id].name); cool(id, 30 * 864e5, "這把金鑰不能用這個模型"); }
+        });
+        return {ok: ok, no: no};
+      });
+    });
+  }
   function test(prov, key){
-    var id = prov === "groq" ? "groq:llama-3.3-70b-versatile" : "ds:deepseek-flash";
+    var id = prov === "groq" ? "groq:openai/gpt-oss-20b" : "ds:deepseek-flash";
     var old = get(prov === "groq" ? "groqKey" : "dsKey", "");
     put(prov === "groq" ? "groqKey" : "dsKey", key);
     var ctl = window.AbortController ? new AbortController() : {signal: undefined};
-    return callOpenAI(id, {text: '只輸出 JSON：{"ok":true}', temp: 0}, ctl).then(function(txt){
-      var c = coolGet(); delete c[provId(id)]; delete c[id]; put("aiCool", c);
-      return parse(txt) || {ok: true};
-    }, function(e){ if (!key) put(prov === "groq" ? "groqKey" : "dsKey", old); throw new Error(e && e.msg ? (e.status ? e.status + " " : "") + e.msg : "連不上"); });
+    var c0 = coolGet(); delete c0[provId(id)]; put("aiCool", c0);
+    var list = prov === "groq" ? groqModels(key) : Promise.resolve(null);
+    return list.then(function(info){
+      return callOpenAI(id, {text: '只輸出 JSON：{"ok":true}', temp: 0}, ctl).then(function(txt){
+        var c = coolGet(); delete c[id]; put("aiCool", c);
+        var r = parse(txt) || {ok: true}; r.models = info; return r;
+      });
+    }).then(null, function(e){ if (!key) put(prov === "groq" ? "groqKey" : "dsKey", old); throw new Error(e && e.msg ? (e.status ? e.status + " " : "") + e.msg : "連不上"); });
   }
   function status(){
     var c = coolGet(), w = get("aiCoolWhy", {}), u = get("aiUse", {}), out = [];
