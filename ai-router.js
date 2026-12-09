@@ -110,7 +110,9 @@
     document.head.appendChild(s);
   }
   function refreshBar(){
-    var now = Date.now(), slow = live.filter(function(j){ return j.cur && now - j.curAt >= j.slowMs && j.hasNext(); });
+    // 2026-12-09 家長：沒有代課老師可以換時也要說清楚，不要讓小朋友空等
+    var now = Date.now(), slow = live.filter(function(j){ return j.cur && now - j.curAt >= j.slowMs; });
+    slow.sort(function(a, b){ return (b.hasNext() ? 1 : 0) - (a.hasNext() ? 1 : 0); });
     if (!slow.length){ if (bar){ bar.remove(); bar = null; } return; }
     if (!document.body) return;
     css();
@@ -125,7 +127,8 @@
         refreshBar();
       };
     }
-    bar.querySelector("#aiSubTxt").textContent = "🐢 " + T[j.cur].name + "想了 " + Math.round((now - j.curAt) / 1000) + " 秒…";
+    bar.querySelector("#aiSubBtn").style.display = j.hasNext() ? "" : "none";
+    bar.querySelector("#aiSubTxt").textContent = "🐢 " + T[j.cur].name + "想了 " + Math.round((now - j.curAt) / 1000) + " 秒…" + (j.hasNext() ? "" : (j.noKey.length ? "（這台還沒設定其他老師的金鑰，沒有代課老師可以換）" : "（其他老師都試過了，再等一下）"));
   }
   setInterval(refreshBar, 1000);
   function toast(txt){
@@ -142,10 +145,13 @@
     var order = (job.order || ROUTES[kind]).slice();
     if (job.images && job.images.length) order = order.filter(function(id){ return T[id] && T[id].vision && !(job.images.length > 3 && T[id].prov === "groq"); });   // Groq 一次最多 3 張圖
     if (!job.gemini) order = order.filter(function(id){ return id !== "gemini"; });
+    // 沒有金鑰的老師（這台裝置沒設定 Groq／DeepSeek）不排班，免得「換代課老師」按了也沒人
+    var noKey = [];
+    order = order.filter(function(id){ if (!T[id] || T[id].prov === "gemini" || keyOf(T[id].prov)) return true; if (noKey.indexOf(T[id].prov) < 0) noKey.push(T[id].prov); return false; });
     // 冷卻中的排到最後（全部都在冷卻時還是會試，不會直接放棄）
     var ready = order.filter(function(id){ return !cooling(id) && !cooling(provId(id)); }), resting = order.filter(function(id){ return ready.indexOf(id) < 0; });
     order = ready.concat(resting);
-    var me = {cur: null, curAt: 0, slowMs: job.slowMs || SLOW[kind], skip: null, hasNext: null, cancel: null};
+    var me = {cur: null, curAt: 0, slowMs: job.slowMs || SLOW[kind], skip: null, hasNext: null, cancel: null, noKey: noKey};
     live.push(me);
     var errs = [], first = order[0], gemErr = null;
     function done(){ var i = live.indexOf(me); if (i >= 0) live.splice(i, 1); refreshBar(); }
@@ -158,7 +164,8 @@
         i++;
         if (i >= order.length){
           finished = true; done();
-          var e = new Error(gemErr ? gemErr.message : "AI 老師們現在都在忙，等一下再按一次試試看。" + (errs.length ? "（" + errs.join("、") + "）" : ""));
+          var e = new Error((gemErr ? gemErr.message : "AI 老師們現在都在忙，等一下再按一次試試看。" + (errs.length ? "（" + errs.join("、") + "）" : "")) +
+            (noKey.length ? "\n👉 這台還沒設定 " + noKey.map(function(p){ return p === "groq" ? "Groq" : "DeepSeek"; }).join("、") + " 金鑰，所以沒有代課老師可以換。請爸爸媽媽到英文 App 設定頁輸入金鑰，或用「新裝置一鍵設定」QR Code 把金鑰帶過來。" : ""));
           return reject(e);
         }
         var id = order[i], t = T[id], ctl = window.AbortController ? new AbortController() : {abort: function(){}, signal: undefined};
