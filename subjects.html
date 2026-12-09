@@ -822,7 +822,7 @@
         // 2026-12-06 家長：補習班拼寫要順便寫詞性和過去式，例如 put on a play (v.)(put)；慣用語只寫句子
         // Howard（Tree House 5）補習班的寫法是過去式在前：hurry (hurried)(v.)
         var full = w[0] + (w[2] === "idiom" ? "" : B.spellPastFirst ? (w[3] ? " (" + w[3] + ")" : "") + (w[3] ? "(" : " (") + w[2] + ")" : " (" + w[2] + ")" + (w[3] ? "(" + w[3] + ")" : ""));
-        LQ({t:"spell", type:"fill", spellPOS: {phrase: accOf(w[0]), pos: w[2] === "idiom" ? "" : w[2], past: w[3] || "", ex: B.spellPastFirst ? "片語 (過去式)(詞性)，例如 hurry (hurried)(v.)" : "片語 (詞性)(過去式)，例如 put on a play (v.)(put)"}, q:"Write it in English：" + w[1] + (w[2] === "idiom" ? "" : "\n（後面加括號寫詞性" + (w[3] ? "和過去式" : "") + "）"), acc: [full], ans: full, exp: "完整寫法：" + full + "（" + w[1] + "）"}, w[4]);
+        LQ({t:"spell", type:"fill", spellPOS: {phrase: accOf(w[0]), pos: w[2] === "idiom" ? "" : w[2], past: w[3] || "", ex: B.spellPastFirst ? "片語 (過去式)(詞性)，例如 hurry (hurried)(v.)" : "片語 (詞性)(過去式)，例如 put on a play (v.)(put)"}, q:"Write it in English：" + w[1] + (w[2] === "idiom" ? "" : "\n（後面加括號寫詞性" + (w[3] ? "和過去式" : "") + "）"), acc: [full], ans: full, exp: "完整寫法：" + full + "（" + w[1] + "）", say: B.spellSay ? noPar(w[0]) : ""}, w[4]);   // 2026-12-09 家長：Yuna 拼寫題要有發音
       });
       (d.syn || []).forEach(function(y){ var w = W.filter(function(x){ return x[0] === y[0]; })[0]; LQ(M("voc", "Which one means the same as “" + y[1] + "”?", [y[0]].concat(others(w || [y[0], "", ""], 0)), 0, y[1] + "＝" + y[0]), w ? w[4] : 0); });
       (d.gram || []).forEach(function(a){

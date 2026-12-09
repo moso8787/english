@@ -12,7 +12,8 @@
 window.TH9 = {
   book: "何嘉仁 Tree House 9",
   kid: "yuna",
-  short: "Tree House 9", idp: "e9a", bid: "th9", grade: 6, since: new Date(2026, 10, 26).getTime(),   // 2026-12-07：Howard 的 Tree House 5 也用這個檔（window.TH5）
+  short: "Tree House 9", idp: "e9a", bid: "th9", grade: 6, spellSay: true, since: new Date(2026, 10, 26).getTime(),   // 2026-12-07：Howard 的 Tree House 5 也用這個檔（window.TH5）
+  // spellSay：拼寫片語題（Write it in English）出現時自動唸英文，並有「再聽一次／慢慢唸」（2026-12-09 家長：Yuna 要邊看邊聽發音）
   // 補習班每週三、五上課；每個單元 6 堂（第 6 堂考 Quiz）。日期是預估，家長可以在家長區改「上到第幾堂」
   units: [
     {
