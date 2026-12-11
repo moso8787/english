@@ -131,7 +131,7 @@
     </div>
     <div class="card hide" id="asgCard" style="background:#fff8db;border:3px solid #ffd43b"></div>
     <button class="btn big2 hide" id="mapBtn" style="width:100%; margin:0 0 14px; background:#1f8fd0">🗺️ 學習大冒險地圖</button>
-    <button class="btn big2" id="blitzBtn" style="width:100%; margin:0 0 14px; background:#ff8a3d">⚡ 60 秒口算挑戰</button>
+    <button class="btn big2 hide" id="blitzBtn" style="width:100%; margin:0 0 14px; background:#ff8a3d">⚡ 60 秒口算挑戰</button><!-- 2026-12-11 家長：拿掉 60 秒口算挑戰（程式先留著） -->
     <div class="card" id="unitsCard">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 id="unitsTitle" style="margin:0">選單元</h2><button class="btn2" id="unitCtlBtn" style="font-size:15px;padding:6px 12px;margin:0">⚙️ 家長調整單元</button></div>
       <div id="unitCtlNote" class="muted" style="margin:6px 0 10px"></div>
@@ -4249,7 +4249,7 @@
   renderHome();
   var mapUnit = MAP.unit && UNITS.filter(function(u){ return u.id === MAP.unit; })[0];
   if (mapUnit){ cur.unit = mapUnit; cur.scope = MAP.scope; renderUnit(); }
-  else if (MAP.blitz) blitzOpen();
+  // 2026-12-11：60 秒口算挑戰拿掉了，舊網址 ?blitz=1 直接回首頁
   else if (MAP.parent) setTimeout(function(){ $("parentBtn").click(); }, 300);   // 地圖右上「📌 指定今天先做」按鈕直接開家長區（2026-12-04）
 })();
 </script>
