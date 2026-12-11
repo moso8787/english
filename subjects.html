@@ -192,9 +192,9 @@
   <!-- 家長區 -->
   <div id="parent" class="hide">
     <div class="card" style="background:#fff8db;border:3px solid #ffd43b">
-      <h2>📌 今天指定先做的單元</h2>
+      <h2>📌 今天（<span id="qpAsgDay"></span>）指定先做的單元</h2>
       <div class="muted">指定後，小朋友今天要先把那個單元整個測驗做完一次，才能考其他單元、玩 60 秒口算、用英文 App。只限今天，明天自動取消。選好後按下面的「📌 儲存指定」才會生效。</div>
-      <div id="qpAsg" style="display:flex;flex-wrap:wrap;margin-top:6px"></div>
+      <div id="qpAsg" style="margin-top:6px"></div>
       <button class="btn" id="asgSave" style="margin-top:8px">📌 儲存指定</button>
       <div class="note" id="asgNote"></div>
     </div>
@@ -3416,14 +3416,65 @@
     var hc = (window.SubSync && SubSync.hot) ? SubSync.hot("", 6).cfg : {on: true, x: 0.5, stars: 4, min: 5, ratio: 2};
     $("qpHotOn").checked = hc.on; $("qpHotX").value = hc.x; $("qpHotMin").value = hc.min; $("qpHotRatio").value = hc.ratio; $("qpHotStars").value = hc.stars;
     var tc = ttsCfg(); $("qpTtsRate").value = tc.rate; $("qpTtsVoice").value = tc.voice;
-    var asg = rules.assign || {};
-    $("qpAsg").innerHTML = readers.filter(function(r){ return gradeOf(r); }).map(function(r){
-      var g = gradeOf(r), a = asg[nameKey(r.name)], on = a && a.d === today() ? a.unit : "";
-      var opts = UNITS.filter(function(u){ return u.grade === g && !u.hidden; }).map(function(u){ return '<option value="' + esc(u.id) + '"' + (u.id === on ? " selected" : "") + ">" + esc(u.subjName + " " + u.title) + "</option>"; }).join("");
-      return '<label style="display:flex;align-items:center;gap:6px;font-size:18px;margin:4px 12px 4px 0">' + esc(r.name) + '<select class="qpAsgSel" data-kid="' + esc(nameKey(r.name)) + '" style="font-size:16px;padding:4px;border-radius:8px;max-width:300px"><option value="">（不指定）</option>' + opts + "</select></label>";
-    }).join("");
+    asgRender();
     var hk = handKids();
     $("qpHandKids").innerHTML = readers.filter(function(r){ return gradeOf(r); }).map(function(r){ return '<label style="display:inline-flex;align-items:center;gap:4px;font-size:18px;margin-right:12px"><input type="checkbox" class="qpHand" value="' + esc(r.id) + '"' + (hk.indexOf(r.id) >= 0 ? " checked" : "") + ">" + esc(r.name) + "</label>"; }).join("");
+  }
+  // 📌 指定先做＋🏫 各科學校進度（2026-12-11 家長：在指定卡片裡直接設定各科學校上到哪，方便挑今天要做的單元）
+  // 學校進度存在 subSchool[名字][前綴]＝正在上第幾單元（跟地圖「📍 學校上到這裡」同一份），subSchool[名字]._at[前綴]＝設定日期
+  var SCH_RE = /^([a-z]\d[a-z])-(\d+)$/;
+  function schOf(name){ try{ return Object.assign({}, window.SubSync && SubSync.school ? SubSync.school(name) : {}); }catch(_){ return {}; } }
+  function asgHearts(name, uid){ var r = ((store.get("subMap", {}) || {})[nameKey(name)] || {})[uid]; return heartsOf(r).length; }
+  function asgState(name, u){ return window.SubSync && SubSync.schoolState ? SubSync.schoolState(name, u.id, unitOrder(u)) : ""; }
+  function mdOf(d){ var m = /^\d{4}-(\d\d)-(\d\d)$/.exec(d || ""); return m ? (+m[1]) + "/" + (+m[2]) : ""; }
+  function asgOptions(r, on){
+    var g = gradeOf(r), nk = nameKey(r.name), us = UNITS.filter(function(u){ return u.grade === g && !u.hidden && (!u.kidOnly || nameKey(u.kidOnly) === nk); });
+    var lab = function(u){
+      var st = asgState(r.name, u), h = asgHearts(r.name, u.id);
+      var tag = st === "now" ? "📍學校在上 " : st === "done" ? "🏫教過 " : st === "lock" ? "🔒還沒教 " : "";
+      return tag + u.title + (h ? "（❤️" + h + "）" : "");
+    };
+    var opt = function(u, sel){ return '<option value="' + esc(u.id) + '"' + (sel ? " selected" : "") + ">" + esc(lab(u)) + "</option>"; };
+    var used = false, h = "";
+    var nowU = us.filter(function(u){ return asgState(r.name, u) === "now"; });
+    if (nowU.length) h += '<optgroup label="⭐ 學校正在上（建議）">' + nowU.map(function(u){ var s = !used && u.id === on; if (s) used = true; return '<option value="' + esc(u.id) + '"' + (s ? " selected" : "") + ">" + esc(u.subjName + "｜" + lab(u)) + "</option>"; }).join("") + "</optgroup>";
+    var subs = []; us.forEach(function(u){ if (subs.indexOf(u.subjName) < 0) subs.push(u.subjName); });
+    subs.forEach(function(sn){ h += '<optgroup label="' + esc(sn) + '">' + us.filter(function(u){ return u.subjName === sn; }).map(function(u){ var s = !used && u.id === on; if (s) used = true; return opt(u, s); }).join("") + "</optgroup>"; });
+    return h;
+  }
+  function asgRender(){
+    var asg = rules.assign || {};
+    $("qpAsgDay").textContent = mdOf(today());
+    $("qpAsg").innerHTML = readers.filter(function(r){ return gradeOf(r); }).map(function(r){
+      var g = gradeOf(r), nk = nameKey(r.name), a = asg[nk], on = a && a.d === today() ? a.unit : "", sc = schOf(r.name), at = sc._at || {};
+      var h = '<div class="apBox" style="margin:6px 0;width:100%"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:19px"><b>' + esc(r.name) + '</b>📌 今天先做' +
+        '<select class="qpAsgSel" data-kid="' + esc(nk) + '" style="font-size:16px;padding:4px;border-radius:8px;max-width:100%"><option value="">（不指定）</option>' + asgOptions(r, on) + "</select></div>";
+      // 各科學校進度
+      var pres = [], byPre = {};
+      UNITS.forEach(function(u){ var m = SCH_RE.exec(u.id); if (!m || u.grade !== g || u.hidden || u.subject === "eng") return; if (!byPre[m[1]]){ byPre[m[1]] = []; pres.push(m[1]); } byPre[m[1]].push({n: +m[2], u: u}); });
+      h += '<div style="margin-top:6px;font-size:16px;color:var(--ink)">🏫 學校上到哪（看聯絡簿／課本）：</div><div style="display:flex;flex-wrap:wrap;gap:4px 14px">';
+      pres.forEach(function(pre){
+        var L = byPre[pre], v = +sc[pre] || 0, s0 = L[0].u;
+        h += '<label style="display:flex;align-items:center;gap:4px;font-size:16px;margin:2px 0">' + esc(s0.subjName) +
+          '<select class="qpSchSel" data-name="' + esc(r.name) + '" data-pre="' + pre + '" style="font-size:15px;padding:3px;border-radius:8px;max-width:230px"><option value="0">（沒設定）</option>' +
+          L.map(function(x){ return '<option value="' + x.n + '"' + (x.n === v ? " selected" : "") + ">" + esc("正在上 " + x.u.title) + "</option>"; }).join("") + "</select>" +
+          '<span class="muted" style="font-size:13px">' + (v && at[pre] ? mdOf(at[pre]) + " 設定" : "") + "</span></label>";
+      });
+      h += '</div><div class="muted" style="font-size:13px">英文補習班單元照上課日期自動打開，不用設定。學校正在上的單元前面的會標「🏫教過」，後面的「🔒還沒教」小朋友先不能練。</div></div>';
+      return h;
+    }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll(".qpSchSel"), function(x){ x.onchange = function(){
+      var name = x.getAttribute("data-name"), pre = x.getAttribute("data-pre"), n = +x.value || 0;
+      var all = store.get("subSchool", {}) || {}, k = nameKey(name), o = schOf(name), at = Object.assign({}, o._at || {});
+      if (n){ o[pre] = n; at[pre] = today(); } else { delete o[pre]; delete at[pre]; }
+      o._at = at; all[k] = o; store.set("subSchool", all); syncSoon(800);
+      // 指定選單重畫（保留還沒儲存的選擇）
+      var keep = {}; Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(y){ keep[y.getAttribute("data-kid")] = y.value; });
+      var save = rules.assign; rules = Object.assign({}, rules, {assign: Object.assign({}, save)});
+      Object.keys(keep).forEach(function(kk){ if (keep[kk]) rules.assign[kk] = {d: today(), unit: keep[kk]}; else delete rules.assign[kk]; });
+      asgRender(); rules = Object.assign({}, rules, {assign: save});
+      $("asgNote").textContent = "🏫 已記下：" + name + " " + x.parentNode.firstChild.textContent + " " + x.options[x.selectedIndex].text.replace("正在上 ", "學校正在上「") + (n ? "」" : "") + "（" + mdOf(today()) + "）";
+    }; });
   }
   // 📌 指定單元自己一個儲存鈕（2026-12-03 家長：放家長區最上面）
   function asgRead(){ var asg = {}; Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(x){
