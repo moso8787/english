@@ -1338,6 +1338,14 @@ function progData(){
   Object.keys((store.get("subSeen", {}) || {})[k] || {}).forEach(function(q){ seen[q.split(":").pop()] = 1; });
   var P = (store.get("subPaidQ", {}) || {})[k] || {};
   Object.keys(P).forEach(function(q){ if (+P[q] >= 1) right[q.split(":").pop()] = 1; });
+  // 2026-12-12：補習班英文單元以前答對不會記在 subPaidQ（不每題給點）→ 用永久錯題紀錄補：
+  //   錯過之後又答對、最近一次滿分＝答對；練過但從來沒錯過（不在錯題紀錄裡）＝答對
+  var WL = (store.get("subWrongLog", {}) || {})[k] || {}, everWrong = {};
+  Object.keys(WL).forEach(function(u){ Object.keys(WL[u] || {}).forEach(function(q){
+    var r = WL[u][q] || {}, h = q.split(":").pop(), lh = (r.h || [])[(r.h || []).length - 1];
+    everWrong[h] = 1; if ((r.r || 0) > 0 || (lh && lh.sc >= 1)) right[h] = 1;
+  }); });
+  Object.keys(seen).forEach(function(h){ if (!everWrong[h]) right[h] = 1; });
   function hashes(uid){
     var e = idx && idx.u && idx.u[uid]; if (!e) return null;
     if (e.h != null) return e.h ? e.h.split(",") : [];

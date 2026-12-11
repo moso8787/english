@@ -2462,6 +2462,8 @@
     if (!cur.unit) return;
     if (cur.ai){ cur.payScore = (cur.payScore || 0) + sc; return; }   // AI 出的新題：照得分算（考完一起給）
     var k = nameKey(kidName()), id = qKey(q), P = paidQ[k] = paidQ[k] || {}, prev = Math.max(P[id] || 0, (cur.pend || {})[id] || 0), add = Math.max(0, Math.min(1, sc) - prev);
+    // 2026-12-12：補習班單元不每題給點（每顆心 3 點），但「答對過」還是要記，地圖「各科章節進度」的答對題數才不會一直是 0
+    if (cur.unit.stage){ if (add > 0){ P[id] = Math.min(1, sc); store.set("subPaidQ", paidQ); syncSoon(); } return; }
     if (sc > 0 && add <= 0){ if (isMapLevel()) noPayToast(); return; }
     if (add <= 0) return;
     if (isMapLevel()){   // 地圖關卡：答對馬上給
@@ -4023,7 +4025,7 @@
     var days = Object.keys(s.day).sort(); while (days.length > 60) delete s.day[days.shift()];
   }
   function logStat(q, sc, errType, src){
-    if (!cur.unit || cur.unit.subject !== "math") return;
+    if (!cur.unit || cur.ai) return;   // 2026-12-12：原本只記數學，現在每一科都記（學習狀況頁才看得到各科）
     logRaw(topicKey(q), sc, errType, src); saveStats();
   }
   function fixStat(q, oldSc, newSc){
@@ -4044,7 +4046,7 @@
   var stOpen = {};
   function renderStats(){
     var box = $("stKids"); box.innerHTML = "";
-    readers.filter(function(r){ return gradeOf(r) === 6; }).forEach(function(r){
+    readers.filter(function(r){ return gradeOf(r) === 4 || gradeOf(r) === 6; }).forEach(function(r){   // 2026-12-12：原本只列 6 年級，Howard 看不到自己的按鈕
       var b = document.createElement("button"); b.className = "kid" + (r.id === cur.kid ? " on" : "");
       b.innerHTML = avHtml(r) + " " + esc(r.name);
       b.onclick = function(){ cur.kid = r.id; renderStats(); };
@@ -4056,23 +4058,41 @@
     var week = 0; for (var i = 0; i < 7; i++){ var d = new Date(); d.setDate(d.getDate() - i); week += (s.day[dstr(d)] || {n:0}).n; }
     var tot = keys.reduce(function(a, k){ return a + s.t[k].n; }, 0), ov = avg(all);
     $("stSummary").innerHTML = '<div><b>' + tot + '</b>總共練習題數</div><div><b>' + week + '</b>最近 7 天</div><div><b>' + (ov == null ? "－" : Math.round(ov * 100) + "%") + '</b>整體平均</div><div><b>' + hw + '</b>作業檢查題數</div>';
-    // 各單元
+    // 各單元（2026-12-12：原本寫死 6 年級數學，現在照這個小朋友的年級列出每一科的單元）
     var ub = $("stUnits"); ub.innerHTML = "";
-    var topicRows = [];
-    MATH6A.forEach(function(c){
-      var uid = "m6a-" + c.no, sc = [], n = 0;
-      keys.filter(function(k){ return k.indexOf(uid + ":") === 0; }).forEach(function(k){ sc = sc.concat(s.t[k].last); n += s.t[k].n; });
-      var b = document.createElement("button"); b.className = "hb";
-      b.innerHTML = hbar(c.title, avg(sc), n ? n + " 題" : "");
-      var sub = document.createElement("div"); sub.className = "sub" + (stOpen[uid] ? "" : " hide");
-      Object.keys(c.topicName).forEach(function(t){
-        var st = s.t[uid + ":" + t], p = st ? avg(st.last) : null;
-        sub.insertAdjacentHTML("beforeend", '<div class="hb">' + hbar(c.topicName[t], p, st ? st.n + " 題" : "") + "</div>");
-        if (st && st.last.length >= 2) topicRows.push({uid:uid, t:t, name:c.topicName[t], unit:c.title, p:p, n:st.n});
+    var topicRows = [], kr = readers.filter(function(x){ return x.id === cur.kid; })[0], g = kr ? gradeOf(kr) : null, nk = nameKey(kidName());
+    var mrec = (store.get("subMap", {}) || {})[nk] || {};
+    var SUBJ_ORDER = ["math", "chi", "eng", "sci", "soc"];
+    var myUnits = UNITS.filter(function(u){ return u.grade === g && !u.hidden && !u.stage && (!u.kidOnly || nameKey(u.kidOnly) === nk); });
+    SUBJ_ORDER.concat(myUnits.map(function(u){ return u.subject; })).filter(function(x, i, a){ return a.indexOf(x) === i; }).forEach(function(sj){
+      var us = myUnits.filter(function(u){ return u.subject === sj; }); if (!us.length) return;
+      var rows = [], sAll = [], nAll = 0;
+      us.forEach(function(c){
+        var uid = c.id, sc = [], n = 0;
+        keys.filter(function(k){ return k.indexOf(uid + ":") === 0; }).forEach(function(k){ sc = sc.concat(s.t[k].last); n += s.t[k].n; });
+        var p = avg(sc), right = n ? n + " 題" : "";
+        if (p == null){   // 還沒有每題統計（以前只記數學）：用地圖測驗紀錄最近 5 次的答對比例
+          var hs = ((mrec[uid] || {}).hist || []).filter(function(h){ return h.n > 0; }).slice(-5);
+          if (hs.length){ p = hs.reduce(function(a, h){ return a + Math.min(1, h.s / h.n); }, 0) / hs.length; right = "最近 " + hs.length + " 次測驗"; }
+        }
+        if (p != null) sAll.push(p); nAll += n;
+        var b = document.createElement("button"); b.className = "hb";
+        b.innerHTML = hbar(c.title.replace(/^🏠 /, ""), p, right);
+        var sub = document.createElement("div"); sub.className = "sub" + (stOpen[uid] ? "" : " hide");
+        Object.keys(c.topicName || {}).forEach(function(t){
+          var st = s.t[uid + ":" + t], tp = st ? avg(st.last) : null;
+          sub.insertAdjacentHTML("beforeend", '<div class="hb">' + hbar(c.topicName[t], tp, st ? st.n + " 題" : "") + "</div>");
+          if (st && st.last.length >= 2) topicRows.push({uid:uid, t:t, name:c.topicName[t], unit:c.title.replace(/^🏠 /, ""), p:tp, n:st.n});
+        });
+        b.onclick = function(){ stOpen[uid] = !stOpen[uid]; sub.classList.toggle("hide"); };
+        rows.push(b, sub);
       });
-      b.onclick = function(){ stOpen[uid] = !stOpen[uid]; sub.classList.toggle("hide"); };
-      ub.appendChild(b); ub.appendChild(sub);
+      var hd = document.createElement("div"); hd.style.cssText = "font-weight:800;font-size:19px;margin:14px 0 4px";
+      var sp = avg(sAll);
+      hd.textContent = (SUBJ_EMOJI[sj] || "📚") + " " + us[0].subjName + "・" + us.map(function(u){ return u.book; }).filter(function(x, i, a){ return x && a.indexOf(x) === i; }).join("、") + (sp == null ? "　還沒練" : "　平均 " + Math.round(sp * 100) + "%") + (nAll ? "・" + nAll + " 題" : "");
+      ub.appendChild(hd); rows.forEach(function(x){ ub.appendChild(x); });
     });
+    if (!myUnits.length) ub.innerHTML = '<div class="muted">還沒有設定這個小朋友的年級。</div>';
     // 最需要加強
     var weak = topicRows.filter(function(r){ return r.p < 0.8; }).sort(function(a, b){ return a.p - b.p; }).slice(0, 3);
     var wb = $("stWeak"); wb.innerHTML = weak.length ? "" : '<div class="muted">' + (topicRows.length ? "目前練過的主題都很熟練，太棒了！⭐" : "多練幾題之後，這裡會列出最需要加強的主題。") + "</div>";
@@ -4080,7 +4100,7 @@
       var d = document.createElement("div"); d.className = "rev row"; d.style.justifyContent = "space-between";
       d.innerHTML = "<div>" + level(r.p).i + " <b>" + esc(r.name) + '</b><div class="muted">' + esc(r.unit) + "・最近平均 " + Math.round(r.p * 100) + "%</div></div>";
       var go = document.createElement("button"); go.className = "btn"; go.textContent = "去練習";
-      go.onclick = function(){ cur.unit = UNITS.filter(function(u){ return u.id === r.uid; })[0]; cur.scope = r.t; renderUnit(); };
+      go.onclick = function(){ cur.unit = UNITS.filter(function(u){ return u.id === r.uid; })[0]; cur.scope = cur.unit && cur.unit.th9 ? "all" : r.t; renderUnit(); };
       d.appendChild(go); wb.appendChild(d);
     });
     // 常犯的錯

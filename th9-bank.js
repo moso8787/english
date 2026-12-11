@@ -12,7 +12,7 @@
 window.TH9 = {
   book: "何嘉仁 Tree House 9",
   kid: "yuna",
-  short: "Tree House 9", idp: "e9a", bid: "th9", grade: 6, spellSay: true, since: new Date(2026, 10, 26).getTime(),   // 2026-12-07：Howard 的 Tree House 5 也用這個檔（window.TH5）
+  short: "Tree House 9", idp: "e9a", bid: "th9", grade: 6, spellSay: true, v2From: "2026-12-08", since: new Date(2026, 10, 26).getTime(),   // 2026-12-07：Howard 的 Tree House 5 也用這個檔（window.TH5）
   // spellSay：拼寫片語題（Write it in English）出現時自動唸英文，並有「再聽一次／慢慢唸」（2026-12-09 家長：Yuna 要邊看邊聽發音）
   // 補習班每週三、五上課；每個單元 6 堂（第 6 堂考 Quiz）。日期是預估，家長可以在家長區改「上到第幾堂」
   units: [
@@ -448,6 +448,22 @@ function TH_SETUP(T){
     T.units.forEach(function(u){
       var o = out[u.id] = {}, rec = m[u.id] || {best: 0, paid: 0, hist: []}, sg = rec.stages = rec.stages || {};
       if (!rec.v2){ if (Object.keys(sg).length) rec.oldStages = sg; sg = rec.stages = {}; var os = rec.oldStages || {}; if (os[9]) sg[9] = os[9]; if (os[10]) sg[10] = os[10]; rec.v2 = 1; changed = true; }   // 12/7 改成每堂 2 顆心：舊的小考星星留著
+      // 2026-12-12：同步合併以前會把 stages／write 弄丟（sub-sync.js 已修）→ 從考試歷史 hist（每筆有 h＝第幾顆心）補回來
+      var HB = T.hearts(u), v2From = T.v2From || "";
+      (rec.hist || []).forEach(function(e){
+        if (!e || !e.h || !(e.st >= 0) || String(e.d || "") < v2From) return;
+        var H0 = HB[e.h - 1]; if (!H0) return;
+        if (H0.kind === "w"){
+          var ww = (rec.write = rec.write || {})[H0.L] = rec.write[H0.L] || {};
+          if ((ww.st || 0) < e.st){ ww.st = e.st; ww.n = Math.max(ww.n || 0, 1); ww.d = ww.d && ww.d > e.d ? ww.d : e.d; changed = true; }
+        } else {
+          var s1 = sg[e.h] = sg[e.h] || {}, col = e.n && e.s / e.n >= 0.9 ? "y" : "r";
+          if ((s1.st || 0) < e.st || (e.st >= 4 && col === "y" && s1.c !== "y")){
+            if (e.st >= 4 && !((s1.st || 0) >= 4)) s1.hd = e.d;
+            s1.st = Math.max(s1.st || 0, e.st); if (e.st >= 4 && (!s1.c || col === "y")) s1.c = col; s1.d = s1.d || e.d; changed = true;
+          }
+        }
+      });
       var wr = rec.write || {};
       T.hearts(u).forEach(function(H){
         if (H.kind === "q") return;

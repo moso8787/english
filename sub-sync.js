@@ -88,7 +88,35 @@
     var hs = function(r){ return Array.isArray(r.hearts) ? r.hearts : (r.hist || []).filter(function(h){ return (+h.st || 0) >= 4; }).map(function(h){ return h.n && h.s / h.n >= 0.9 ? "y" : "r"; }).slice(0, 10); };
     var ha = hs(a), hb = hs(b), ny = function(x){ return x.filter(function(c){ return c === "y"; }).length; };
     var H = ha.length !== hb.length ? (ha.length > hb.length ? ha : hb) : (ny(ha) >= ny(hb) ? ha : hb);
-    return {best: best, paid: Math.max(a.paid || 0, b.paid || 0), hearts: H.slice(), passN: H.length, pass: H.length >= 10, chest: H.length >= 5, chest2: H.length >= 10, hist: hist.slice(-20), last: last};
+    // 2026-12-12 修正：以前只留下面這幾個欄位，補習班單元的 stages（每顆心的星星）、write（考寫星星）、v2 都被丟掉 → 心一直消失
+    //   現在其他欄位都留著（比較新的那份優先），stages／write 每一顆取比較好的
+    var newer = (lb.t || 0) >= (la.t || 0) ? b : a, older = newer === b ? a : b;
+    var o = Object.assign({}, older, newer);
+    if (a.stages || b.stages){
+      var sg = {}, sa = a.stages || {}, sb = b.stages || {};
+      Object.keys(sa).concat(Object.keys(sb)).forEach(function(h){
+        var x = sa[h], y = sb[h]; if (!x || !y){ sg[h] = Object.assign({}, x || y); return; }
+        var z = Object.assign({}, x, y);
+        z.st = Math.max(x.st || 0, y.st || 0); z.avg = Math.max(x.avg || 0, y.avg || 0); z.n = Math.max(x.n || 0, y.n || 0);
+        if (x.paper || y.paper) z.paper = Math.max(x.paper || 0, y.paper || 0);
+        z.c = x.c === "y" || y.c === "y" ? "y" : (x.c || y.c); if (!z.c) delete z.c;
+        var hd = [x.hd, y.hd].filter(Boolean).sort()[0]; if (hd) z.hd = hd;
+        sg[h] = z;
+      });
+      o.stages = sg;
+      H = Object.keys(sg).map(Number).sort(function(p, q){ return p - q; }).filter(function(h){ return (sg[h].st || 0) >= 4; }).map(function(h){ return sg[h].c || "r"; });
+    }
+    if (a.write || b.write){
+      var wr = {}, wa = a.write || {}, wb = b.write || {};
+      Object.keys(wa).concat(Object.keys(wb)).forEach(function(L){
+        var x = wa[L], y = wb[L]; if (!x || !y){ wr[L] = Object.assign({}, x || y); return; }
+        wr[L] = {st: Math.max(x.st || 0, y.st || 0), n: Math.max(x.n || 0, y.n || 0), d: [x.d, y.d].filter(Boolean).sort().pop()};
+      });
+      o.write = wr;
+    }
+    if (a.v2 || b.v2) o.v2 = 1;
+    var HN = o.heartN || 10;
+    return Object.assign(o, {best: best, paid: Math.max(a.paid || 0, b.paid || 0), hearts: H.slice(), passN: H.length, pass: H.length >= HN, chest: H.length >= 5, chest2: H.length >= HN, hist: hist.slice(-40), last: last});
   }
   function mergeStats(a, b){
     if (!a) return b; if (!b) return a;
