@@ -1471,7 +1471,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/9 第 85 版";
+  const APP_VER = "12/11 第 86 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -4251,7 +4251,11 @@ ${task}
       clearInterval(tick); loading.remove();
       if (chat !== myChat) return;
       if (said && said.cancelled) return;
-      if (said && said.node) renderFeedback(said, r.feedback);
+      // 2026-12-11：AI 有回台詞但沒給 feedback（有些代課老師會漏掉或被截斷）→ 另外只要回饋，不要直接顯示「沒有拿到 AI 回饋」
+      if (said && said.node){
+        if (fbOk(r.feedback)) renderFeedback(said, r.feedback);
+        else fbRetry(said, basePrompt.split("第二步，")[0].replace(/只輸出 JSON[\s\S]*$/, ""));
+      }
       (Array.isArray(r.goals_done) ? r.goals_done : []).forEach(i => { i = +i; if (i >= 0 && i < chat.brief.goals.length) chat.goalsDone.add(i); });
       renderGoals();
       chat.hints = fitLen((Array.isArray(r.hints) ? r.hints : []).filter(h => h && h.en).map(h => ({en: asText(h.en), zh: asText(h.zh)}))).slice(0, 3);
@@ -4797,6 +4801,27 @@ ${chat.hints.map(h => "- " + h.en).join("\n") || "（沒有）"}
     return wrap;
   }
 
+  // AI 回饋有沒有內容
+  function fbOk(fb){ return !!(fb && typeof fb === "object" && (asText(fb.corrected) || asText(fb.literal) || asText(fb.praise) || Array.isArray(fb.grammar))); }
+  // 只要這一句的回饋：最多自動試 2 次，還是沒有就給「🔄 再拿一次回饋」按鈕
+  async function fbRetry(said, ctx, tries){
+    tries = tries || 0;
+    const wait = el("div","muted","⏳ 正在幫這句拿 AI 回饋…"); said.node.appendChild(wait);
+    const prompt = ctx + `
+
+這次只要做「第一步」：檢查學生這句話。不用接著對話。
+只輸出 JSON：{"feedback":{"literal":"","sounds":"","good":true,"grammar_score":100,"praise":"","corrected":"","alternatives":[{"en":"","zh":"","note":""}],"grammar":[],"pronunciation":[{"word":"","heard":"","how":""}]}}`;
+    let fb = null, why = "";
+    try{ const r = await gemini(prompt); fb = r && (r.feedback || (r.corrected || r.literal ? r : null)); }catch(e){ why = String(e && e.message || e); }
+    wait.remove();
+    if (!said.node.isConnected || said.cancelled) return;
+    if (fbOk(fb)){ renderFeedback(said, fb); return; }
+    if (tries < 1 && !/cancel/.test(why)) return fbRetry(said, ctx, tries + 1);
+    const row = el("div","muted","這句的 AI 回饋暫時拿不到" + (why && !/cancel/.test(why) ? "（" + why.slice(0, 60) + "）" : "") + "。");
+    const b = el("button","s","🔄 再拿一次回饋"); b.style.marginLeft = "8px";
+    b.onclick = () => { row.remove(); fbRetry(said, ctx, 0); };
+    row.appendChild(b); said.node.appendChild(row);
+  }
   function renderFeedback(said, fb){
     const box = el("div","fb");
     const heardSet = new Set([said.text, ...(said.alts || [])].flatMap(x => tokens(x).map(t => t.norm)));
