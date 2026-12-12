@@ -486,7 +486,7 @@ function renderAcct(){
     var dI = window.SubSync && SubSync.daily ? SubSync.daily(kid.name, kidGrade()) : null;
     h += '<div class="dbar"><span class="dch" id="clockBar" style="background:rgba(77,171,247,.18);border-color:#4dabf7">' + clockTxt() + "</span></div>";
     h += '<div class="dbar">' + (dI ? '<span class="dch">🔥 今日挑戰：' + dI.zh + (dI.why ? "（" + dI.why + "）" : "") + "　點數 ×" + dI.x + "</span>" : "") +
-      (function(){ var aa = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; if (!aa) return ""; return '<span class="dch" style="background:' + (aa.done ? "rgba(64,192,87,.25);border-color:#40c057" : "rgba(255,212,59,.3);border-color:#fcc419") + '">' + (aa.done ? "📌 指定的「" + aa.title + "」完成了 ✅" : "📌 爸媽指定今天先做：" + aa.title + (aa.off ? "（今天先解除）" : "（做完才能練別科）")) + "</span>"; })() +
+      (function(){ var aa = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; if (!aa) return ""; return '<span class="dch" style="background:' + (aa.done ? "rgba(64,192,87,.25);border-color:#40c057" : "rgba(255,212,59,.3);border-color:#fcc419") + '">' + (aa.done ? "📌 指定的「" + aa.title + "」完成了 ✅" + spinTag(kid.name) : "📌 爸媽指定今天先做：" + aa.title + (aa.off ? "（今天先解除）" : "（第一次考就拿 4 星以上，可以轉 🎡 轉盤！）")) + "</span>"; })() +
       (function(){ var hI = window.SubSync && SubSync.hot ? SubSync.hot(kid.name, kidGrade()) : null; return hI && hI.list.length ? '<span class="dch" style="background:rgba(255,146,43,.2);border-color:#ff922b" title="最近 7 天練很多、平均 ' + hI.cfg.stars + ' 顆星以上的科目，點數只有一半，去練別科吧！">📉 ' + hI.list.map(function(c){ return c.zh + "（7 天 " + c.n + " 次、" + c.stars + "★）"; }).join("、") + "練很多了：點數 ×" + hI.x + "</span>" : ""; })() +
       '<button class="bz" id="ptBtn" style="background:#e8590c">🎁 點數・簽到・任務</button>' + (window.ChestBag ? '<button class="bz" id="bagBtn" style="background:#7048e8">🎒 寶箱背包' + (function(){ var n = bagCount(); return n ? "（" + n + "）" : ""; })() + "</button>" : "") + "</div>";
   }catch(_){}
@@ -1850,6 +1850,14 @@ function toMap(p){ return [(p[0] - ox) / z, (p[1] - oy) / z - world().oy]; }
 function pinAt(x, y){ var best = -1, bd = 48; world().levels.forEach(function(lv, i){ var d = Math.hypot(lv.xy[0] - x, lv.xy[1] - 25 - y); if (d < bd){ bd = d; best = i; } }); return best; }
 function examAt(x, y){ var L = exams(); for (var i = 0; i < L.length; i++){ var an = examAnchor(L[i]); if (an && Math.hypot(an.x - x, an.y - 10 - y) < 32) return L[i]; } return null; }
 var BALLOON = [118, 108];
+// 🎡 今天的轉盤結果（subjects.html 的 subSpin，2026-12-12）：給帳號卡的 📌 指定標籤用
+function spinTag(name){
+  try{
+    var d = window.UseTime && UseTime.dayKey ? UseTime.dayKey() : "", r = ((JSON.parse(localStorage.getItem("subSpin") || "{}") || {})[String(name).toLowerCase()] || {})[d];
+    if (!r || r.miss) return "";
+    return "　🎡 " + (r.w === "blue" ? "藍色" : "綠色") + "轉盤：" + (r.chest ? (r.w === "blue" ? "藍" : "綠") + "寶箱 🎁" : "+" + r.amt + " 點");
+  }catch(_){ return ""; }
+}
 // 📌 爸媽指定今天先做的單元（2026-12-07 家長：地圖上做記號，一看就知道要先做這個）
 function asgNow(){ try{ var a = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; return a && a.unit ? a : null; }catch(_){ return null; } }
 function asgMatch(lv, a){ return !!(a && lv && lv.uid && (lv.uid === a.unit || a.unit.indexOf(lv.uid + "-h") === 0)); }

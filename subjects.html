@@ -3956,7 +3956,7 @@
     if (!a){ c.classList.add("hide"); return; }
     c.classList.remove("hide");
     c.innerHTML = a.done ? '<h2 style="margin:0">📌 今天指定的「' + esc(a.title) + '」完成了 ✅</h2><div class="muted">其他科目都可以練了！</div>'
-      : '<h2 style="margin:0 0 6px">📌 爸爸媽媽指定今天先做：' + esc(a.title) + '</h2><div class="muted">' + (a.off ? "家長今天先解除了，可以先練別的。" : "整個單元的測驗完整做完一次，才能練其他科目喔。") + '</div><button class="btn" id="asgGoBtn" style="margin-top:8px">🚀 現在去做</button>';
+      : '<h2 style="margin:0 0 6px">📌 爸爸媽媽指定今天先做：' + esc(a.title) + '</h2><div class="muted">' + (a.off ? "家長今天先解除了，可以先練別的。" : "🎡 第一次考就拿 4 星以上可以轉綠色轉盤，答對 90% 以上（黃心）轉藍色轉盤！<br>整個單元做完一次，才能練其他科目喔。") + '</div><button class="btn" id="asgGoBtn" style="margin-top:8px">🚀 現在去做</button>';
     var g = $("asgGoBtn"); if (g) g.onclick = function(){ asgGo(a); };
   }
   function asgGate(){
@@ -3966,7 +3966,7 @@
     ov.style.cssText = "position:fixed;inset:0;background:#0007;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
     ov.innerHTML = '<div style="background:#fff;border-radius:22px;max-width:520px;width:100%;padding:22px;box-shadow:0 10px 40px #0005;font-size:19px;line-height:1.6;text-align:center">' +
       '<div style="font-size:44px">📌</div><h2 style="margin:4px 0 10px">先完成爸爸媽媽指定的單元</h2>' +
-      '<div>今天要先把 <b style="color:#e8590c">' + esc(a.title) + '</b> 整個單元的測驗做完一次，才能練其他科目喔！</div>' +
+      '<div>今天要先把 <b style="color:#e8590c">' + esc(a.title) + '</b> 整個單元的測驗做完一次，才能練其他科目喔！<br>🎡 第一次考就拿 4 星以上可以轉轉盤！</div>' +
       '<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px"><button class="btn" id="asgGo2" style="width:100%;background:#2f9e44">🚀 現在去做</button><button class="btn2" id="asgNo" style="width:100%">知道了</button></div></div>';
     document.body.appendChild(ov);
     $("asgGo2").onclick = function(){ ov.remove(); asgGo(a); };
