@@ -1220,7 +1220,13 @@ function subjStat(sj){
     if (r && r.stages && !(r.hist || []).length && !(r.hearts || []).length) r = null;   // 補習班單元剛建好、還沒考過：不算「做過」
     if (l.uid.indexOf("eng:") === 0){   // 英文單元：心數換成 5 顆星的分數
       var mx = (r && r.max) || l.heartMax || 5; st.heartsMax += mx;
-      if (r){ sum += Math.min(5, (r.best || 0) / mx * 5); st.tests++; st.hearts += Math.min(r.best || 0, mx); }
+      if (r){
+        st.hearts += Math.min(r.best || 0, mx);
+        // 2026-12-12 家長：星星是「做過的測驗平均幾星」，不是「拿到幾成的心」（以前心少的單元會算成 1 星，把英文拉低）
+        //   單元：裡面每一份做過的課文／單字卡各算一次（英文 App 的平均星數）；單份課文／單字卡：它自己的平均星數
+        var its = r.unitHearts ? (engById[l.uid] || {}).list || [] : [engById[l.uid]];
+        its.forEach(function(it){ var es = it && engStat(it); if (es && es.done){ sum += Math.max(0, Math.min(5, (es.avg || 0) * (es.total || 1) / es.done)); st.tests++; } });   // 只平均做過的句子／單字
+      }
     } else {
       st.heartsMax += l.heartMax || HEART_N;
       if (r){ (r.hist || []).forEach(function(h){ if (h && h.st != null){ sum += Math.max(0, Math.min(5, +h.st || 0)); st.tests++; } }); st.hearts += heartsU(l.uid).length; }
