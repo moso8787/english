@@ -1471,7 +1471,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/11 第 86 版";
+  const APP_VER = "12/12 第 87 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -3775,10 +3775,13 @@ ${c.context || ""}
   $("cLen").onchange = () => store.set("cLen", $("cLen").value);
   // 給你的建議句子要多短：每句英文的字數上限，加上用簡單常用的說法
   const lenMax = () => +($("cLen").value || 12);
-  const lenRule = () => `每句英文最多 ${lenMax()} 個英文字、只要一句話，用日常常用的簡單說法，不要用冷僻的字、俚語或很長的子句，要讓學生容易記住、馬上說得出口`;
+  const lenRule = () => `每句英文最多 ${lenMax()} 個英文字、只要一句話，用日常常用的簡單說法，不要用冷僻的字、俚語或很長的子句，要讓學生容易記住、馬上說得出口。每句都必須是學生自己在對話裡「直接說出口的話」（例如 What time is check-out?），不能寫成任務說明或指令（例如 Ask about the check-out time.、Request a map.）`;
   // 超過字數太多的句子排到後面；有夠短的就把太長的拿掉
   const wordCount = t => String(t || "").trim().split(/\s+/).filter(Boolean).length;
+  // 2026-12-12：小模型有時把「目標」寫成指令（Ask about…、Request…）當建議句 → 拿掉，不讓小朋友照著唸
+  const isInstr = t => /^\s*(ask|request|inquire|enquire|find out|confirm|mention|explain|describe|tell (the|him|her|them)|offer|suggest|express|state|politely)\b/i.test(String(t || "")) && !/\?\s*$/.test(String(t || ""));
   function fitLen(list){
+    list = list.filter(h => !isInstr(h.en));
     const max = lenMax(), ok = list.filter(h => wordCount(h.en) <= max + 3);
     return ok.length ? ok : list.slice().sort((a, b) => wordCount(a.en) - wordCount(b.en));
   }
@@ -4435,6 +4438,8 @@ ${prev}
     chat.hintUsed = true;
     renderHints();
     box.hidden = false;
+    // 2026-12-12：這一輪的建議都被拿掉了（寫成指令）→ 自動請 AI 重想
+    if (!chat.hints.length){ const b = [...box.querySelectorAll("button")].find(x => /再給我/.test(x.textContent)); if (b) moreHints(b); }
   };
   function renderHints(){
     const box = $("hintBox"); box.innerHTML = "";

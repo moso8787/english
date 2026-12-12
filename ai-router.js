@@ -24,7 +24,7 @@
   };
   // ── 排班表：左邊先上，失敗或冷卻中就換右邊 ──
   var ROUTES = {
-    fast:        ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "gemini", "groq:llama-3.3-70b-versatile", "ds:deepseek-flash"],   // 英文對話、口說教練、英文造句
+    fast:        ["gemini", "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:llama-3.3-70b-versatile", "ds:deepseek-flash"],   // 英文對話、口說教練、英文造句（2026-12-12 家長：Gemini 優先，Groq 代課，還不行再 DeepSeek）
     teach:       ["groq:qwen/qwen3.8-27b", "gemini", "groq:openai/gpt-oss-120b", "ds:deepseek-flash"],                                       // 數學／自然／社會講解
     think:       ["gemini", "groq:openai/gpt-oss-120b", "ds:deepseek-flash"],                                                                  // AI 出題、要算對的
     chinese:     ["gemini", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b"],                                                                     // 國語、作文講評、本週檢討
