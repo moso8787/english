@@ -195,7 +195,7 @@ small{display:block;color:rgba(255,255,255,.8);font-weight:500;font-size:15px;ma
 </main>
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
-<script src="ai-router.js?v=3"></script>
+<script src="ai-router.js?v=4"></script>
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
@@ -1165,6 +1165,7 @@ function weekReview(force){
   if (fresh && !force) return;
   mapGemini(weekPrompt(D)).then(function(rv){
     if (!rv || !Array.isArray(rv.subjects)) throw new Error("bad");
+    rv.tch = rv.__teacher || "gemini";   // 🏷️ 2026-12-12：記下是哪位 AI 老師寫的（存起來以後還看得到）
     all = store.get("subWeekRev", {}) || {}; all[k] = {wk: D.wk, at: Date.now(), sig: sig, rv: rv}; store.set("subWeekRev", all);
     if ($("wkBody")) showWeek(D, rv, false, Date.now());
   }).catch(function(){ if ($("wkBody")) showWeek(D, weekLocal(D), false, 0); });
@@ -1181,7 +1182,7 @@ function showWeek(D, rv, stale, at){
   var range = (D.from.getMonth() + 1) + "/" + D.from.getDate() + "（六）～" + (D.to.getMonth() + 1) + "/" + D.to.getDate() + "（五）";
   var h = '<div style="background:#1d1f27;color:#f1f3f5;border-radius:20px;max-width:680px;width:100%;padding:18px 18px 20px;box-shadow:0 12px 40px #000a;font-weight:600;line-height:1.6">' +
     '<div style="display:flex;align-items:center;gap:12px">' + (window.AIBot ? '<span style="color:#fff">' + AIBot.html(rv ? (rv.local ? "idle" : "talk") : "think", 70) + "</span>" : "🧑‍🏫") +
-    '<div><div style="font-size:24px;font-weight:800">📝 ' + esc(D.kid) + " 的本週檢討</div><div style=\"color:#adb5bd;font-size:14px\">" + range + "（星期五晚上 12 點結算）" + (D.本週做測驗總時間 ? "・本週做測驗 " + D.本週做測驗總時間 : "") + "</div></div></div>" +
+    '<div><div style="font-size:24px;font-weight:800">📝 ' + esc(D.kid) + " 的本週檢討" + (rv && rv.tch && window.AIRouter && AIRouter.badge ? " " + AIRouter.badge(rv.tch) : "") + "</div><div style=\"color:#adb5bd;font-size:14px\">" + range + "（星期五晚上 12 點結算）" + (D.本週做測驗總時間 ? "・本週做測驗 " + D.本週做測驗總時間 : "") + "</div></div></div>" +
     '<div id="wkBody">';
   if (!rv) h += '<p style="margin:18px 0;color:#ced4da">AI 老師正在仔細看你這一週每一科的練習紀錄…（大約 10～30 秒）</p>';
   else {

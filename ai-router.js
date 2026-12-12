@@ -260,5 +260,20 @@
   function resetCool(){ put("aiCool", {}); put("aiCoolWhy", {}); }
   function cancelAll(){ live.slice().forEach(function(j){ j.cancel && j.cancel(); }); }
 
-  window.AIRouter = {run: run, test: test, status: status, resetCool: resetCool, cancelAll: cancelAll, ROUTES: ROUTES, TEACHERS: T, TW: TW};
+  // ── 🏷️ 老師小標示（2026-12-12 家長）：每個 AI 老師的回答上面標是哪一家（Gemini／Groq／DeepSeek）──
+  //   x：AI 回傳的物件（有 __teacher）或老師 id；沒有就不顯示。圖示在 ai-icons/（跟網頁同一層）
+  var PROV_NAME = {gemini: "Gemini", groq: "Groq", ds: "DeepSeek"}, PROV_ICON = {gemini: "gemini", groq: "groq", ds: "deepseek"};
+  function teacherOf(x){ return !x ? "" : typeof x === "string" ? x : (x.__teacher || ""); }
+  function badge(x, size){
+    var id = teacherOf(x); if (!id) return "";
+    var t = T[id] || {name: id, prov: id}, pv = t.prov || "gemini", px = size || 22;
+    var tip = t.name + "（" + (PROV_NAME[pv] || pv) + (t.model ? " " + t.model.replace(/^openai\//, "") : "") + "）回答的";
+    return '<span class="aiBadge" title="' + tip + '" style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;font-size:12px;font-weight:700;color:#6c757d;background:#fff;border:1px solid #e9ecef;border-radius:999px;padding:1px 8px 1px 2px;margin:0 4px 2px 0;line-height:1.2;white-space:nowrap">' +
+      '<img src="ai-icons/' + (PROV_ICON[pv] || "gemini") + '.png" alt="" style="width:' + px + 'px;height:' + px + 'px;border-radius:6px;display:block">' + (PROV_NAME[pv] || pv) + "</span>";
+  }
+  function badgeEl(x, size){ var h = badge(x, size); if (!h) return null; var d = document.createElement("span"); d.innerHTML = h; return d.firstChild; }
+  // 回傳的物件不是排班來的（直接打 Gemini）時，標成 Gemini
+  function mark(obj, id){ try{ if (obj && typeof obj === "object" && !obj.__teacher) Object.defineProperty(obj, "__teacher", {value: id || "gemini"}); }catch(_){} return obj; }
+  function current(){ var m = live[live.length - 1]; return m && m.cur || ""; }
+  window.AIRouter = {current: current, badge: badge, badgeEl: badgeEl, mark: mark, teacherOf: teacherOf, run: run, test: test, status: status, resetCool: resetCool, cancelAll: cancelAll, ROUTES: ROUTES, TEACHERS: T, TW: TW};
 })();

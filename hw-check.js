@@ -84,6 +84,8 @@
 
   // ── Gemini ──
   // 2026-12-09：走 AI 老師排班（ai-router.js，use-time.js 會先載入）：Gemini → DeepSeek（看圖）→ Groq 千問
+  // 🏷️ 2026-12-12：AI 老師小標示（model 是老師 id，或直接打 Gemini 時的模型名稱 gemini-…）
+  function tBh(m){ try{ if (!m || !window.AIRouter || !AIRouter.badge) return ""; return AIRouter.badge(/^gemini/.test(m) ? "gemini" : m); }catch(_){ return ""; } }
   function ai(prompt, img){
     if (!window.AIRouter) return aiCore(prompt, img);
     var hasG = !!(String(get("gkey", "") || "").trim() || String(get("gkey2", "") || "").trim());
@@ -256,7 +258,7 @@
         (p.dup ? '<div class="warn">⚠️ 這張跟 ' + esc(p.dup) + " 拍過的照片很像，會告訴爸媽</div>" : "") +
         "<div>" + (p.complete ? '<span class="ok">✅ 都寫完了</span>' : '<span class="bad">⬜ 還沒寫完' + ((p.blank || []).length ? "：第 " + p.blank.map(esc).join("、") + " 題" : "") + "</span>") + "</div>" +
         '<div class="mut">答對 ' + pr.r + " 題" + (pr.w ? "、可能寫錯 " + pr.w + " 題" : "") + (pr.u ? "、要再檢查 " + pr.u + " 題" : "") + "</div>" +
-        (p.kidMsg ? '<div style="margin-top:4px">🤖 ' + esc(p.kidMsg) + "</div>" : "") +
+        (p.kidMsg ? '<div style="margin-top:4px">' + tBh(p.model) + '🤖 ' + esc(p.kidMsg) + "</div>" : "") +
         "</div></div>" + pr.html +
         '<div style="margin-top:6px"><button class="sm" data-a="del" data-i="' + i + '">🗑️ 刪掉這張（訂正後重拍）</button></div></div>';
     }).join("");

@@ -1446,7 +1446,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
 </div>
 
 <script src="ai-bot.js"></script>
-<script src="ai-router.js?v=3"></script>
+<script src="ai-router.js?v=4"></script>
 <script src="use-time.js"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
@@ -1471,7 +1471,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/12 第 87 版";
+  const APP_VER = "12/12 第 88 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -2625,8 +2625,11 @@ ${c.context || ""}
   }
   // 2026-12-09：AI 老師排班（ai-router.js）。文字先請 Groq（快、免費），看圖先請 Gemini，DeepSeek 最後備胎；
   // 錄音（audio）只有 Gemini 聽得懂，直接用 Gemini。測試 Gemini 金鑰時（gKeyOnly）也只用 Gemini。
+  // 🏷️ 2026-12-12 家長：AI 老師的回答上面標是哪一家（Gemini／Groq／DeepSeek），ai-router.js 的 AIRouter.badgeEl
+  const tB = x => { try{ return window.AIRouter && AIRouter.badgeEl ? AIRouter.badgeEl(x) : null; }catch(_){ return null; } };
+  const tBput = (node, x, first) => { const b = tB(x); if (b && node){ if (first) node.prepend(b); else node.appendChild(b); } return b; };
   async function gemini(prompt, onText, onModel){
-    if (gKeyOnly || !window.AIRouter) return geminiCore(prompt, onText, onModel);
+    if (gKeyOnly || !window.AIRouter) return geminiCore(prompt, onText, onModel).then(r => { try{ if (r && typeof r === "object" && !r.__teacher) Object.defineProperty(r, "__teacher", {value: "gemini"}); }catch(_){} return r; });
     const parts = typeof prompt === "string" ? [] : (prompt.parts || []);
     if (parts.some(p => p.inlineData && !/^image\//.test(p.inlineData.mimeType || ""))) return geminiCore(prompt, onText, onModel);
     const images = parts.filter(p => p.inlineData).map(p => p.inlineData.data);
@@ -3163,7 +3166,7 @@ ${c.context || ""}
     const body = el("div","wcbody"); wordCard.appendChild(body);
     const render = r => {
       body.innerHTML = "";
-      const line = el("div","wcline");
+      const line = el("div","wcline"); tBput(line, r);
       if (r.ipa) line.appendChild(el("span","ipa", asText(r.ipa)));
       if (r.pos) line.appendChild(el("span","wcpos", asText(r.pos)));
       body.appendChild(line);
@@ -4256,17 +4259,18 @@ ${task}
       if (said && said.cancelled) return;
       // 2026-12-11：AI 有回台詞但沒給 feedback（有些代課老師會漏掉或被截斷）→ 另外只要回饋，不要直接顯示「沒有拿到 AI 回饋」
       if (said && said.node){
-        if (fbOk(r.feedback)) renderFeedback(said, r.feedback);
+        if (fbOk(r.feedback)) renderFeedback(said, r.feedback, r);
         else fbRetry(said, basePrompt.split("第二步，")[0].replace(/只輸出 JSON[\s\S]*$/, ""));
       }
       (Array.isArray(r.goals_done) ? r.goals_done : []).forEach(i => { i = +i; if (i >= 0 && i < chat.brief.goals.length) chat.goalsDone.add(i); });
       renderGoals();
-      chat.hints = fitLen((Array.isArray(r.hints) ? r.hints : []).filter(h => h && h.en).map(h => ({en: asText(h.en), zh: asText(h.zh)}))).slice(0, 3);
+      chat.hints = fitLen((Array.isArray(r.hints) ? r.hints : []).filter(h => h && h.en).map(h => ({en: asText(h.en), zh: asText(h.zh), tch: r.__teacher}))).slice(0, 3);
       $("hintBox").hidden = true; setTarget(null);
       const line = r.line ? String(r.line).trim() : "";
       if (early){ early.zh.textContent = r.zh || ""; }
       else if (line) early = addAiMsg(line, r.zh || "");
       else chatUI.status.textContent = "由你先開口：按麥克風，或按「💡 我不會講」看開場建議";
+      setChatTeacher(early, r);
       if (kind === "reply" && chat.goalsDone.size === chat.brief.goals.length && !chat.finished && !chat.finishAsked){
         $("chatEnd").textContent = "換主題";
       chat.finishAsked = true; // 只在第一次全部完成時跳出確認，之後可以用目標欄的「🏁 結束並評分」
@@ -4290,7 +4294,7 @@ ${task}
     const qaBox = el("div","qa");
     const showQA = item => {
       const q = el("div","q","🙋 " + item.q);
-      const a = el("div","a"); a.appendChild(el("div",null,"👩‍🏫 " + item.answer));
+      const a = el("div","a"); tBput(a, item.tch); a.appendChild(el("div",null,"👩‍🏫 " + item.answer));
       (item.examples || []).filter(x => x && x.en).forEach(x => {
         const row = el("div","hint"); const txt = el("div","txt"); txt.append(el("div","en",asText(x.en)), el("div","zh",asText(x.zh)));
         const play = el("button","s","▶"); play.onclick = () => speak(asText(x.en)); row.append(txt, play); a.appendChild(row);
@@ -4316,7 +4320,7 @@ ${prev}
 學生的新問題：${q}
 只輸出 JSON：{"answer":"","examples":[{"en":"","zh":""}]}`);
         ld.remove();
-        const item = {q, answer: asText(ans.answer) || "（沒有回答）", examples: Array.isArray(ans.examples) ? ans.examples.slice(0, 2) : []};
+        const item = {q, answer: asText(ans.answer) || "（沒有回答）", examples: Array.isArray(ans.examples) ? ans.examples.slice(0, 2) : [], tch: ans.__teacher};
         qaArr.push(item); showQA(item); inp.value = "";
       }catch(e){ ld.remove(); qaBox.appendChild(el("div","muted","沒有拿到回答：" + (e.message === "nokey" ? "請先貼上金鑰" : e.message))); }
       go.disabled = false; inp.disabled = false; inp.focus();
@@ -4334,7 +4338,7 @@ ${prev}
     if (box){ box.hidden = !box.hidden; return; }
     box = el("div","explain"); holder.appendChild(box);
     const render = r => {
-      box.innerHTML = "";
+      box.innerHTML = ""; tBput(box, r);
       if (r.why) box.appendChild(el("div","ewhy","🎯 " + asText(r.why)));
       if (r.zh && !replyTo) box.appendChild(el("div","ezh","🈶 " + asText(r.zh)));
       (r.words || []).forEach(w => {
@@ -4386,6 +4390,8 @@ ${prev}
     const who = el("div","who whobot");   // 🤖 角色名字旁邊放 AI 老師：念這句的時候嘴巴會動，像店員在講話（2026-12-05 家長）
     if (window.AIBot) who.append(AIBot.el("idle", 36));
     who.append(document.createTextNode(chat.aiRole)); m.appendChild(who);
+    // 串流時還不知道最後是哪位老師：先標正在回答的老師，完整回覆回來再換成真正的
+    try{ const cid = window.AIRouter && AIRouter.current && AIRouter.current(); if (cid){ const b = tB(cid); if (b){ b.style.marginLeft = "8px"; b.classList.add("tchNow"); who.appendChild(b); } } }catch(_){}
     const bub = el("div","bubble" + ($("listenFirst").checked ? " hide" : ""));
     const zhNode = el("div","zh", zh);
     bub.append(el("div","en", line), zhNode);
@@ -4406,7 +4412,12 @@ ${prev}
     speakAsync(line, null, my).then(() => { if (chat === myChat && chat.turns[chat.turns.length - 1].text === line) chat.aiDoneAt = Date.now(); });
     chatUI.status.textContent = "輪到你了：按麥克風回答，或按「💡 我不會講」";
     chat.hintUsed = false;
-    return {zh: zhNode};
+    return {zh: zhNode, who};
+  }
+  function setChatTeacher(msg, r){
+    if (!msg || !msg.who || !r || !r.__teacher) return;
+    const old = msg.who.querySelector(".aiBadge"); if (old) old.remove();
+    const b = tB(r); if (b){ b.style.marginLeft = "8px"; msg.who.appendChild(b); }
   }
 
   // 把一句英文送到口說回音練習：清掉舊的練習句子和結果，貼上這句，切過去
@@ -4449,6 +4460,7 @@ ${prev}
       const row = el("div","hint" + (h.more ? " more" : "") + (h.mine ? " mine" : ""));
       const txt = el("div","txt"); txt.append(el("div","en",h.en), el("div","zh",h.zh || ""));
       if (h.note){ txt.firstChild.append(" "); txt.firstChild.appendChild(el("span","anote", h.note)); }
+      if (h.tch){ const b = tB(h.tch); if (b){ b.style.marginLeft = "6px"; txt.firstChild.appendChild(b); } }
       if (h.mine && h.from) txt.appendChild(el("div","zhfrom","你想說：" + h.from));
       const play = el("button","s","▶"); play.onclick = () => speak(h.en);
       const ex = el("button","s","📖 解說"); ex.title = "為什麼這樣回、重點單字和句型";
@@ -4516,7 +4528,7 @@ ${historyText()}
       (Array.isArray(r.items) ? r.items : []).forEach(h => {
         const en = asText(h && h.en).trim(); if (!en || seen.has(sentKey(en))) return;
         seen.add(sentKey(en));
-        const item = {en, zh: asText(h.zh), note: asText(h.note) || "依你的中文", mine: true, from: zhText};
+        const item = {en, zh: asText(h.zh), note: asText(h.note) || "依你的中文", mine: true, from: zhText, tch: r.__teacher};
         added.push(item);
       });
       // 你想說的放在最上面
@@ -4550,7 +4562,7 @@ ${chat.hints.map(h => "- " + h.en).join("\n") || "（沒有）"}
       fitLen((Array.isArray(r.hints) ? r.hints : []).filter(h => h && h.en).map(h => ({en: asText(h.en), zh: asText(h.zh), note: asText(h.note)}))).forEach(h => {
         const en = asText(h && h.en).trim(); if (!en || seen.has(sentKey(en))) return;
         seen.add(sentKey(en));
-        chat.hints.push({en, zh: asText(h.zh), note: asText(h.note), more: true});
+        chat.hints.push({en, zh: asText(h.zh), note: asText(h.note), more: true, tch: r.__teacher});
       });
       renderHints();
       const rows = $("hintBox").querySelectorAll(".hint.more"); if (rows.length) rows[rows.length - 1].scrollIntoView({behavior:"smooth", block:"nearest"});
@@ -4750,7 +4762,7 @@ ${chat.hints.map(h => "- " + h.en).join("\n") || "（沒有）"}
       const ai = el("button","s","🤖 AI 教我怎麼唸");
       ai.onclick = async () => {
         const ck = intended.toLowerCase() + "|" + heard;
-        const show = r => { how.innerHTML = ""; if (r.ipa) how.appendChild(el("span","ipa", asText(r.ipa) + "　")); how.appendChild(document.createTextNode(asText(r.how))); ai.remove(); };
+        const show = r => { how.innerHTML = ""; tBput(how, r); if (r.ipa) how.appendChild(el("span","ipa", asText(r.ipa) + "　")); how.appendChild(document.createTextNode(asText(r.how))); ai.remove(); };
         if (pronCache.has(ck)){ show(pronCache.get(ck)); return; }
         ai.disabled = true; ai.textContent = "⏳ AI 分析中…";
         try{
@@ -4816,19 +4828,20 @@ ${chat.hints.map(h => "- " + h.en).join("\n") || "（沒有）"}
 
 這次只要做「第一步」：檢查學生這句話。不用接著對話。
 只輸出 JSON：{"feedback":{"literal":"","sounds":"","good":true,"grammar_score":100,"praise":"","corrected":"","alternatives":[{"en":"","zh":"","note":""}],"grammar":[],"pronunciation":[{"word":"","heard":"","how":""}]}}`;
-    let fb = null, why = "";
-    try{ const r = await gemini(prompt); fb = r && (r.feedback || (r.corrected || r.literal ? r : null)); }catch(e){ why = String(e && e.message || e); }
+    let fb = null, why = "", fr = null;
+    try{ const r = fr = await gemini(prompt); fb = r && (r.feedback || (r.corrected || r.literal ? r : null)); }catch(e){ why = String(e && e.message || e); }
     wait.remove();
     if (!said.node.isConnected || said.cancelled) return;
-    if (fbOk(fb)){ renderFeedback(said, fb); return; }
+    if (fbOk(fb)){ renderFeedback(said, fb, fr); return; }
     if (tries < 1 && !/cancel/.test(why)) return fbRetry(said, ctx, tries + 1);
     const row = el("div","muted","這句的 AI 回饋暫時拿不到" + (why && !/cancel/.test(why) ? "（" + why.slice(0, 60) + "）" : "") + "。");
     const b = el("button","s","🔄 再拿一次回饋"); b.style.marginLeft = "8px";
     b.onclick = () => { row.remove(); fbRetry(said, ctx, 0); };
     row.appendChild(b); said.node.appendChild(row);
   }
-  function renderFeedback(said, fb){
+  function renderFeedback(said, fb, tch){
     const box = el("div","fb");
+    tBput(box, tch);
     const heardSet = new Set([said.text, ...(said.alts || [])].flatMap(x => tokens(x).map(t => t.norm)));
     const pron = fb && Array.isArray(fb.pronunciation) ? fb.pronunciation.filter(p => p && p.word).map(p => {
       let heard = asText(p.heard);
@@ -5020,7 +5033,7 @@ ${myChat.turns.map(t => (t.who === "ai" ? "AI：" : "學生：") + t.text).join(
 - improve：2～3 個最值得改進的地方，依重要性排序，第一個就是 top。每個給 title（15 字內）、detail（具體說明，引用學生實際說過的句子，60 字內）、better（更好的英文說法，沒有就空字串）
 - phrases：3 個這個情境很實用、學生下次可以用的英文句子，附繁體中文
 只輸出 JSON：{"summary":"","top":"","strengths":[""],"improve":[{"title":"","detail":"","better":""}],"phrases":[{"en":"","zh":""}]}`);
-      sum.innerHTML = "";
+      sum.innerHTML = ""; tBput(sum, r);
       if (r.summary) sum.appendChild(el("p",null,asText(r.summary)));
       const list = (title, arr) => { if (!arr || !arr.length) return; sum.appendChild(el("h4",null,title)); const ul = el("ul"); arr.map(asText).filter(Boolean).forEach(x => ul.appendChild(el("li",null,x))); sum.appendChild(ul); };
       list("👍 做得好的地方", r.strengths);
@@ -6721,7 +6734,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       if (!secs.length){ $("hwNote").textContent = "照片裡沒找到題目，換一張清楚一點、正面拍的再試試。"; return; }
       let unit = hwUnitOf(asText(r.unit)) || hwUnitOf(asText(r.title));
       if (!unit){ unit = await hwAskUnit(); if (!unit) return; }
-      hwData = {id: Date.now(), at: Date.now(), who: curReader, title: asText(r.title) || "英文作業", unit, page: pageNum(r.page), cheer: asText(r.cheer_zh), sections: secs};
+      hwData = {id: Date.now(), at: Date.now(), who: curReader, title: asText(r.title) || "英文作業", unit, page: pageNum(r.page), cheer: asText(r.cheer_zh), sections: secs, tch: r.__teacher || ""};
       hwHist.unshift(hwData); hwHist = hwHist.slice(0, 30); store.set("hwHist", hwHist);
       try{ doneEvent("hw"); }catch(_){}
       if (ptEarn(ptRules.hw, "檢查作業「" + hwData.title + "」📝", "hw:" + hwData.title + ":" + dayKey(Date.now())) && cloudOn() && notifyEach()){
@@ -6749,7 +6762,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     if (!hwData) return;
     const d = hwData, c = hwCounts(d);
     const head = el("div","loghead"); head.appendChild(el("h2", null, "📝 " + d.title));
-    head.appendChild(el("span","muted", readerName(d.who) + "・" + fmtMD(d.at)));
+    head.appendChild(el("span","muted", readerName(d.who) + "・" + fmtMD(d.at))); if (d.tch) tBput(head, d.tch);
     box.appendChild(head);
     const sum = el("div","hwsum");
     if (c.ok) sum.appendChild(el("span","pill ok","✅ 對 " + c.ok + " 題"));
@@ -6806,7 +6819,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
 這是他剛剛檢查的作業內容（JSON）：${JSON.stringify(d.sections).slice(0, 6000)}
 小朋友問：「${qtext}」
 只輸出 JSON：{"answer":""}`);
-        out.textContent = "👩‍🏫 " + asText(r.answer);
+        out.textContent = "👩‍🏫 " + asText(r.answer); tBput(out, r, true);
         const sp = el("button","s","🔈"); sp.style.marginLeft = "6px"; sp.onclick = () => { stopAll(); speakZh(asText(r.answer), playId); }; out.appendChild(sp);
       }catch(e){ out.textContent = "老師暫時沒辦法回答：" + e.message; }
       finally{ go.disabled = false; }
@@ -8016,7 +8029,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     if (sc > 0 && !voNorm(seen).includes(voNorm(w.en).split(" ")[0])) sc = 0;   // 句子裡要看得到這個字
     voQ.answered = true; voQ.tries = 1; res.innerHTML = "";
     res.append(el("span","big", sc >= 1 ? "✅ " : sc > 0 ? "👍 " : "😅 "), el("b", null, sc >= 1 ? pick(SPELL_OK) : sc > 0 ? "得 0.5 分，差一點點" : "再想想"));
-    res.appendChild(el("div","muted","✍️ AI 老師看到你寫：" + seen));
+    res.appendChild(el("div","muted","✍️ AI 老師看到你寫：" + seen)); tBput(res, r);
     if (r.comment) res.appendChild(el("div", null, String(r.comment)));
     if (sc < 1 && r.better) res.appendChild(el("div", null, "💡 可以這樣寫：" + r.better));
     if (sc >= 1){ voQ.right++; celebrate(4, 2); } else if (!voQ.wrong.includes(voQ.order[voQ.k])) voQ.wrong.push(voQ.order[voQ.k]);
