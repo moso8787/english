@@ -945,6 +945,7 @@
       paper = {got: Math.round(got * 10) / 10, full: full};
     }
     var pct = paper ? paper.got / paper.full : (n ? sc / n : 0), st = paper ? baseStars(paper.got, paper.full) : baseStars(sc, n), col = pct >= YELLOW ? "y" : "r";
+    cur.thSt = st; cur.thCol = col;   // 🎡 轉盤用：這次的星星、紅／黃
     var all = store.get("subMap", {}), k = nameKey(kidName()), m = all[k] = all[k] || {}, rec = m[P.id] || {best: 0, paid: 0, hist: []};
     rec.stages = rec.stages || {}; var o = rec.stages[s.h] || {}, had = (o.st || 0) >= 4, hadY = o.c === "y";
     if (s.kind === "w"){   // 考寫只是單字心的三分之一：記在 write，心由 TH9.syncApp 用三樣平均算
@@ -3972,10 +3973,16 @@
     $("asgNo").onclick = function(){ ov.remove(); };
     return true;
   }
-  // 🎡 每日指定轉盤（2026-12-12 家長）：家長有指定（📌）才有；指定單元當天做一次 4 星以上（補習班英文單元＝當天拿到一顆心）
-  //   → 測驗結束馬上轉一次，每人每天一次。8 格一樣大：1、2、1、綠寶箱、1、2、1、3（點數格平均 11/7≈1.57 點）
-  //   紀錄 localStorage subSpin[名字][日期] = {u 單元, slot, amt, at}（sub-sync 分類 subSpin）；點數 ref chest:spin:名字:日期、綠寶箱 ref chest:spinbox:名字:日期（放進寶箱背包）；用 chest: 開頭＝不算經驗值（家長 12/12，網站和雲端機器人本來就排除 chest:）
-  var SPIN_SLOTS = [1, 2, 1, "chest", 1, 2, 1, 3];
+  // 🎡 每日指定轉盤（2026-12-12 家長）：家長有指定（📌）才有，每人每天只轉一次
+  //   只看「當天第一次」考指定單元的成績（同一次測驗申訴升星可以重算）：
+  //   4 星以上（補習班英文單元＝當天拿到一顆心）→ 🟩 綠色轉盤；而且答對 90% 以上（黃心）→ 🟦 藍色轉盤；沒到 4 星 → 今天沒有轉盤
+  //   綠：1、2、1、綠寶箱、1、2、1、3（點數格平均 1.57）；藍：2、3、2、藍寶箱、2、3、2、4（平均 2.57）
+  //   紀錄 localStorage subSpin[名字][日期] = {u 單元, w green/blue, slot, amt, chest, at} 或沒達標 {u, miss:1, tok, at}（sub-sync 分類 subSpin）
+  //   點數 ref chest:spin:名字:日期、寶箱 ref chest:spinbox:名字:日期（放進寶箱背包）；chest: 開頭＝不算經驗值（網站和雲端機器人本來就排除 chest:）
+  var SPIN = {
+    green: {name: "🟩 綠色轉盤", slots: [1, 2, 1, "chest", 1, 2, 1, 3], cols: ["#d3f9d8", "#8ce99a", "#d3f9d8", "#2f9e44", "#d3f9d8", "#8ce99a", "#d3f9d8", "#f76707"], box: "green", boxName: "綠色寶箱", btn: "#2f9e44"},
+    blue: {name: "🟦 藍色轉盤", slots: [2, 3, 2, "chest", 2, 3, 2, 4], cols: ["#d0ebff", "#74c0fc", "#d0ebff", "#1c7ed6", "#d0ebff", "#74c0fc", "#d0ebff", "#f76707"], box: "blue", boxName: "藍色寶箱", btn: "#1c7ed6"}
+  };
   function spinCheck(kind, stars){
     try{
       if (!cur.unit || cur.ai) return;
@@ -3983,37 +3990,57 @@
       var uid = cur.unit.parent ? cur.unit.parent.id : cur.unit.id;
       if (a.unit !== uid && a.unit !== cur.unit.id) return;
       var name = kidName(), nk = nameKey(name), d = today(); if (!name) return;
-      var ok = false;
-      if (kind === "th"){ var r = ((store.get("subMap", {})[nk] || {})[uid]) || {}, sg = r.stages || {}; ok = Object.keys(sg).some(function(h){ return sg[h] && sg[h].hd === d; }); }
-      else ok = (+stars || 0) >= 4;
-      if (!ok) return;
-      var sp = store.get("subSpin", {}), mine = sp[nk] = sp[nk] || {}; if (mine[d]) return;
-      var slots = SPIN_SLOTS, slot = Math.floor(Math.random() * slots.length), v = slots[slot], amt = v === "chest" ? 0 : +v;
-      mine[d] = {u: uid, slot: slot, amt: amt, chest: v === "chest" ? 1 : 0, at: Date.now()}; store.set("subSpin", sp); syncSoon(1000);
-      if (amt) send({action: "earn", name: name, amt: amt, why: "🎡 每日指定轉盤（" + a.title + "）", ref: "chest:spin:" + nk + ":" + d});
-      if (v === "chest" && window.ChestBag) ChestBag.add(name, "green", "🎡 每日指定轉盤", "chest:spinbox:" + nk + ":" + d, "sub");
-      setTimeout(function(){ spinShow(slot, a.title); }, 900);
+      var sp = store.get("subSpin", {}), mine = sp[nk] = sp[nk] || {}, old = mine[d];
+      if (old && !(old.miss && old.tok === cur.token)) return;   // 今天已經轉過，或第一次已經沒達標（只有同一次測驗申訴升星可以重算）
+      var ok, yel;
+      if (kind === "th"){
+        var r = ((store.get("subMap", {})[nk] || {})[uid]) || {}, sg = r.stages || {};
+        var hs = Object.keys(sg).filter(function(h){ return sg[h] && sg[h].hd === d; });
+        ok = (cur.thSt || 0) >= 4 && hs.length > 0;
+        yel = ok && cur.thCol === "y" && hs.some(function(h){ return sg[h].c === "y"; });
+      } else {
+        var n = cur.qs.length, sc = Math.round(cur.score * 10) / 10;
+        ok = (+stars || 0) >= 4; yel = ok && n > 0 && sc / n >= YELLOW;
+      }
+      if (!ok){
+        mine[d] = {u: uid, miss: 1, tok: cur.token, at: Date.now()}; store.set("subSpin", sp); syncSoon(1000);
+        if (!old) setTimeout(function(){ spinToast("📌 今天第一次考指定單元沒到 4 顆星，今天沒有轉盤。<br>明天第一次就拿 4 星以上吧 💪"); }, 900);
+        return;
+      }
+      var w = yel ? "blue" : "green", W = SPIN[w], slot = Math.floor(Math.random() * W.slots.length), v = W.slots[slot], amt = v === "chest" ? 0 : +v;
+      mine[d] = {u: uid, w: w, slot: slot, amt: amt, chest: v === "chest" ? 1 : 0, at: Date.now()}; store.set("subSpin", sp); syncSoon(1000);
+      if (amt) send({action: "earn", name: name, amt: amt, why: "🎡 每日指定" + W.name.slice(3) + "（" + a.title + "）", ref: "chest:spin:" + nk + ":" + d});
+      if (v === "chest" && window.ChestBag) ChestBag.add(name, W.box, "🎡 每日指定" + W.name.slice(3), "chest:spinbox:" + nk + ":" + d, "sub");
+      setTimeout(function(){ spinShow(slot, a.title, w); }, 900);
     }catch(e){ try{ console.warn("spin", e); }catch(_){} }
   }
-  function spinShow(slot, title){
-    var S = SPIN_SLOTS, N = S.length, R = 150, cx = 160, cy = 160, cols = ["#ffd43b", "#74c0fc", "#ffa8a8", "#8ce99a", "#ffd43b", "#74c0fc", "#ffa8a8", "#b197fc"], g = "";
+  function spinToast(html){
+    var p = document.createElement("div"); p.innerHTML = html;
+    p.style.cssText = "position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:999;background:#fff4e6;color:#5a3d00;border:3px solid #ffa94d;font-weight:800;font-size:19px;line-height:1.5;text-align:center;padding:12px 22px;border-radius:20px;box-shadow:0 8px 24px #0004;max-width:92vw";
+    document.body.appendChild(p); setTimeout(function(){ p.remove(); }, 6000);
+  }
+  function spinShow(slot, title, w){
+    var W = SPIN[w] || SPIN.green, S = W.slots, N = S.length, R = 150, cx = 160, cy = 160, g = "";
     for (var i = 0; i < N; i++){
       var a0 = (i * 360 / N - 90) * Math.PI / 180, a1 = ((i + 1) * 360 / N - 90) * Math.PI / 180, am = ((i + 0.5) * 360 / N - 90) * Math.PI / 180;
-      var col = S[i] === "chest" ? "#2f9e44" : S[i] === 3 ? "#f76707" : cols[i];
-      g += '<path d="M' + cx + " " + cy + " L" + (cx + R * Math.cos(a0)).toFixed(1) + " " + (cy + R * Math.sin(a0)).toFixed(1) + " A" + R + " " + R + " 0 0 1 " + (cx + R * Math.cos(a1)).toFixed(1) + " " + (cy + R * Math.sin(a1)).toFixed(1) + ' Z" fill="' + col + '" stroke="#fff" stroke-width="3"/>';
+      var dark = S[i] === "chest" || i === N - 1;
+      g += '<path d="M' + cx + " " + cy + " L" + (cx + R * Math.cos(a0)).toFixed(1) + " " + (cy + R * Math.sin(a0)).toFixed(1) + " A" + R + " " + R + " 0 0 1 " + (cx + R * Math.cos(a1)).toFixed(1) + " " + (cy + R * Math.sin(a1)).toFixed(1) + ' Z" fill="' + W.cols[i] + '" stroke="#fff" stroke-width="3"/>';
       var tx = cx + R * 0.66 * Math.cos(am), ty = cy + R * 0.66 * Math.sin(am), rot = (i + 0.5) * 360 / N;
-      g += '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" transform="rotate(' + rot + " " + tx.toFixed(1) + " " + ty.toFixed(1) + ')" text-anchor="middle" dominant-baseline="central" font-size="' + (S[i] === "chest" ? 34 : 30) + '" font-weight="900" fill="' + (S[i] === "chest" || S[i] === 3 ? "#fff" : "#333") + '">' + (S[i] === "chest" ? "🎁" : S[i]) + "</text>";
+      g += '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" transform="rotate(' + rot + " " + tx.toFixed(1) + " " + ty.toFixed(1) + ')" text-anchor="middle" dominant-baseline="central" font-size="' + (S[i] === "chest" ? 34 : 30) + '" font-weight="900" fill="' + (dark ? "#fff" : "#333") + '">' + (S[i] === "chest" ? "🎁" : S[i]) + "</text>";
     }
+    var pts = S.filter(function(x){ return x !== "chest"; }), cnt = {};
+    pts.forEach(function(x){ cnt[x] = (cnt[x] || 0) + 1; });
+    var legend = Object.keys(cnt).sort(function(x, y){ return x - y; }).map(function(k){ return k + " 點 ×" + cnt[k]; }).join("、") + "、🎁 " + W.boxName + " ×1";
     var ov = document.createElement("div"); ov.id = "spinOv";
     ov.style.cssText = "position:fixed;inset:0;background:#000a;z-index:300;display:flex;align-items:center;justify-content:center;padding:12px";
-    ov.innerHTML = '<div style="background:#fff;border-radius:24px;max-width:420px;width:100%;padding:18px 16px 20px;text-align:center;box-shadow:0 10px 40px #0006">' +
-      '<h2 style="margin:0 0 4px">🎡 每日指定轉盤</h2><div class="muted" style="font-size:16px">完成爸爸媽媽指定的「' + esc(title) + '」，可以轉一次！</div>' +
+    ov.innerHTML = '<div style="background:#fff;border-radius:24px;max-width:420px;width:100%;padding:18px 16px 20px;text-align:center;box-shadow:0 10px 40px #0006;border:5px solid ' + W.btn + '">' +
+      '<h2 style="margin:0 0 4px">' + W.name + '</h2><div class="muted" style="font-size:16px">完成爸爸媽媽指定的「' + esc(title) + '」' + (w === "blue" ? "，而且答對 90% 以上（黃心）💛" : "") + '，可以轉一次！</div>' +
       '<div style="position:relative;width:300px;max-width:82vw;margin:12px auto 0;aspect-ratio:1">' +
       '<div style="position:absolute;left:50%;top:-6px;transform:translateX(-50%);z-index:2;width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #e03131;filter:drop-shadow(0 2px 2px #0005)"></div>' +
       '<svg id="spinWheel" viewBox="0 0 320 320" style="width:100%;height:100%;transition:transform 4.2s cubic-bezier(.15,.85,.2,1)"><circle cx="160" cy="160" r="156" fill="#495057"/>' + g + '<circle cx="160" cy="160" r="26" fill="#fff" stroke="#495057" stroke-width="4"/><text x="160" y="161" text-anchor="middle" dominant-baseline="central" font-size="22">⭐</text></svg></div>' +
       '<div id="spinMsg" style="font-size:22px;font-weight:900;min-height:64px;margin-top:10px;line-height:1.4"></div>' +
-      '<button class="btn" id="spinGo" style="width:100%;font-size:24px;background:#e8590c">🎡 轉！</button><button class="btn2 hide" id="spinOk" style="width:100%;margin-top:8px">好耶，關掉</button>' +
-      '<div class="muted" style="font-size:13px;margin-top:8px">8 格一樣大：1 點 ×4、2 點 ×2、3 點 ×1、🎁 綠寶箱 ×1</div></div>';
+      '<button class="btn" id="spinGo" style="width:100%;font-size:24px;background:' + W.btn + '">🎡 轉！</button><button class="btn2 hide" id="spinOk" style="width:100%;margin-top:8px">好耶，關掉</button>' +
+      '<div class="muted" style="font-size:13px;margin-top:8px">8 格一樣大：' + legend + (w === "green" ? "<br>答對 90% 以上（黃心）可以轉 🟦 藍色轉盤喔！" : "") + '</div></div>';
     document.body.appendChild(ov);
     var spun = false;
     $("spinGo").onclick = function(){
@@ -4022,7 +4049,7 @@
       $("spinWheel").style.transform = "rotate(" + deg + "deg)";
       setTimeout(function(){
         var v = S[slot];
-        $("spinMsg").innerHTML = v === "chest" ? "🎁 轉到綠色寶箱！<br><span style='font-size:17px'>已經放進 🎒 寶箱背包，回地圖打開</span>" : "🎉 +" + v + " 點！";
+        $("spinMsg").innerHTML = v === "chest" ? "🎁 轉到" + W.boxName + "！<br><span style='font-size:17px'>已經放進 🎒 寶箱背包，回地圖打開</span>" : "🎉 +" + v + " 點！";
         $("spinOk").classList.remove("hide");
       }, 4400);
     };
@@ -4323,7 +4350,7 @@
   setTimeout(bankIdx, 1500);
 
   // 測試用
-  window.__sub = {spin: function(k, s){ spinCheck(k, s); }, spinShow: function(i, t){ spinShow(i, t); }, parseAns: parseAns, checkAns: checkAns, UNITS: UNITS, pad: pad, stats: function(){ return stats; }, cur: function(){ return cur; }, renderQ: function(){ renderQ(); }};
+  window.__sub = {spin: function(k, s){ spinCheck(k, s); }, spinShow: function(i, t, w){ spinShow(i, t, w); }, parseAns: parseAns, checkAns: checkAns, UNITS: UNITS, pad: pad, stats: function(){ return stats; }, cur: function(){ return cur; }, renderQ: function(){ renderQ(); }};
 
   if (MAP.kid && readers.some(function(r){ return r.id === MAP.kid; })){ cur.kid = MAP.kid; store.set("reader", MAP.kid); }
   renderHome();
