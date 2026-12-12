@@ -1471,7 +1471,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/12 第 88 版";
+  const APP_VER = "12/12 第 89 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -3669,8 +3669,17 @@ ${c.context || ""}
 
   // ---- 情境選擇
   // 每個情境練過幾次（從對話練習紀錄算）
+  // 2026-12-12 家長：統計怪怪的 → 以前所有人的對話紀錄混在一起算（家長畫面會出現 Yuna 練的 ✓10）。
+  // 改成只算「現在這個人」的；舊紀錄沒有記是誰（沒有 r）：小朋友課本對話算給那個小朋友，其他算給不是小朋友的帳號
   function practiceCounts(){
-    const m = {}; (store.get("chatHist", []) || []).forEach(h => { if (h && h.topic) m[h.topic] = (m[h.topic] || 0) + 1; });
+    const m = {}, kc = kidCatOf();
+    let me; try{ me = curReader; }catch(_){ me = store.get("reader", ""); }   // 一開始 curReader 還沒宣告
+    let tc = {}; try{ allTopics().forEach(x => { tc[topicNorm(x.t)] = x.c; }); }catch(_){}
+    (store.get("chatHist", []) || []).forEach(h => {
+      if (!h || !h.topic) return;
+      const mineH = h.r != null ? h.r === me : (KID_CATS[tc[topicNorm(h.topic)]] ? tc[topicNorm(h.topic)] === kc : !kc);
+      if (mineH) m[h.topic] = (m[h.topic] || 0) + 1;
+    });
     return m;
   }
   function renderTopicChips(list, isAi){
@@ -3698,6 +3707,7 @@ ${c.context || ""}
   if (!myTopics){ myTopics = (store.get("aiTopics", []) || []).map(x => ({...x, src: "ai", c: x.c === OLD_AI_CAT ? PENDING_CAT : x.c})); store.set("myTopics", myTopics); }
   const saveMyTopics = () => store.set("myTopics", myTopics);
   const allTopics = () => TOPIC_POOL.concat(myTopics);
+  const adultTopics = () => allTopics().filter(x => !KID_CATS[x.c]);   // 大人畫面用：不含小朋友的課本對話
   // 所有分類：內建的＋新創的（未分類放最後）
   const allCats = () => {
     const extra = [...new Set(myTopics.map(x => x.c).filter(c => c && !TOPIC_CATS.includes(c) && c !== PENDING_CAT))];
@@ -3726,7 +3736,7 @@ ${c.context || ""}
       $("aiTopicsNote").textContent = (ru ? "📘 最近在上 " + ru.title + "：" : "") + (now ? "前 " + now + " 個是這個單元的對話，先練這幾個 💪" : "這個單元還沒有對話，按「✨ AI 生成 10 個」幫你想跟這個單元有關的");
       return;
     }
-    const pool = allTopics().filter(x => topicCat === "全部" || x.c === topicCat);
+    const pool = adultTopics().filter(x => topicCat === "全部" || x.c === topicCat);
     if (!pool.length){ renderTopicChips([], false); $("aiTopicsNote").textContent = "這一類還沒有情境，按「✨ AI 生成 10 個」產生"; return; }
     let seenT = new Set(store.get("seenTopics", []));
     let rest = pool.filter(x => !seenT.has(x.t));
@@ -3750,15 +3760,16 @@ ${c.context || ""}
     const box = $("topicCats"); box.innerHTML = "";
     const kc = kidCatOf();
     if (kc){ topicCat = kc; box.appendChild(el("button","tcat on", "💬 " + kc)); return; }   // 小朋友帳號：只有自己的對話
-    const cats = ["全部", ...allCats()];
+    // 2026-12-12 家長：大人的畫面不列「Howard的英文對話」「Yuna的英文對話」（小朋友自己的帳號照舊看得到自己的）
+    const cats = ["全部", ...allCats().filter(c => !KID_CATS[c])];
     if (!cats.includes(topicCat)) topicCat = "全部";
     // 每一類練過幾次：把這一類情境的練習次數加起來；「全部」就是所有對話練習的場數
     const cnt = practiceCounts(), catOf = {};
-    allTopics().forEach(x => { catOf[x.t] = x.c; });
-    const done = {"全部": Object.values(cnt).reduce((a, b) => a + b, 0)};
-    Object.entries(cnt).forEach(([t, n]) => { const c = catOf[t]; if (c) done[c] = (done[c] || 0) + n; });
+    adultTopics().forEach(x => { catOf[x.t] = x.c; });
+    const done = {"全部": 0};
+    Object.entries(cnt).forEach(([t, n]) => { const c = catOf[t]; if (c){ done[c] = (done[c] || 0) + n; done["全部"] += n; } });
     cats.forEach(c => {
-      const n = c === "全部" ? allTopics().length : allTopics().filter(x => x.c === c).length;
+      const n = c === "全部" ? adultTopics().length : adultTopics().filter(x => x.c === c).length;
       const b = el("button","tcat" + (c === topicCat ? " on" : ""), c + " " + n);
       if (done[c]){ b.appendChild(el("sup","tdone","✓" + done[c])); b.title = "這一類已經練過 " + done[c] + " 次"; }
       b.onclick = () => { topicCat = c; store.set("topicCat", c); renderCats(); shuffleTopics(); };
@@ -5078,7 +5089,8 @@ ${myChat.turns.map(t => (t.who === "ai" ? "AI：" : "學生：") + t.text).join(
   // ---- 對話練習紀錄
   let chHist = store.get("chatHist", []);
   function saveChatHist(entry){
-    chHist = [entry, ...chHist.filter(x => x.id !== entry.id)].slice(0, 100);
+    // 2026-12-12：以前只留 100 場，多的被切掉、同步又從雲端加回來 → 次數忽多忽少；改成留 400 場
+    chHist = [entry, ...chHist.filter(x => x.id !== entry.id)].slice(0, 400);
     store.set("chatHist", chHist); renderChatHist();
     if (shownTopics.length) renderTopicChips(shownTopics, $("topicChips").querySelector(".topic.ai") != null);
     renderCats();
@@ -9201,6 +9213,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     voLog.forEach(e => { if (e.r === o) e.r = n; });
     ptLog.forEach(e => { if (e.r === o) e.r = n; });
     hwHist.forEach(h => { if (h.who === o) h.who = n; });
+    try{ chHist.forEach(h => { if (h.r === o) h.r = n; }); }catch(_){}
     if (curReader === o) curReader = n;
   }
   function syncApply(items){
