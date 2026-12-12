@@ -3955,8 +3955,8 @@
     var c = $("asgCard"), a = asgNow(); if (!c) return;
     if (!a){ c.classList.add("hide"); return; }
     c.classList.remove("hide");
-    c.innerHTML = a.done ? '<h2 style="margin:0">📌 今天指定的「' + esc(a.title) + '」完成了 ✅</h2><div class="muted">其他科目都可以練了！</div>'
-      : '<h2 style="margin:0 0 6px">📌 爸爸媽媽指定今天先做：' + esc(a.title) + '</h2><div class="muted">' + (a.off ? "家長今天先解除了，可以先練別的。" : "🎡 第一次考就拿 4 星以上可以轉綠色轉盤，答對 90% 以上（黃心）轉藍色轉盤！<br>整個單元做完一次，才能練其他科目喔。") + '</div><button class="btn" id="asgGoBtn" style="margin-top:8px">🚀 現在去做</button>';
+    c.innerHTML = a.done ? '<h2 style="margin:0">📌 今天指定的「' + esc(a.title) + '」完成了 ✅</h2>'
+      : '<h2 style="margin:0 0 6px">📌 爸爸媽媽指定今天先做：' + esc(a.title) + '</h2><div class="muted">' + (a.off ? "家長今天先解除了，可以先練別的。" : "🎡 第一次考就拿 4 星以上可以轉綠色轉盤，答對 90% 以上（黃心）轉藍色轉盤！") + '</div><button class="btn" id="asgGoBtn" style="margin-top:8px">🚀 現在去做</button>';
     var g = $("asgGoBtn"); if (g) g.onclick = function(){ asgGo(a); };
   }
   function asgGate(){
