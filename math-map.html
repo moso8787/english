@@ -1038,13 +1038,17 @@ function refresh(){
 }
 function renderKids(){ renderAcct(); acctFetch(!renderKids.done); renderKids.done = true; }   // 剛打開頁面一定重抓（可能剛考完、剛拿到點數）
 
-// ── 📝 本週檢討（2026-11-30）：AI 老師看這一週（星期六 0 點起，也就是星期五 24 點歸零）各科做了什麼、錯在哪、哪裡練太少，給加強建議 ──
-function wkStart(){ var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); return d; }
+// ── 📝 本週檢討（2026-11-30）：AI 老師看這一週各科做了什麼、錯在哪、哪裡練太少，給加強建議 ──
+// 2026-12-13 家長：改成「今天之前的 7 天」（例如今天 12/13 → 看 12/6～12/12，不含今天），不再是星期六到星期五；「上週」＝再往前 7 天
+function wkStart(){ var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 7); return d; }
+function wkEnd(){ var d = new Date(); d.setHours(0, 0, 0, 0); return d; }   // 今天 0 點（不含）
+function mdw(d){ return (d.getMonth() + 1) + "/" + d.getDate() + "（" + "日一二三四五六".charAt(d.getDay()) + "）"; }
 function dkey(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 function fmtMin(sec){ sec = Math.round(+sec || 0); var m = Math.round(sec / 60); return m >= 60 ? Math.floor(m / 60) + " 小時 " + (m % 60) + " 分" : m + " 分"; }
 // 整理這一週的資料（給 AI 看，也給沒有 AI 時的本機講評用）
 function weekData(){
   var ws = wkStart(), wk = dkey(ws), we = new Date(ws); we.setDate(we.getDate() + 6);
+  var wn = wkEnd(), wnk = dkey(wn), wnt = wn.getTime();   // 這 7 天的結束（今天 0 點，不含）
   var pw = new Date(ws); pw.setDate(pw.getDate() - 7); var pwk = dkey(pw);
   var k = nameKey(kid.name), wl = (store.get("subWrongLog", {}) || {})[k] || {}, out = [];
   SUBJECTS.forEach(function(sj){
@@ -1052,8 +1056,8 @@ function weekData(){
     var o = {科目: sj.name, emoji: sj.emoji};
     if (!w){ o.備註 = "這個年級還沒有這一科的關卡"; out.push(o); return; }
     if (w.eng){   // 英文：看英文口說練習的跟讀、單字小考紀錄
-      var rl = (store.get("readLog", []) || []).filter(function(e){ return e && e.r === kid.id && e.t >= ws.getTime(); });
-      var vl = (store.get("vocabLog", []) || []).filter(function(e){ return e && e.r === kid.id && e.t >= ws.getTime(); });
+      var rl = (store.get("readLog", []) || []).filter(function(e){ return e && e.r === kid.id && e.t >= ws.getTime() && e.t < wnt; });
+      var vl = (store.get("vocabLog", []) || []).filter(function(e){ return e && e.r === kid.id && e.t >= ws.getTime() && e.t < wnt; });
       var full = rl.filter(function(e){ return e.full; });
       o.課文跟讀完整次數 = full.length;
       o.練過的課 = full.map(function(e){ return e.lt; }).filter(function(x, i, arr){ return x && arr.indexOf(x) === i; }).slice(0, 8);
@@ -1069,7 +1073,7 @@ function weekData(){
     var L = w.levels.filter(function(l){ return l.uid && l.uid.indexOf("eng:") !== 0; }), order = L.map(function(l){ return l.uid; });
     var tests = 0, stSum = 0, right = 0, total = 0, sec = 0, lastWk = 0, lv = [], untouched = [], wrongs = [], errT = {};
     L.forEach(function(l){
-      var r = recU(l.uid), hs = ((r && r.hist) || []).filter(function(h){ return h && h.d >= wk; });
+      var r = recU(l.uid), hs = ((r && r.hist) || []).filter(function(h){ return h && h.d >= wk && h.d < wnk; });
       lastWk += ((r && r.hist) || []).filter(function(h){ return h && h.d >= pwk && h.d < wk; }).length;
       var sch = window.SubSync && SubSync.schoolState ? SubSync.schoolState(kid.name, l.uid, order) : "";
       if (hs.length){
@@ -1079,10 +1083,10 @@ function weekData(){
       } else if (sch === "done" || sch === "now") untouched.push(l.tag + " " + l.title + (sch === "now" ? "（學校正在上）" : ""));
       var box = wl[l.uid] || {};
       Object.keys(box).forEach(function(id){
-        var x = box[id], bad = (x.h || []).filter(function(h){ return h.d >= wk && h.sc < 1; });
+        var x = box[id], bad = (x.h || []).filter(function(h){ return h.d >= wk && h.d < wnk && h.sc < 1; });
         if (!bad.length) return;
         bad.forEach(function(h){ if (h.e) errT[h.e] = (errT[h.e] || 0) + 1; });
-        wrongs.push({關卡: l.tag, 題目: String(x.q || "").replace(/\s+/g, " ").slice(0, 70), 正確答案: String(x.ans || "").slice(0, 30), 錯幾次: bad.length, 後來答對: (x.h || []).some(function(h){ return h.d >= wk && h.sc >= 1; })});
+        wrongs.push({關卡: l.tag, 題目: String(x.q || "").replace(/\s+/g, " ").slice(0, 70), 正確答案: String(x.ans || "").slice(0, 30), 錯幾次: bad.length, 後來答對: (x.h || []).some(function(h){ return h.d >= wk && h.d < wnk && h.sc >= 1; })});
       });
     });
     wrongs.sort(function(a, b){ return b.錯幾次 - a.錯幾次; });
@@ -1096,7 +1100,7 @@ function weekData(){
     if (Object.keys(errT).length) o.數學錯誤類型 = errT;   // calc 粗心、concept 觀念、setup 列式、unit 單位
     out.push(o);
   });
-  var qt = window.SubSync && SubSync.quizTime ? SubSync.quizTime(kid.name) : null;
+  var qt = window.SubSync && SubSync.quizTime ? SubSync.quizTime(kid.name, wk, dkey(we)) : null;
   return {wk: wk, from: ws, to: we, kid: kid.name, grade: kidGrade(), 本週做測驗總時間: qt && qt.week > 0 ? fmtMin(qt.week) : null, 科目: out};
 }
 // 呼叫 Gemini（金鑰用英文 App 存好的）
@@ -1127,8 +1131,8 @@ function mapGeminiCore(prompt){
 }
 function weekPrompt(D){
   return "你是台灣國小" + D.grade + "年級學生「" + D.kid + "」的 AI 家教老師，要寫「本週檢討」，對象是學生本人（爸媽也會看）。\n" +
-    "這一週是 " + (D.from.getMonth() + 1) + "/" + D.from.getDate() + "（六）到 " + (D.to.getMonth() + 1) + "/" + D.to.getDate() + "（五），今天是 " + new Date().toLocaleDateString("zh-TW") + "。\n" +
-    "下面是這一週各科在學習 App 的練習紀錄（JSON）：\n" + JSON.stringify(D.科目) + "\n本週做測驗總時間：" + (D.本週做測驗總時間 || "不知道") + "\n\n" +
+    "「這一週」是今天之前的 7 天：" + mdw(D.from) + " 到 " + mdw(D.to) + "（不含今天），今天是 " + new Date().toLocaleDateString("zh-TW") + "。資料裡的「上週」是再往前的 7 天。\n" +
+    "下面是這 7 天各科在學習 App 的練習紀錄（JSON）：\n" + JSON.stringify(D.科目) + "\n本週做測驗總時間：" + (D.本週做測驗總時間 || "不知道") + "\n\n" +
     "請仔細看資料，做這些事：\n" +
     "1. 每一科都要講評：這週練了多少、成績怎樣、跟上週比較。沒練的科目要直接說，不要假裝有。\n" +
     "2. 找出比較弱的地方：從「錯題舉例」看出是哪一種觀念或題型不熟（要具體，例如「比例的基準量搞反」「成語的意思」），不要只說「多練習」。數學錯誤類型 calc=粗心計算、concept=觀念不懂、setup=應用題列式、unit=單位換算。\n" +
@@ -1179,10 +1183,10 @@ function showWeek(D, rv, stale, at){
     document.body.appendChild(p);
   }
   var LV = {good: ["👍 很棒", "#2f9e44"], ok: ["🙂 普通", "#1c7ed6"], weak: ["💪 要加強", "#e8590c"], none: ["😴 沒練", "#868e96"]};
-  var range = (D.from.getMonth() + 1) + "/" + D.from.getDate() + "（六）～" + (D.to.getMonth() + 1) + "/" + D.to.getDate() + "（五）";
+  var range = mdw(D.from) + "～" + mdw(D.to);
   var h = '<div style="background:#1d1f27;color:#f1f3f5;border-radius:20px;max-width:680px;width:100%;padding:18px 18px 20px;box-shadow:0 12px 40px #000a;font-weight:600;line-height:1.6">' +
     '<div style="display:flex;align-items:center;gap:12px">' + (window.AIBot ? '<span style="color:#fff">' + AIBot.html(rv ? (rv.local ? "idle" : "talk") : "think", 70) + "</span>" : "🧑‍🏫") +
-    '<div><div style="font-size:24px;font-weight:800">📝 ' + esc(D.kid) + " 的本週檢討" + (rv && rv.tch && window.AIRouter && AIRouter.badge ? " " + AIRouter.badge(rv.tch) : "") + "</div><div style=\"color:#adb5bd;font-size:14px\">" + range + "（星期五晚上 12 點結算）" + (D.本週做測驗總時間 ? "・本週做測驗 " + D.本週做測驗總時間 : "") + "</div></div></div>" +
+    '<div><div style="font-size:24px;font-weight:800">📝 ' + esc(D.kid) + " 的本週檢討" + (rv && rv.tch && window.AIRouter && AIRouter.badge ? " " + AIRouter.badge(rv.tch) : "") + "</div><div style=\"color:#adb5bd;font-size:14px\">" + range + "（今天之前的 7 天）" + (D.本週做測驗總時間 ? "・這 7 天做測驗 " + D.本週做測驗總時間 : "") + "</div></div></div>" +
     '<div id="wkBody">';
   if (!rv) h += '<p style="margin:18px 0;color:#ced4da">AI 老師正在仔細看你這一週每一科的練習紀錄…（大約 10～30 秒）</p>';
   else {

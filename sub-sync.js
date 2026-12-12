@@ -261,10 +261,10 @@
     return {subj: pick.subj, zh: pick.zh, x: x, counts: cnt, d: today, why: why};
   }
   // ⏱ 做測驗花的時間：今天（0 點起）、本週（星期六 0 點起）
-  function quizTime(name){
+  function quizTime(name, from, to){   // 2026-12-13：可以指定日期範圍 from～to（含），本週檢討用「今天之前的 7 天」
     var all = store.get("subTime", {}) || {}, nm = String(name || "").trim().toLowerCase(), key = Object.keys(all).filter(function(k){ return k.toLowerCase() === nm; })[0], rec = (key && all[key]) || {};
-    var now = new Date(); now.setHours(0, 0, 0, 0); var today = dk(now), ws = new Date(now); ws.setDate(ws.getDate() - ((ws.getDay() + 1) % 7)); var wk = dk(ws);
-    var d = 0, w = 0; Object.keys(rec).forEach(function(k){ var day = k.split("|")[0], v = +rec[k] || 0; if (day === today) d += v; if (day >= wk && day <= today) w += v; });
+    var now = new Date(); now.setHours(0, 0, 0, 0); var today = dk(now), ws = new Date(now); ws.setDate(ws.getDate() - ((ws.getDay() + 1) % 7)); var wk = from || dk(ws), we = to || today;
+    var d = 0, w = 0; Object.keys(rec).forEach(function(k){ var day = k.split("|")[0], v = +rec[k] || 0; if (day === today) d += v; if (day >= wk && day <= we) w += v; });
     return {today: d, week: w, weekStart: wk};
   }
   // 📉 熱門科目點數減半（2026-12-01 家長：練很多、平均又 4 顆星以上的科目，點數只剩一半，引導去練別科，避免偏科）
