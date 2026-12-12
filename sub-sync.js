@@ -13,6 +13,7 @@
      subDone  id = 名字           不是地圖關卡的測驗完成紀錄 {"日期|科目|裝置": {n 次數, s 得分, q 題數}}（2026-12-01，今日挑戰用）
      subTime  id = 名字           每天做測驗花的秒數 {"日期|裝置": 秒}（2026-11-29）
      subSchool id = 名字          學校進度 {前綴: 正在上第幾單元}（地圖上標「🏫 教過」「📍 學校在上」；2026-11-29）
+     subSpin  id = 名字           🎡 每日指定轉盤 {日期: {u, slot, amt, chest, at}}（2026-12-12）
      subXQ    id = 批次id            📥 家長匯入的題目 {at, unit, title, n, items, del}（2026-12-03；刪除留 del:1，別台同步後也刪）
      subSet   id = starRules / rules / grades   家長設定（星星獎勵、及格標準、年級）
 
@@ -30,7 +31,7 @@
     get: function(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
     set: function(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
   };
-  var KINDS = ["subMap", "subChest", "subWrong", "subWLog", "subStats", "subSet", "subPaidQ", "subSeen", "subTime", "subSchool", "subDone", "subXQ"];
+  var KINDS = ["subMap", "subChest", "subWrong", "subWLog", "subStats", "subSet", "subPaidQ", "subSeen", "subTime", "subSchool", "subDone", "subXQ", "subSpin"];
   var SET_KEYS = {starRules: "subStarRules", rules: "subRules", grades: "subGrades"};
   function hsh(s){ var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h >>> 0) + ":" + s.length; }
   // 📱 新裝置一鍵設定：跟英文 App 同一種設定碼（網址後面帶 #setup=…），學習大冒險和學科測驗也認得
@@ -62,7 +63,7 @@
     Object.keys(wl).forEach(function(nm){ Object.keys(wl[nm] || {}).forEach(function(uid){ put("subWLog", nm + "|" + uid, wl[nm][uid]); }); });
     var s = store.get("mathStats", {});
     Object.keys(s).forEach(function(nm){ put("subStats", nm, s[nm]); });
-    [["subPaidQ", "subPaidQ"], ["subSeen", "subSeen"], ["subTime", "subTime"], ["subSchool", "subSchool"], ["subDone", "subDone"], ["subXQ", "subXQ"]].forEach(function(x){ var o = store.get(x[1], {}); Object.keys(o).forEach(function(nm){ put(x[0], nm, o[nm]); }); });
+    [["subPaidQ", "subPaidQ"], ["subSeen", "subSeen"], ["subTime", "subTime"], ["subSchool", "subSchool"], ["subDone", "subDone"], ["subXQ", "subXQ"], ["subSpin", "subSpin"]].forEach(function(x){ var o = store.get(x[1], {}); Object.keys(o).forEach(function(nm){ put(x[0], nm, o[nm]); }); });
     Object.keys(SET_KEYS).forEach(function(id){ var v = store.get(SET_KEYS[id], null); if (v != null) put("subSet", id, v); });
     return out;
   }
@@ -75,7 +76,7 @@
     else if (k === "subWLog"){ var wl = store.get("subWrongLog", {}); (wl[p[0]] = wl[p[0]] || {})[p.slice(1).join("|")] = d; store.set("subWrongLog", wl); }
     else if (k === "subStats"){ var s = store.get("mathStats", {}); s[id] = d; store.set("mathStats", s); }
     else if (k === "subSet" && SET_KEYS[id]) store.set(SET_KEYS[id], d);
-    else if (k === "subPaidQ" || k === "subSeen" || k === "subTime" || k === "subSchool" || k === "subDone" || k === "subXQ"){ var o = store.get(k, {}); o[id] = d; store.set(k, o); }
+    else if (k === "subPaidQ" || k === "subSeen" || k === "subTime" || k === "subSchool" || k === "subDone" || k === "subXQ" || k === "subSpin"){ var o = store.get(k, {}); o[id] = d; store.set(k, o); }
   }
   // ── 兩邊都改過時怎麼合併 ──
   function mergeMap(a, b){

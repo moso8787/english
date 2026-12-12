@@ -3022,7 +3022,8 @@
     if (!cur.runDone){ cur.runDone = true; try{ runAddToday(cur.unit.id); }catch(_){} try{ doneLog(); }catch(_){} subCheckin(); }   // 完整考完：算一次、簽到
     renderScore(); renderReview();
     if (isMapLevel()) runTeacher(); else $("rTeacher").classList.add("hide");
-    if (cur.unit && cur.unit.stage && !cur.ai) th9Save();
+    if (cur.unit && cur.unit.stage && !cur.ai){ th9Save(); spinCheck("th"); }
+    else if (!isMapLevel()) spinCheck("lv", baseStars(Math.round(cur.score * 10) / 10, cur.qs.length));   // 🎡 不是地圖關卡：照分數算星星
     show("result");
   }
   // 計分與給點（可以重複呼叫：申訴成功後再算一次，點數靠 ref 不會重複給）
@@ -3107,14 +3108,14 @@
     box.innerHTML = '<h2>🧑‍🏫 AI 老師講評</h2>' + botLine("think", 72, '<span class="muted">AI 老師正在看你這次的表現，幫你打星星…</span>');
     teacherReview(s, n).catch(function(){ return localReview(s, n); }).then(function(rv){
       if (tok !== cur.token) return;
-      cur.review = rv; saveLevel(rv, s, n); renderTeacher();
+      cur.review = rv; saveLevel(rv, s, n); renderTeacher(); if (!(cur.unit && cur.unit.stage)) spinCheck("lv", rv.stars);
     });
   }
   function bumpStars(){   // 申訴成功、分數變高：星星至少是新分數的基本星
     var rv = cur.review; if (!rv) return;
     var n = cur.qs.length, s = Math.round(cur.score * 10) / 10, ns = Math.max(rv.stars, s >= n ? 5 : Math.min(4, baseStars(s, n)));
     if (ns === rv.stars) return;
-    rv.stars = ns; saveLevel(rv, s, n); renderTeacher();
+    rv.stars = ns; saveLevel(rv, s, n); renderTeacher(); if (!(cur.unit && cur.unit.stage)) spinCheck("lv", rv.stars);
   }
   function saveLevel(rv, s, n){
     var all = store.get("subMap", {}), k = nameKey(kidName()), m = all[k] = all[k] || {}, key = cur.unit.id;
@@ -3971,6 +3972,62 @@
     $("asgNo").onclick = function(){ ov.remove(); };
     return true;
   }
+  // 🎡 每日指定轉盤（2026-12-12 家長）：家長有指定（📌）才有；指定單元當天做一次 4 星以上（補習班英文單元＝當天拿到一顆心）
+  //   → 測驗結束馬上轉一次，每人每天一次。8 格一樣大：1、2、1、綠寶箱、1、2、1、3（點數格平均 11/7≈1.57 點）
+  //   紀錄 localStorage subSpin[名字][日期] = {u 單元, slot, amt, at}（sub-sync 分類 subSpin）；點數 ref spin:名字:日期、綠寶箱 ref spin:chest:名字:日期（放進寶箱背包）
+  var SPIN_SLOTS = [1, 2, 1, "chest", 1, 2, 1, 3];
+  function spinCheck(kind, stars){
+    try{
+      if (!cur.unit || cur.ai) return;
+      var a = asgNow(); if (!a) return;
+      var uid = cur.unit.parent ? cur.unit.parent.id : cur.unit.id;
+      if (a.unit !== uid && a.unit !== cur.unit.id) return;
+      var name = kidName(), nk = nameKey(name), d = today(); if (!name) return;
+      var ok = false;
+      if (kind === "th"){ var r = ((store.get("subMap", {})[nk] || {})[uid]) || {}, sg = r.stages || {}; ok = Object.keys(sg).some(function(h){ return sg[h] && sg[h].hd === d; }); }
+      else ok = (+stars || 0) >= 4;
+      if (!ok) return;
+      var sp = store.get("subSpin", {}), mine = sp[nk] = sp[nk] || {}; if (mine[d]) return;
+      var slots = SPIN_SLOTS, slot = Math.floor(Math.random() * slots.length), v = slots[slot], amt = v === "chest" ? 0 : +v;
+      mine[d] = {u: uid, slot: slot, amt: amt, chest: v === "chest" ? 1 : 0, at: Date.now()}; store.set("subSpin", sp); syncSoon(1000);
+      if (amt) send({action: "earn", name: name, amt: amt, why: "🎡 每日指定轉盤（" + a.title + "）", ref: "spin:" + nk + ":" + d});
+      if (v === "chest" && window.ChestBag) ChestBag.add(name, "green", "🎡 每日指定轉盤", "spin:chest:" + nk + ":" + d, "sub");
+      setTimeout(function(){ spinShow(slot, a.title); }, 900);
+    }catch(e){ try{ console.warn("spin", e); }catch(_){} }
+  }
+  function spinShow(slot, title){
+    var S = SPIN_SLOTS, N = S.length, R = 150, cx = 160, cy = 160, cols = ["#ffd43b", "#74c0fc", "#ffa8a8", "#8ce99a", "#ffd43b", "#74c0fc", "#ffa8a8", "#b197fc"], g = "";
+    for (var i = 0; i < N; i++){
+      var a0 = (i * 360 / N - 90) * Math.PI / 180, a1 = ((i + 1) * 360 / N - 90) * Math.PI / 180, am = ((i + 0.5) * 360 / N - 90) * Math.PI / 180;
+      var col = S[i] === "chest" ? "#2f9e44" : S[i] === 3 ? "#f76707" : cols[i];
+      g += '<path d="M' + cx + " " + cy + " L" + (cx + R * Math.cos(a0)).toFixed(1) + " " + (cy + R * Math.sin(a0)).toFixed(1) + " A" + R + " " + R + " 0 0 1 " + (cx + R * Math.cos(a1)).toFixed(1) + " " + (cy + R * Math.sin(a1)).toFixed(1) + ' Z" fill="' + col + '" stroke="#fff" stroke-width="3"/>';
+      var tx = cx + R * 0.66 * Math.cos(am), ty = cy + R * 0.66 * Math.sin(am), rot = (i + 0.5) * 360 / N;
+      g += '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" transform="rotate(' + rot + " " + tx.toFixed(1) + " " + ty.toFixed(1) + ')" text-anchor="middle" dominant-baseline="central" font-size="' + (S[i] === "chest" ? 34 : 30) + '" font-weight="900" fill="' + (S[i] === "chest" || S[i] === 3 ? "#fff" : "#333") + '">' + (S[i] === "chest" ? "🎁" : S[i]) + "</text>";
+    }
+    var ov = document.createElement("div"); ov.id = "spinOv";
+    ov.style.cssText = "position:fixed;inset:0;background:#000a;z-index:300;display:flex;align-items:center;justify-content:center;padding:12px";
+    ov.innerHTML = '<div style="background:#fff;border-radius:24px;max-width:420px;width:100%;padding:18px 16px 20px;text-align:center;box-shadow:0 10px 40px #0006">' +
+      '<h2 style="margin:0 0 4px">🎡 每日指定轉盤</h2><div class="muted" style="font-size:16px">完成爸爸媽媽指定的「' + esc(title) + '」，可以轉一次！</div>' +
+      '<div style="position:relative;width:300px;max-width:82vw;margin:12px auto 0;aspect-ratio:1">' +
+      '<div style="position:absolute;left:50%;top:-6px;transform:translateX(-50%);z-index:2;width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #e03131;filter:drop-shadow(0 2px 2px #0005)"></div>' +
+      '<svg id="spinWheel" viewBox="0 0 320 320" style="width:100%;height:100%;transition:transform 4.2s cubic-bezier(.15,.85,.2,1)"><circle cx="160" cy="160" r="156" fill="#495057"/>' + g + '<circle cx="160" cy="160" r="26" fill="#fff" stroke="#495057" stroke-width="4"/><text x="160" y="161" text-anchor="middle" dominant-baseline="central" font-size="22">⭐</text></svg></div>' +
+      '<div id="spinMsg" style="font-size:22px;font-weight:900;min-height:64px;margin-top:10px;line-height:1.4"></div>' +
+      '<button class="btn" id="spinGo" style="width:100%;font-size:24px;background:#e8590c">🎡 轉！</button><button class="btn2 hide" id="spinOk" style="width:100%;margin-top:8px">好耶，關掉</button>' +
+      '<div class="muted" style="font-size:13px;margin-top:8px">8 格一樣大：1 點 ×4、2 點 ×2、3 點 ×1、🎁 綠寶箱 ×1</div></div>';
+    document.body.appendChild(ov);
+    var spun = false;
+    $("spinGo").onclick = function(){
+      if (spun) return; spun = true; this.classList.add("hide");
+      var c = (slot + 0.5) * 360 / N, jit = (Math.random() - 0.5) * (360 / N) * 0.6, deg = 360 * 6 - c + jit;
+      $("spinWheel").style.transform = "rotate(" + deg + "deg)";
+      setTimeout(function(){
+        var v = S[slot];
+        $("spinMsg").innerHTML = v === "chest" ? "🎁 轉到綠色寶箱！<br><span style='font-size:17px'>已經放進 🎒 寶箱背包，回地圖打開</span>" : "🎉 +" + v + " 點！";
+        $("spinOk").classList.remove("hide");
+      }, 4400);
+    };
+    $("spinOk").onclick = function(){ ov.remove(); };
+  }
   // 📉 熱門科目提醒（2026-12-01 家長）：開始考之前跳出來，說明這科點數只有一半，建議去練別科
   function altUnit(subj){
     var u0 = cur.unit, g = u0 ? u0.grade : 0, list = UNITS.filter(function(x){ return x.grade === g && x.subject === subj && !x.hidden && /-\d+$/.test(x.id); });
@@ -4266,7 +4323,7 @@
   setTimeout(bankIdx, 1500);
 
   // 測試用
-  window.__sub = {parseAns: parseAns, checkAns: checkAns, UNITS: UNITS, pad: pad, stats: function(){ return stats; }, cur: function(){ return cur; }, renderQ: function(){ renderQ(); }};
+  window.__sub = {spin: function(k, s){ spinCheck(k, s); }, spinShow: function(i, t){ spinShow(i, t); }, parseAns: parseAns, checkAns: checkAns, UNITS: UNITS, pad: pad, stats: function(){ return stats; }, cur: function(){ return cur; }, renderQ: function(){ renderQ(); }};
 
   if (MAP.kid && readers.some(function(r){ return r.id === MAP.kid; })){ cur.kid = MAP.kid; store.set("reader", MAP.kid); }
   renderHome();
