@@ -69,6 +69,7 @@ td.barcell{text-align:left;width:22%}
     var ref = String(r.ref || ""), why = String(r.why || ""), m;
     if (!(r.amt > 0)) return "";
     if (/60 秒口算/.test(why)) return "blitz";
+    if (/^chest:spin:/.test(ref)) return "x:🎡 轉盤";
     if (/^chest:/.test(ref) || /寶箱/.test(why)) return "x:🎁 寶箱";
     if ((m = /^subq:[^:]*:([a-z]+):/.exec(ref)) && SUBJ[m[1]]) return m[1];
     if ((m = /^sub:([a-z]+):/.exec(ref)) && SUBJ[m[1]]) return m[1];

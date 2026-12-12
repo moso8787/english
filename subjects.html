@@ -3974,7 +3974,7 @@
   }
   // 🎡 每日指定轉盤（2026-12-12 家長）：家長有指定（📌）才有；指定單元當天做一次 4 星以上（補習班英文單元＝當天拿到一顆心）
   //   → 測驗結束馬上轉一次，每人每天一次。8 格一樣大：1、2、1、綠寶箱、1、2、1、3（點數格平均 11/7≈1.57 點）
-  //   紀錄 localStorage subSpin[名字][日期] = {u 單元, slot, amt, at}（sub-sync 分類 subSpin）；點數 ref spin:名字:日期、綠寶箱 ref spin:chest:名字:日期（放進寶箱背包）
+  //   紀錄 localStorage subSpin[名字][日期] = {u 單元, slot, amt, at}（sub-sync 分類 subSpin）；點數 ref chest:spin:名字:日期、綠寶箱 ref chest:spinbox:名字:日期（放進寶箱背包）；用 chest: 開頭＝不算經驗值（家長 12/12，網站和雲端機器人本來就排除 chest:）
   var SPIN_SLOTS = [1, 2, 1, "chest", 1, 2, 1, 3];
   function spinCheck(kind, stars){
     try{
@@ -3990,8 +3990,8 @@
       var sp = store.get("subSpin", {}), mine = sp[nk] = sp[nk] || {}; if (mine[d]) return;
       var slots = SPIN_SLOTS, slot = Math.floor(Math.random() * slots.length), v = slots[slot], amt = v === "chest" ? 0 : +v;
       mine[d] = {u: uid, slot: slot, amt: amt, chest: v === "chest" ? 1 : 0, at: Date.now()}; store.set("subSpin", sp); syncSoon(1000);
-      if (amt) send({action: "earn", name: name, amt: amt, why: "🎡 每日指定轉盤（" + a.title + "）", ref: "spin:" + nk + ":" + d});
-      if (v === "chest" && window.ChestBag) ChestBag.add(name, "green", "🎡 每日指定轉盤", "spin:chest:" + nk + ":" + d, "sub");
+      if (amt) send({action: "earn", name: name, amt: amt, why: "🎡 每日指定轉盤（" + a.title + "）", ref: "chest:spin:" + nk + ":" + d});
+      if (v === "chest" && window.ChestBag) ChestBag.add(name, "green", "🎡 每日指定轉盤", "chest:spinbox:" + nk + ":" + d, "sub");
       setTimeout(function(){ spinShow(slot, a.title); }, 900);
     }catch(e){ try{ console.warn("spin", e); }catch(_){} }
   }
