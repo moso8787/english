@@ -4112,6 +4112,7 @@
       if (a.unit !== uid && a.unit !== cur.unit.id) return;
       var name = kidName(), nk = nameKey(name), d = today(); if (!name) return;
       var sp = store.get("subSpin", {}), mine = sp[nk] = sp[nk] || {}, old = mine[d];
+      if (old && old.miss && old.u !== uid) old = null;   // 2026-12-13：家長中途改了指定單元，之前那個單元沒達標不算，新單元重新看第一次
       if (old && !(old.miss && old.tok === cur.token)) return;   // 今天已經轉過，或第一次已經沒達標（只有同一次測驗申訴升星可以重算）
       var ok, yel;
       if (kind === "th"){
