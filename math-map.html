@@ -958,6 +958,7 @@ function chestMigrate(){
   var ch = 0;
   Object.keys(c).forEach(function(uid){
     if (/[#:]/.test(uid)) return;   // 藍寶箱（#2）、新綠寶箱（#1）、段考大寶箱（exam:）不動
+    if (isRev6(uid) || isLesson(uid)) return;   // 2026-12-13：6 顆心／一課 3 顆心的關卡不用舊的「5 顆心」規則判斷（不然數學單元開過的綠寶箱會被當成舊的）
     var r = c[uid]; if (!r || r.old) return;
     if (String(r.d || "") < "2026-11-28" || passN(uid) < 5){ c[uid] = Object.assign(typeof r === "object" ? r : {}, {old: 1}); ch++; }
   });
