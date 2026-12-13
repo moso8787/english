@@ -200,6 +200,7 @@ small{display:block;color:rgba(255,255,255,.8);font-weight:500;font-size:15px;ma
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
 <script src="chi4-lessons.js"></script>
+<script src="chi6-lessons.js"></script>
 <script>
 (function(){
 "use strict";
@@ -263,8 +264,8 @@ var WORLDS = [
       [5,6,[[1008,260]]],[6,7,[[1050,550],[1000,640]]],[7,8,[[870,790],[790,810]]],[8,9,[]],[9,10,[]],[10,11,[[550,1020]]],[10,12,[[612,920],[592,840]]]],
     fx: fxIsland },
   { id:"forest", emoji:"🌳", name:"魔法森林", sub:"6上（南一）",
-    pick: subjLevels("c6a", "國語", [["美好時刻","壹、美好時刻：在天晴了的時候、珍珠鳥、客至"],["工作圖像","貳、工作圖像：贏得喝采的輸家、哇！原來如此、登月先鋒"],["問題解決","參、問題解決：明智的抉擇、飢渴好「火」伴、火燒連環船"],["文學之窗","肆、文學之窗：戲術、紀念照、少年筆耕"]], [0,2,4,6,8,11,13], [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]], [3,4]), img:"worlds/forest.jpg",
-    sub4:"4上（翰林）", pick4: chiLessonLevels(), bg:"#1d5a7a",
+    pick: chiLessonLevels(window.CHI6) || subjLevels("c6a", "國語", [["美好時刻","壹、美好時刻：在天晴了的時候、珍珠鳥、客至"],["工作圖像","貳、工作圖像：贏得喝采的輸家、哇！原來如此、登月先鋒"],["問題解決","參、問題解決：明智的抉擇、飢渴好「火」伴、火燒連環船"],["文學之窗","肆、文學之窗：戲術、紀念照、少年筆耕"]], [0,2,4,6,8,11,13], [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]], [3,4]), img:"worlds/forest.jpg",
+    sub4:"4上（翰林）", pick4: chiLessonLevels(window.CHI4), bg:"#1d5a7a",
     route:[0,1,2,3,4,5,6,7,8,10,11,12,13,14],
     pts:[[577,1009],[677,962],[624,895],[604,780],[323,709],[278,526],[340,492],[548,372],[660,296],[473,246],[930,283],[1083,482],[921,593],[845,705],[715,706],[978,192],[470,745]],
     edges:[[0,1,[]],[1,2,[]],[2,3,[]],[3,4,[[470,745]]],[3,16,[]],[16,4,[]],[4,5,[[300,610]]],[5,6,[]],[6,7,[[440,440]]],[7,8,[]],[8,9,[[560,262]]],[8,10,[[800,285]]],[10,15,[]],[10,11,[[1040,360]]],[11,12,[[990,560]]],[12,13,[[880,650]]],[13,14,[]],[14,3,[[660,740]]]],
@@ -297,17 +298,18 @@ var WORLDS = [
     edges:[[0,1,[]],[1,2,[]],[2,3,[]],[3,5,[]],[5,6,[]],[6,7,[]],[7,8,[[420,680]]],[8,9,[]],[9,10,[]],[10,11,[]],[11,12,[]],[12,13,[]],[3,4,[]],[4,14,[[700,830]]],[14,15,[]],[15,9,[[700,600]]]],
     fx: fxBoss }
 ];
-// 📖 2026-12-13 家長：四年級國語改成 12 課（chi4-lessons.js），每課 3 顆心＋綠寶箱；期中複習放在第 6 課後面
-//   魔法森林原本的路只有 14 個點，第 3、4 點中間加一個點（pts[16]），四年級走自己的 route，六年級照舊
-function chiLessonLevels(){
-  var C = window.CHI4; if (!C) return null;
+// 📖 2026-12-13 家長：國語改成 12 課，每課 3 顆心＋綠寶箱；期中複習放在第 6 課後面
+//   四年級 chi4-lessons.js（c4k）、六年級 chi6-lessons.js（c6k）（同一天下午加 Yuna）
+//   魔法森林原本的路只有 14 個點，第 3、4 點中間加一個點（pts[16]），國語 12 課走自己的 route
+function chiLessonLevels(C){
+  if (!C) return null; var op = C.oldPre;
   var lv = C.lessons.map(function(x){ return {uid: C.pre + "-" + x.no, tag: "第 " + x.no + " 課", name: x.title, title: "第 " + x.no + " 課 " + x.title, th9: true, lesson: true, heartN: 3}; });
-  var out = lv.slice(0, C.mid).concat([{uid: "c4a-r1", review: true, tag: "期中複習", name: "1～" + C.mid + " 課", title: "期中複習：第 1～" + C.mid + " 課"}])
-    .concat(lv.slice(C.mid)).concat([{uid: "c4a-r2", review: true, tag: "期末複習", name: (C.mid + 1) + "～" + lv.length + " 課", title: "期末複習：第 " + (C.mid + 1) + "～" + lv.length + " 課"},
-      {uid: "c4a-all", review: true, tag: "學力挑戰", name: "全冊總複習", title: "學力挑戰：全冊總複習"}]);
+  var out = lv.slice(0, C.mid).concat([{uid: op + "-r1", review: true, tag: "期中複習", name: "1～" + C.mid + " 課", title: "期中複習：第 1～" + C.mid + " 課"}])
+    .concat(lv.slice(C.mid)).concat([{uid: op + "-r2", review: true, tag: "期末複習", name: (C.mid + 1) + "～" + lv.length + " 課", title: "期末複習：第 " + (C.mid + 1) + "～" + lv.length + " 課"},
+      {uid: op + "-all", review: true, tag: "學力挑戰", name: "全冊總複習", title: "學力挑戰：全冊總複習"}]);
   return {route: [0,1,2,3,16,4,5,6,7,8,10,11,12,13,14], levels: out};
 }
-function isLesson(uid){ return /^c4k-\d+$/.test(uid || ""); }
+function isLesson(uid){ return /^c[46]k-\d+$/.test(uid || ""); }   // 國語一課（四年級 c4k、六年級 c6k）
 function chestKs(uid){ return isLesson(uid) ? [1] : [1, 2]; }   // 國語一課只有綠寶箱
 // 國語／自然／社會：每科 4 個單元＋期中複習＋期末複習＋學力挑戰。picks = 用原本地圖的第幾個點；conn = 哪兩關之間有路
 function subjLevels(pre, book, units, picks, conn, up){ return subjLevelsN(pre, book, units, 2, picks, conn, up); }
@@ -545,8 +547,9 @@ var DEF_EXAMS = [
   {id: "final", pre: "m6a", name: "數學期末考", box: "purple", uids: ["m6a-5","m6a-6","m6a-7","m6a-8","m6a-r2","m6a-all"]}
 ];
 [["c6a","國語"],["n6a","自然"],["s6a","社會"]].forEach(function(x){
-  DEF_EXAMS.push({id: x[0] + "-mid", pre: x[0], name: x[1] + "期中考", box: "purple", uids: [x[0] + "-1", x[0] + "-2", x[0] + "-r1"]});
-  DEF_EXAMS.push({id: x[0] + "-final", pre: x[0], name: x[1] + "期末考", box: "purple", uids: [x[0] + "-3", x[0] + "-4", x[0] + "-r2", x[0] + "-all"]});
+  var k6 = x[0] === "c6a" && window.CHI6, ls = function(a, b){ var o = []; for (var i = a; i <= b; i++) o.push("c6k-" + i); return o; };   // 2026-12-13：六年級國語改成 12 課（c6k）
+  DEF_EXAMS.push({id: x[0] + "-mid", pre: x[0], name: x[1] + "期中考", box: "purple", uids: (k6 ? ls(1, 6) : [x[0] + "-1", x[0] + "-2"]).concat([x[0] + "-r1"])});
+  DEF_EXAMS.push({id: x[0] + "-final", pre: x[0], name: x[1] + "期末考", box: "purple", uids: (k6 ? ls(7, 12) : [x[0] + "-3", x[0] + "-4"]).concat([x[0] + "-r2", x[0] + "-all"])});
 });
 // 四年級（Howard）：[前綴, 科目, 單元數, 期中到第幾單元]
 [["m4a","數學",10,5],["c4a","國語",12,6],["n4a","自然",4,2],["s4a","社會",5,3]].forEach(function(x){
@@ -555,7 +558,7 @@ var DEF_EXAMS = [
   DEF_EXAMS.push({id: x[0] + "-final", pre: x[0], name: "四年級" + x[1] + "期末考", box: "purple", uids: b.concat([x[0] + "-r2", x[0] + "-all"])});
 });
 function examMerge(saved){   // 家長存過的優先；新加的科目自動補預設
-  var L = Array.isArray(saved) ? saved.map(function(e){ var d = DEF_EXAMS.filter(function(x){ return x.id === e.id; })[0]; return Object.assign({}, e, {name: d && /^期[中末]考$/.test(e.name) ? d.name : e.name}, d && /^c4a-/.test(e.id) ? {uids: d.uids} : {}); }) : [];   // 四年級國語改成 12 課：範圍用新的
+  var L = Array.isArray(saved) ? saved.map(function(e){ var d = DEF_EXAMS.filter(function(x){ return x.id === e.id; })[0]; return Object.assign({}, e, {name: d && /^期[中末]考$/.test(e.name) ? d.name : e.name}, d && /^c[46]a-/.test(e.id) ? {uids: d.uids} : {}); }) : [];   // 國語改成 12 課（四、六年級）：範圍用新的
   DEF_EXAMS.forEach(function(d){ if (!L.some(function(e){ return e.id === d.id; })) L.push(d); });
   return L;
 }
@@ -1884,7 +1887,7 @@ function spinTag(name){
 function asgNow(){ try{ var a = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; return a && a.unit ? a : null; }catch(_){ return null; } }
 function asgMatch(lv, a){ return !!(a && lv && lv.uid && (lv.uid === a.unit || a.unit.indexOf(lv.uid + "-h") === 0)); }
 function asgWorld(a){ var hit = -1; WORLDS.forEach(function(w, i){ if (hit < 0 && (w.levels || []).some(function(l){ return asgMatch(l, a); })) hit = i; }); return hit; }
-window.__mm = {engChest: function(u){ return engChest(u); }, chestReady: function(u, k){ return chestReady(u, k); }, need: function(u, k){ return chestNeedTxt(u, k); }, goChat: function(){ goChat(); }};   // 測試用   // 天空之城底圖上蘑菇熱氣球的位置
+window.__mm = {world: function(){ var w = world(); return {name: w.name, levels: w.levels.map(function(l){ return l.uid; })}; }, engChest: function(u){ return engChest(u); }, chestReady: function(u, k){ return chestReady(u, k); }, need: function(u, k){ return chestNeedTxt(u, k); }, goChat: function(){ goChat(); }};   // 測試用   // 天空之城底圖上蘑菇熱氣球的位置
 function balloonAt(x, y){ return world().eng && Math.abs(x - BALLOON[0]) < 80 && y > BALLOON[1] - 100 && y < BALLOON[1] + 110; }
 function goChat(){ location.href = ENG_PAGE + "?only=chat&kid=" + encodeURIComponent(kid.id); }   // 整頁打開（麥克風在 iPad 的內嵌畫面裡不一定能用）
 function chestAt(x, y){ var w = world(), L = w.levels; for (var i = 0; i < L.length; i++){ if (!hasChests(w, L[i])) continue; if (!isLesson(L[i].uid) && Math.hypot(L[i].xy[0] + 70 - x, L[i].xy[1] - 11 - y) < 17) return i + 1000; if (Math.hypot(L[i].xy[0] + 38 - x, L[i].xy[1] - 11 - y) < 17) return i; } return -1; }

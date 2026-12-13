@@ -149,7 +149,7 @@
   ];
 
   window.CHI4 = {
-    pre: "c4k", grade: 4, book: "翰林 4上", unitName: UNIT,
+    pre: "c4k", oldPre: "c4a", grade: 4, book: "翰林 4上", unitName: UNIT,
     mid: 6,   // 期中考到第 6 課（第二單元）
     lessons: L,
     // 每顆心的出題方式：[主題…, 題數]

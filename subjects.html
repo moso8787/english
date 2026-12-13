@@ -373,6 +373,7 @@
 <script src="subj-bank.js"></script>
 <script src="th9-bank.js"></script>
 <script src="chi4-lessons.js"></script>
+<script src="chi6-lessons.js"></script>
 <script src="subj-fig.js"></script>
 <script>
 (function(){
@@ -1072,11 +1073,11 @@
   }
 
   // ════════════════════════════════════════════════════════════════
-  //  📖 國語 4上 一課 3 顆心（2026-12-13 家長，chi4-lessons.js）
+  //  📖 國語一課 3 顆心（2026-12-13 家長）：Howard 4上（chi4-lessons.js，c4k）、Yuna 6上（chi6-lessons.js，c6k）
   //   ❤️1 生詞聽寫（每次全部的詞）、❤️2 課文理解 20 題、❤️3 字詞運用 20 題；4 星以上拿心，答對 90% 以上黃心
   //   紀錄跟補習班單元一樣放 subMap[名字][c4k-課號].stages[1～3]；3 顆都拿到 → 地圖綠寶箱
   // ════════════════════════════════════════════════════════════════
-  function lsHearts(){ return (window.CHI4 && CHI4.hearts) || []; }
+  function lsHearts(){ var C = window.CHI4 || window.CHI6; return (C && C.hearts) || []; }   // 兩個年級的 3 顆心一樣
   function lsPool(u, H){
     if (H.dict) return u.bank.filter(function(q){ return q.t === "dict"; });
     var ts = {}; H.quota.forEach(function(x){ x[0].split(":")[0].split("|").forEach(function(t){ ts[t] = 1; }); });
@@ -1856,22 +1857,24 @@
     rev("r2", "期末複習：第 " + (S.mid + 1) + "～" + last + " 單元", "後半學期的範圍，可以挑單元", all.slice(S.mid), 12);
     rev("all", "學力挑戰：全冊總複習", "第 1～" + last + " 單元全部混在一起，像期末考", all, 15);
   });
-  // ── 📖 國語 4上 12 課，每課 3 顆心（2026-12-13 家長，資料在 chi4-lessons.js）──
-  //   舊的 4 個單元（c4a-1～4）藏起來（紀錄留著當參考），期中／期末複習、學力挑戰照舊
-  if (window.CHI4){
-    UNITS.forEach(function(u){ if (/^c4a-\d+$/.test(u.id)) u.hidden = true; });
-    var C4 = window.CHI4, at4 = UNITS.map(function(u){ return u.id; }).indexOf("c4a-r1");
-    var LU = C4.lessons.map(function(Ls){
-      var id = C4.pre + "-" + Ls.no, bank = [];
+  // ── 📖 國語 12 課，每課 3 顆心（2026-12-13 家長）：Howard 4上（chi4-lessons.js）、Yuna 6上（chi6-lessons.js）──
+  //   舊的 4 個單元（c4a-1～4、c6a-1～4）藏起來（紀錄留著當參考），期中／期末複習、學力挑戰照舊
+  [window.CHI4, window.CHI6].forEach(function(C){
+    if (!C) return;
+    var oldRe = new RegExp("^" + C.oldPre + "-\\d+$");
+    UNITS.forEach(function(u){ if (oldRe.test(u.id)) u.hidden = true; });
+    var at = UNITS.map(function(u){ return u.id; }).indexOf(C.oldPre + "-r1");
+    var LU = C.lessons.map(function(Ls){
+      var id = C.pre + "-" + Ls.no, bank = [];
       (Ls.dict || []).forEach(function(w){ bank.push({type:"draw", t:"dict", q:"聽寫：聽老師唸的詞語，寫出國字和注音。", rubric:"", ans:w[0], zy:w[1], exp:"正確寫法：" + w[0] + "（" + w[1] + "）", sayZh:w[2] || w[0], dkey:"dict:" + w[0]}); });
       (Ls.rows || []).forEach(function(a){ var q = xrow(a); if (q) bank.push(q); });
       bank.forEach(function(q){ q.uid = id; q.ot = q.t; });
-      return {id:id, grade:C4.grade, subject:"chi", subjName:"國語", book:C4.book, n:20, ls:Ls, title:"第 " + Ls.no + " 課 " + Ls.title,
-        desc:C4.unitName[Ls.unit] + "・3 顆心：生詞聽寫、課文理解、字詞運用", topicName:C4.topicName, scopes:[{id:"all", name:"整課", topics:Object.keys(C4.topicName)}], bank:bank};
+      return {id:id, grade:C.grade, subject:"chi", subjName:"國語", book:C.book, n:20, ls:Ls, title:"第 " + Ls.no + " 課 " + Ls.title,
+        desc:C.unitName[Ls.unit] + "・3 顆心：生詞聽寫、課文理解、字詞運用", topicName:C.topicName, scopes:[{id:"all", name:"整課", topics:Object.keys(C.topicName)}], bank:bank};
     });
-    if (at4 < 0) at4 = UNITS.length;
-    Array.prototype.splice.apply(UNITS, [at4, 0].concat(LU));
-  }
+    if (at < 0) at = UNITS.length;
+    Array.prototype.splice.apply(UNITS, [at, 0].concat(LU));
+  });
   SUBJ_EMOJI.chi = "📖"; SUBJ_EMOJI.soc = "🌏";
 
   // ── 狀態 ──
@@ -3292,8 +3295,9 @@
     {id:"final", pre:"m6a", name:"數學期末考", box:"purple", uids:["m6a-5","m6a-6","m6a-7","m6a-8","m6a-r2","m6a-all"]}
   ];
   [["c6a","國語"],["n6a","自然"],["s6a","社會"]].forEach(function(x){
-    DEF_EXAMS.push({id:x[0] + "-mid", pre:x[0], name:x[1] + "期中考", box:"purple", uids:[x[0] + "-1", x[0] + "-2", x[0] + "-r1"]});
-    DEF_EXAMS.push({id:x[0] + "-final", pre:x[0], name:x[1] + "期末考", box:"purple", uids:[x[0] + "-3", x[0] + "-4", x[0] + "-r2", x[0] + "-all"]});
+    var k6 = x[0] === "c6a" && window.CHI6, ls = function(a, b){ var o = []; for (var i = a; i <= b; i++) o.push("c6k-" + i); return o; };   // 2026-12-13：國語改成 12 課（c6k）
+    DEF_EXAMS.push({id:x[0] + "-mid", pre:x[0], name:x[1] + "期中考", box:"purple", uids:(k6 ? ls(1, 6) : [x[0] + "-1", x[0] + "-2"]).concat([x[0] + "-r1"])});
+    DEF_EXAMS.push({id:x[0] + "-final", pre:x[0], name:x[1] + "期末考", box:"purple", uids:(k6 ? ls(7, 12) : [x[0] + "-3", x[0] + "-4"]).concat([x[0] + "-r2", x[0] + "-all"])});
   });
   // 四年級（Howard）：期中＝第 1～mid 單元，期末＝其餘
   SUBJ4A.forEach(function(S){
