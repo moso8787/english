@@ -374,6 +374,7 @@
 <script src="th9-bank.js"></script>
 <script src="chi4-lessons.js"></script>
 <script src="chi6-lessons.js"></script>
+<script src="soc4-lessons.js"></script>
 <script src="subj-fig.js"></script>
 <script>
 (function(){
@@ -1077,14 +1078,15 @@
   //   ❤️1 生詞聽寫（每次全部的詞）、❤️2 課文理解 20 題、❤️3 字詞運用 20 題；4 星以上拿心，答對 90% 以上黃心
   //   紀錄跟補習班單元一樣放 subMap[名字][c4k-課號].stages[1～3]；3 顆都拿到 → 地圖綠寶箱
   // ════════════════════════════════════════════════════════════════
-  function lsHearts(){ var C = window.CHI4 || window.CHI6; return (C && C.hearts) || []; }   // 兩個年級的 3 顆心一樣
+  function lsHearts(u){ var C = (u && u.lsC) || window.CHI4 || window.CHI6; return (C && C.hearts) || []; }   // 國語兩個年級的 3 顆心一樣；社會（SOC4）有自己的 3 顆心
   function lsPool(u, H){
     if (H.dict) return u.bank.filter(function(q){ return q.t === "dict"; });
+    if (H.pick != null) return u.bank.filter(function(q){ return !H.pick || q.lh === H.pick; });   // 🌏 社會一課：1 重要名詞、2 課文重點、0 整課
     var ts = {}; H.quota.forEach(function(x){ x[0].split(":")[0].split("|").forEach(function(t){ ts[t] = 1; }); });
     return u.bank.filter(function(q){ return ts[q.t]; });
   }
   function lsStage(u, H){
-    return {id: u.id + "-h" + H.h, parent: u, lstage: H, grade: u.grade, subject: "chi", subjName: "國語", book: u.book, n: H.n || lsPool(u, H).length,
+    return {id: u.id + "-h" + H.h, parent: u, lstage: H, grade: u.grade, subject: u.subject || "chi", subjName: u.subjName || "國語", book: u.book, n: H.n || lsPool(u, H).length,
       title: u.title + "・" + H.name, desc: H.desc, topicName: u.topicName, scopes: u.scopes, bank: u.bank};
   }
   function lsBuild(){
@@ -1094,6 +1096,7 @@
     var seenK = seenLog[k] || {}, seenN = function(q){ return seenK[qKey(q)] || 0; };
     var wl = (wrongLog[k] || {})[su.id] || {}, wOf = function(q){ var r = wl[qKey(q)]; return r ? (r.w || 0) - (r.r || 0) : 0; };
     var order = function(l){ return shuffle(l).sort(function(a, b){ return (wOf(b) > 0) - (wOf(a) > 0) || seenN(a) - seenN(b); }); };   // 錯過還沒訂正的先出，再來是比較少看過的
+    if (!H.quota) return shuffle(order(pool).slice(0, H.n || pool.length)).map(prepQ);   // 🌏 社會一課：錯過的、少看過的先出
     var got = [];
     H.quota.forEach(function(x){
       var p = x[0].split(":"), ts = p[0].split("|"), ks = p[1] ? p[1].split("|") : null;
@@ -1112,7 +1115,7 @@
     rec.stages = rec.stages || {}; var o = rec.stages[H.h] || {}, had = (o.st || 0) >= 4, hadY = o.c === "y";
     if (st >= 4 && !had) o.hd = today();
     o.st = Math.max(o.st || 0, st); if (st >= 4 && (!o.c || col === "y")) o.c = col; o.d = today(); o.n = (o.n || 0) + 1; rec.stages[H.h] = o;
-    var HS = lsHearts();
+    var HS = lsHearts(P);
     rec.hearts = HS.filter(function(x){ return ((rec.stages[x.h] || {}).st || 0) >= 4; }).map(function(x){ return rec.stages[x.h].c || "r"; });
     rec.names = HS.map(function(x){ return x.name; });
     rec.best = Math.max(rec.best || 0, st);
@@ -1128,7 +1131,7 @@
       (full ? "　🟩 3 顆心都拿到了，去地圖打開綠寶箱！" : "") + "</div>";
   }
   function lsPage(u){
-    var rec = lsRec(u), stg = rec.stages || {}, par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn()), HS = lsHearts();
+    var rec = lsRec(u), stg = rec.stages || {}, par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn()), HS = lsHearts(u);
     var hn = HS.filter(function(x){ return ((stg[x.h] || {}).st || 0) >= 4; }).length;
     var sch = window.SubSync && SubSync.schoolState ? SubSync.schoolState(kidName(), u.id, unitOrder(u)) : "", lock = sch === "lock" && !par;
     $("scopes").classList.remove("hide");
@@ -1146,7 +1149,7 @@
       d.style.cssText = "display:flex;align-items:flex-start;gap:12px;border:3px solid " + (got ? (o.c === "y" ? "#f5c518" : "#ef6b73") : "var(--line)") + ";border-radius:16px;padding:10px 12px;margin:6px 0;background:" + (lock || empty ? "#f3f3f3" : "#fff") + (lock || empty ? ";opacity:.75" : "");
       var stars = o.st ? "⭐".repeat(o.st) + '<span style="opacity:.25">' + "⭐".repeat(5 - o.st) + "</span>" : "";
       var right = document.createElement("div"); right.style.flex = "1";
-      right.innerHTML = '<div style="font-size:19px;font-weight:800">' + esc(H.name) + (H.dict && !empty ? "（" + pool.length + " 個詞）" : "") + '</div><div class="muted" style="font-size:15px">' + esc(H.desc) + "</div>" +
+      right.innerHTML = '<div style="font-size:19px;font-weight:800">' + esc(H.name) + (H.dict && !empty ? "（" + pool.length + " 個詞）" : H.pick != null && !empty ? "（題庫 " + pool.length + " 題）" : "") + '</div><div class="muted" style="font-size:15px">' + esc(H.desc) + "</div>" +
         (stars ? '<div style="font-size:15px">最好 ' + stars + "（考過 " + (o.n || 0) + " 次）</div>" : "");
       var bx = document.createElement("div");
       if (empty) bx.appendChild(btn(H.dict ? "📷 等爸媽拍這課圈起來的生詞" : "🚧 題目準備中（等爸媽拍課文）", "btn2", null, true));
@@ -1156,7 +1159,7 @@
       d.innerHTML = '<div style="font-size:34px;min-width:44px;text-align:center">' + (got ? (o.c === "y" ? "💛" : "❤️") : "🤍") + '<div style="font-size:14px;font-weight:800">' + H.h + "</div></div>";
       d.appendChild(right); sb.appendChild(d);
     });
-    $("ruleNote").textContent = "點數照國語的規則：每答對 1 題有點數（每一關每天第一次考完才給）。同一顆心每天最多考 2 次。";
+    $("ruleNote").textContent = "點數照" + (u.subjName || "國語") + "的規則：每答對 1 題有點數（每一關每天第一次考完才給）。同一顆心每天最多考 2 次。";
   }
 
   // ════════════════════════════════════════════════════════════════
@@ -1871,6 +1874,22 @@
       bank.forEach(function(q){ q.uid = id; q.ot = q.t; });
       return {id:id, grade:C.grade, subject:"chi", subjName:"國語", book:C.book, n:20, ls:Ls, title:"第 " + Ls.no + " 課 " + Ls.title,
         desc:C.unitName[Ls.unit] + "・3 顆心：生詞聽寫、課文理解、字詞運用", topicName:C.topicName, scopes:[{id:"all", name:"整課", topics:Object.keys(C.topicName)}], bank:bank};
+    });
+    if (at < 0) at = UNITS.length;
+    Array.prototype.splice.apply(UNITS, [at, 0].concat(LU));
+  });
+  // ── 🌏 社會 4上 12 課，每課 3 顆心（2026-12-13 家長，soc4-lessons.js）：題目用原本 s4a 單元的題庫，照主題分到各課 ──
+  [window.SOC4].forEach(function(C){
+    if (!C) return;
+    var oldRe = new RegExp("^" + C.oldPre + "-(\\d+)$"), byTopic = {};
+    UNITS.forEach(function(u){ if (oldRe.test(u.id)){ u.hidden = true; (u.bank || []).forEach(function(q){ (byTopic[q.t] = byTopic[q.t] || []).push(q); }); } });
+    var tn = {}; UNITS.forEach(function(u){ if (oldRe.test(u.id)) Object.assign(tn, u.topicName || {}); });
+    var at = UNITS.map(function(u){ return u.id; }).indexOf(C.oldPre + "-r1");
+    var LU = C.lessons.map(function(Ls){
+      var id = C.pre + "-" + Ls.no, bank = (byTopic[Ls.topic] || []).map(function(q){ var c = Object.assign({}, q); c.uid = id; c.lh = C.isTerm(c) ? 1 : 2; return c; });
+      var top = {}; top[Ls.topic] = tn[Ls.topic] || Ls.title;
+      return {id:id, grade:C.grade, subject:C.subject, subjName:C.subjName, book:C.book, n:20, ls:Ls, lsC:C, title:"第 " + Ls.no + " 課 " + Ls.title,
+        desc:C.unitName[Ls.unit] + "・3 顆心：重要名詞、課文重點、綜合挑戰", topicName:top, scopes:[{id:"all", name:"整課", topics:[Ls.topic]}], bank:bank};
     });
     if (at < 0) at = UNITS.length;
     Array.prototype.splice.apply(UNITS, [at, 0].concat(LU));
