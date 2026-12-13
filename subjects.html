@@ -1894,7 +1894,7 @@
   // ── 首頁 ──
   function renderHome(){
     cur.hotSnap = null;
-    setTimeout(function(){ try{ asgCard(); }catch(_){} }, 0);
+    setTimeout(function(){ try{ asgCard(); }catch(_){} try{ spinMakeup(); }catch(_){} }, 0);
     var box = $("kids"); box.innerHTML = "";
     var shared = store.get("reader", null);
     var kids = readers.filter(function(r){ return gradeOf(r); });
@@ -4129,12 +4129,33 @@
         if (!old) setTimeout(function(){ spinToast("📌 今天第一次考指定單元沒到 4 顆星，今天沒有轉盤。<br>明天第一次就拿 4 星以上吧 💪"); }, 900);
         return;
       }
-      var w = yel ? "blue" : "green", W = SPIN[w], slot = Math.floor(Math.random() * W.slots.length), v = W.slots[slot], amt = v === "chest" ? 0 : +v;
-      mine[d] = {u: uid, w: w, slot: slot, amt: amt, chest: v === "chest" ? 1 : 0, at: Date.now()}; store.set("subSpin", sp); syncSoon(1000);
-      if (amt) send({action: "earn", name: name, amt: amt, why: "🎡 每日指定" + W.name.slice(3) + "（" + a.title + "）", ref: "chest:spin:" + nk + ":" + d});
-      if (v === "chest" && window.ChestBag) ChestBag.add(name, W.box, "🎡 每日指定" + W.name.slice(3), "chest:spinbox:" + nk + ":" + d, "sub");
-      setTimeout(function(){ spinShow(slot, a.title, w); }, 900);
+      spinGrant(name, uid, yel, a.title, 900);
     }catch(e){ try{ console.warn("spin", e); }catch(_){} }
+  }
+  // 抽好、記錄、送點數，再播轉盤（spinCheck 和補轉共用）
+  function spinGrant(name, uid, yel, title, delay){
+    var nk = nameKey(name), d = today(), sp = store.get("subSpin", {}), mine = sp[nk] = sp[nk] || {};
+    var w = yel ? "blue" : "green", W = SPIN[w], slot = Math.floor(Math.random() * W.slots.length), v = W.slots[slot], amt = v === "chest" ? 0 : +v;
+    mine[d] = {u: uid, w: w, slot: slot, amt: amt, chest: v === "chest" ? 1 : 0, at: Date.now()}; store.set("subSpin", sp); syncSoon(1000);
+    if (amt) send({action: "earn", name: name, amt: amt, why: "🎡 每日指定" + W.name.slice(3) + "（" + title + "）", ref: "chest:spin:" + nk + ":" + d});
+    if (v === "chest" && window.ChestBag) ChestBag.add(name, W.box, "🎡 每日指定" + W.name.slice(3), "chest:spinbox:" + nk + ":" + d, "sub");
+    setTimeout(function(){ spinShow(slot, title, w); }, delay);
+  }
+  // 🎡 補轉（2026-12-13）：今天先因為「舊的指定單元」記成沒達標，家長改了指定後，新單元第一次就 4 星以上 → 打開網頁直接補跳轉盤
+  function spinMakeup(){
+    try{
+      if (document.getElementById("spinOv")) return;
+      var a = asgNow(); if (!a) return;
+      var name = kidName(), nk = nameKey(name), d = today(); if (!name) return;
+      var old = ((store.get("subSpin", {}) || {})[nk] || {})[d];
+      if (!old || !old.miss || old.u === a.unit) return;
+      var rec = (store.get("subMap", {})[nk] || {})[a.unit] || {};
+      var hs = (rec.hist || []).filter(function(h){ return h && h.d === d && h.n; }).sort(function(x, y){ return (x.t || 0) - (y.t || 0); });
+      if (!hs.length) return;
+      var f = hs[0], st = f.st != null ? +f.st : baseStars(f.s, f.n);
+      if (st < 4){ var sp = store.get("subSpin", {}); sp[nk][d] = {u: a.unit, miss: 1, tok: 0, at: Date.now()}; store.set("subSpin", sp); syncSoon(1000); return; }
+      spinGrant(name, a.unit, f.s / f.n >= YELLOW, a.title, 600);
+    }catch(e){ try{ console.warn("spinMakeup", e); }catch(_){} }
   }
   function spinToast(html){
     var p = document.createElement("div"); p.innerHTML = html;

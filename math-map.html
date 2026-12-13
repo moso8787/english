@@ -2133,6 +2133,26 @@ setWorld(wi, true);
 (function(){ var a = asgNow(); if (!a) return; world().levels.forEach(function(l, i){ if (asgMatch(l, a)) cur = i; }); })();
 refresh();
 requestAnimationFrame(frame);
+// 🎡 補轉（2026-12-13）：家長中途改了指定單元、新單元第一次就 4 星以上，但當時被舊單元的「沒達標」擋住 → 地圖跳出來，按了去學科測驗頁轉
+(function spinMakeupAsk(){
+  try{
+    var a = asgNow(); if (!a || !kid) return;
+    var nk = String(kid.name).toLowerCase(), d = UseTime.dayKey();
+    var old = ((store.get("subSpin", {}) || {})[nk] || {})[d];
+    if (!old || !old.miss || old.u === a.unit) return;
+    var hs = ((((store.get("subMap", {}) || {})[nk] || {})[a.unit] || {}).hist || []).filter(function(h){ return h && h.d === d && h.n; }).sort(function(x, y){ return (x.t || 0) - (y.t || 0); });
+    if (!hs.length) return;
+    var f = hs[0], st = f.st != null ? +f.st : (f.s / f.n >= 1 ? 5 : f.s / f.n >= 0.85 ? 4 : 0);
+    if (st < 4) return;
+    var blue = f.s / f.n >= 0.9, ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;background:#000a;z-index:400;display:flex;align-items:center;justify-content:center;padding:16px";
+    ov.innerHTML = '<div style="background:#fff;color:#333;border-radius:24px;max-width:420px;width:100%;padding:22px 18px;text-align:center;border:5px solid ' + (blue ? "#1c7ed6" : "#37b24d") + ';font-family:system-ui"><div style="font-size:60px">🎡</div>' +
+      '<div style="font-size:22px;font-weight:900;line-height:1.5">' + esc(kid.name) + '，你今天第一次考「' + esc(a.title) + '」就拿到 ' + st + ' 顆星' + (blue ? "，而且答對 90% 以上 💛" : "") + '！<br>剛剛轉盤沒跳出來，現在補給你～</div>' +
+      '<button id="smGo" style="margin-top:14px;width:100%;font-size:24px;font-weight:900;padding:14px;border:0;border-radius:16px;color:#fff;background:' + (blue ? "#1c7ed6" : "#37b24d") + '">🎡 去轉' + (blue ? "藍色" : "綠色") + '轉盤！</button></div>';
+    document.body.appendChild(ov);
+    document.getElementById("smGo").onclick = function(){ location.href = QUIZ_PAGE + "?kid=" + encodeURIComponent(kid.id) + "&back=" + encodeURIComponent(location.pathname.split("/").pop() || "math-map.html"); };
+  }catch(_){}
+})();
 if (location.hash === "#points") setTimeout(function(){ openPoints("pt"); }, 300);
 if (location.hash === "#chat") location.replace(ENG_PAGE + "?only=chat&kid=" + encodeURIComponent(kid.id));   // 英文 App 的「去學習大冒險看點數」連過來
 window.__map = {WORLDS: WORLDS, flipTo: flipTo, startQuiz: startQuiz, unitHearts: unitHearts, engById: function(){ return engById; }, state: function(){ return {wi: wi, cur: cur, flipping: flipping}; }};
