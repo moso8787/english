@@ -1764,6 +1764,24 @@
     rev("r2", "期末複習：第 " + (S.mid + 1) + "～" + last + " 單元", "後半學期的範圍，可以挑單元", all.slice(S.mid), 12);
     rev("all", "學力挑戰：全冊總複習", "第 1～" + last + " 單元全部混在一起，像期末考", all, 15);
   });
+  // ── 📝 每課生詞聽寫（2026-12-13 家長：每一課學校都會考生詞，老師唸詞語，小朋友在作業簿寫國字＋注音）──
+  // 每課一個單元（id「c4a-d課號」），每次把這課全部的生詞都考一遍（順序打亂）；寫字板上先寫國字、下面寫注音，AI 老師看圖批改。
+  // 詞語：[國字, 注音, (老師唸的說法，可以省略)]。注音照課本（「不」標原調）。
+  var DICT = [
+    {id:"c4a-d11", grade:4, after:"c4a-4", title:"📝 生詞聽寫：美食島", desc:"第四單元 海洋世界〈美食島〉課本圈起來的生詞，老師唸、寫國字和注音",
+     words:[["廣闊","ㄍㄨㄤˇ ㄎㄨㄛˋ"],["火山島","ㄏㄨㄛˇ ㄕㄢ ㄉㄠˇ"],["鯊魚","ㄕㄚ ㄩˊ"],["大拼盤","ㄉㄚˋ ㄆㄧㄣ ㄆㄢˊ"],["虎鯨","ㄏㄨˇ ㄐㄧㄥ"],
+      ["老天爺","ㄌㄠˇ ㄊㄧㄢ ㄧㄝˊ"],["異口同聲","ㄧˋ ㄎㄡˇ ㄊㄨㄥˊ ㄕㄥ"],["相間","ㄒㄧㄤ ㄐㄧㄢˋ","相間，紅白相間的相間"],["好撐","ㄏㄠˇ ㄔㄥ","好撐，肚子好撐的好撐"],
+      ["叼走","ㄉㄧㄠ ㄗㄡˇ"],["餵","ㄨㄟˋ","餵，餵食的餵"],["浮游","ㄈㄨˊ ㄧㄡˊ","浮游，浮游生物的浮游"],["嚐鮮","ㄔㄤˊ ㄒㄧㄢ"],["燈籠魚","ㄉㄥ ㄌㄨㄥˊ ㄩˊ"],
+      ["輕飄飄","ㄑㄧㄥ ㄆㄧㄠ ㄆㄧㄠ"],["沉不下去","ㄔㄣˊ ㄅㄨˋ ㄒㄧㄚˋ ㄑㄩˋ"],["海豚","ㄏㄞˇ ㄊㄨㄣˊ"],["鑽進","ㄗㄨㄢ ㄐㄧㄣˋ"],["纏住","ㄔㄢˊ ㄓㄨˋ"],
+      ["驚叫聲","ㄐㄧㄥ ㄐㄧㄠˋ ㄕㄥ"],["不知情","ㄅㄨˋ ㄓ ㄑㄧㄥˊ"],["浪潮","ㄌㄤˋ ㄔㄠˊ"]]}
+  ];
+  DICT.forEach(function(D){
+    var bank = D.words.map(function(w, i){ return {type:"draw", t:"dict", q:"聽寫：聽老師唸的詞語，寫出國字和注音。", rubric:"", ans:w[0], zy:w[1], exp:"正確寫法：" + w[0] + "（" + w[1] + "）", sayZh:w[2] || w[0], uid:D.id, ot:"dict", dict:true, dkey:"dict:" + w[0]}; });
+    var tn = {dict:"全部生詞"}, U = {id:D.id, grade:D.grade, subject:"chi", subjName:"國語", book:"翰林 4上", n:bank.length, dict:true,
+      title:D.title, desc:D.desc, topicName:tn, scopes:[{id:"all", name:"全部生詞（" + bank.length + " 個）", topics:["dict"]}], bank:bank};
+    var at = UNITS.map(function(u){ return u.id; }).indexOf(D.after);
+    if (at >= 0) UNITS.splice(at + 1, 0, U); else UNITS.push(U);
+  });
   SUBJ_EMOJI.chi = "📖"; SUBJ_EMOJI.soc = "🌏";
 
   // ── 狀態 ──
@@ -1918,6 +1936,7 @@
   // 出題：先放之前錯的，再從各個主題平均抽
   function buildQuiz(){
     if (cur.unit && cur.unit.stage) return th9Build();
+    if (cur.unit && cur.unit.dict) return shuffle(cur.unit.bank.slice());   // 📝 生詞聽寫：每次全部的詞都考
     var u = cur.unit, topics = scopeTopics(), N = qCount();
     var pool = u.bank.filter(function(q){ return topics.indexOf(q.t) >= 0; });
     var wrongTexts = wrongBook[wbKey()] || [];
@@ -2212,7 +2231,7 @@
     [".modes", ".ansrow", "#keys", "#submitW", "#photoBox"].forEach(function(sel){ var el = document.querySelector("#workArea " + sel); if (el) el.classList.add("hide"); });
     Array.prototype.forEach.call(document.querySelectorAll("#workArea > .note"), function(el){ el.classList.add("hide"); });
     $("padBox").classList.remove("hide"); pad.reset();
-    var note = document.querySelector("#padBox > .note"); if (note) note.textContent = q.sayZh ? "聽到的詞語寫在格子裡，一格寫一個字，寫大一點、寫清楚。" : "用筆在方格上畫，畫好按「交出」。畫錯可以用橡皮擦或復原。";
+    var note = document.querySelector("#padBox > .note"); if (note) note.textContent = q.zy ? "第一行寫國字（一格一個字），下面一行寫注音（每個字的注音分開寫，聲調要標）。寫大一點、寫清楚。" : q.sayZh ? "聽到的詞語寫在格子裡，一格寫一個字，寫大一點、寫清楚。" : "用筆在方格上畫，畫好按「交出」。畫錯可以用橡皮擦或復原。";
     if (q.sayZh){
       var sb = document.createElement("button"); sb.className = "b"; sb.textContent = "🔊 再聽一次"; sb.style.cssText = "margin-bottom:8px;background:#e3f2fd;border:2px solid #64b5f6;color:#0d47a1";
       sb.onclick = function(){ sayZh(q.sayZh); }; box.appendChild(sb); setTimeout(function(){ sayZh(q.sayZh); }, 300);
@@ -2295,6 +2314,12 @@
     var g = (cur.unit && cur.unit.grade) || 4;
     var prompt = /^en:/.test(q.sayZh || "")
       ? "你是台灣國小英語老師，在批改英文單字聽寫。正確單字是「" + q.ans + "」。圖片是學生在 iPad 上手寫的字母。請辨識學生寫的字母，拼字完全正確給 1（大小寫不拘）；錯一個字母給 0.5；錯更多或看不出來給 0。\n只回傳 JSON：{\"seen\":\"你看到學生寫的\",\"sc\":1,\"comment\":\"1 句講評，拼錯要寫出正確拼法\"}"
+      : q.zy
+      ? "你是台灣國小" + g + "年級的國語老師，在批改生詞聽寫。老師唸的是「" + q.sayZh + "」，學生要寫出國字和注音。\n正確國字：「" + q.ans + "」（繁體字）\n正確注音：「" + q.zy + "」（一聲不標；「不」寫原調ㄅㄨˋ或變調ㄅㄨˊ都算對）\n" +
+        "圖片是學生在 iPad 方格上手寫的：上面是國字，下面是注音（也可能寫在國字旁邊）。\n" +
+        "請辨識學生寫的每個國字和注音符號：字醜沒關係，看得出是對的就算對；國字少筆畫、多筆畫、寫成別的字、寫成簡體字算錯；注音的符號或聲調寫錯、漏寫聲調算錯。\n" +
+        "給分：1＝國字和注音全部寫對；0.5＝國字全對但注音有錯，或注音全對但國字有錯；0＝國字和注音都有錯，或看不出來／沒寫。\n" +
+        "只回傳 JSON：{\"seen\":\"你看到學生寫的國字和注音\",\"sc\":1,\"comment\":\"1～2 句講評，寫錯的地方要指出正確寫法（國字或注音哪一個錯）\"}"
       : q.sayZh
       ? "你是台灣國小" + g + "年級的國語老師，在批改聽寫。老師唸的詞語是「" + q.sayZh + "」，正確寫法是「" + q.ans + "」（繁體字）。圖片是學生在 iPad 方格上手寫的字。\n" +
         "請辨識學生寫的每個字，判斷是不是正確的繁體字：字醜沒關係，看得出是對的字就算對；少筆畫、多筆畫、寫成別的字、寫成簡體字都算錯。\n" +
@@ -2430,7 +2455,7 @@
   //   d0 第一次錯的日期, dw 最近錯的日期, dr 最近答對的日期, h:[{d, p 小朋友的答案, sc 得分, e 錯誤類型}] 最近 8 次}
   // 錯題本 subWrong 答對就拿掉；這份不會刪，只會累加。AI 出的新題不記。
   var wrongLog = store.get("subWrongLog", {});
-  function qKey(q){ var s = String(q.q || ""), h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (q.t || "") + ":" + (h >>> 0).toString(36); }
+  function qKey(q){ var s = String(q.dkey || q.q || ""), h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (q.t || "") + ":" + (h >>> 0).toString(36); }
   function ansTxt(q, v){
     if (v == null || v === "") return "";
     if (q.type === "tf") return v === true || v === 0 ? "對" : "錯";
