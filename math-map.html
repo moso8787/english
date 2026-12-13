@@ -316,7 +316,7 @@ function chiLessonLevels(C, route){   // 2026-12-13 晚上：社會 4上（SOC4�
   return {route: route || [0,1,2,3,16,4,5,6,7,8,10,11,12,13,14], levels: out};
 }
 function isLesson(uid){ return /^(c[46]k|s4k|n4k)-\d+$/.test(uid || ""); }   // 國語一課（四年級 c4k、六年級 c6k）、社會一課（四年級 s4k）、自然一個活動（四年級 n4k）
-function isRev6(uid){ return (/^s4a-r[12]$/.test(uid || "") && !!window.SOC4) || (/^n4a-r[12]$/.test(uid || "") && !!window.SCI4); }   // 社會、自然 4上期中／期末複習：6 顆心（每課／每個活動一顆）
+function isRev6(uid){ return (/^s4a-r[12]$/.test(uid || "") && !!window.SOC4) || (/^n4a-r[12]$/.test(uid || "") && !!window.SCI4) || /^m4a-\d+$/.test(uid || ""); }   // 2026-12-13 晚上：Howard 數學每個單元也是 6 顆心   // 社會、自然 4上期中／期末複習：6 顆心（每課／每個活動一顆）
 function chestKs(uid){ return isLesson(uid) ? [1] : [1, 2]; }   // 國語一課只有綠寶箱
 // 國語／自然／社會：每科 4 個單元＋期中複習＋期末複習＋學力挑戰。picks = 用原本地圖的第幾個點；conn = 哪兩關之間有路
 function subjLevels(pre, book, units, picks, conn, up){ return subjLevelsN(pre, book, units, 2, picks, conn, up); }
@@ -357,6 +357,7 @@ WORLDS.forEach(function(w){
   w.L6 = {levels: w.levels, edges: w.edges, sub: w.sub};
   if (w.pick4){ var r4 = pickWorld(w, w.pick4); w.L4 = {levels: r4.levels, edges: r4.edges, sub: w.sub4}; }
   else if (w.levels4) w.L4 = {levels: w.levels4, edges: w.edges4, sub: w.sub4};
+  if (w.L4) w.L4.levels.forEach(function(l){ if (isRev6(l.uid) && /^m4a-\d+$/.test(l.uid)) Object.assign(l, {th9: true, heartN: 6, rev6: true, math6: true}); });   // 📐 數學 4上每個單元 6 顆心
 });
 
 // ════════════════════════════════════════════════════════════════
@@ -1573,7 +1574,7 @@ function ui(){
   else {
     var hn = passN(lv.uid);
     h += '<div class="hearts10">' + heartRow(lv.uid) + '</div><div class="stars"><span class="cnt">' + (hn >= (lv.heartN || 10) ? "✅ 集滿 " + (lv.heartN || 10) + " 顆心，過關！" : "❤️ " + hn + " / " + (lv.heartN || 10) + " 顆心" + (!lv.th9 && (hn === 4 || hn === 9) ? "　🎯 下一次以錯過的題目為主" : "")) + (b ? "　最佳 " + b + " 顆星" : "") + "</span></div>" +
-      (lv.rev6 ? '<div class="rule">6 顆心，' + (/^n/.test(lv.uid) ? "每個活動一顆（整個活動混合" : "每一課一顆（整課混合") + '，每次最多 20 題）。每顆心 4 顆星（答對 85%）以上拿到，答對 90% 以上是 <span class="hrt y">♥</span> 黃心。第 1～3 顆心拿到開 🟩 綠寶箱，6 顆全拿開 🟦 藍寶箱。</div>' : lv.lesson ? '<div class="rule">' + (lv.rule || "每課 3 顆心：❤️1 生詞聽寫（老師唸、寫國字和注音）、❤️2 課文理解 20 題、❤️3 字詞運用 20 題。") + '每顆心 4 顆星（答對 85%）以上拿到，答對 90% 以上是 <span class="hrt y">♥</span> 黃心。3 顆心都拿到開 🟩 綠寶箱。</div>' : lv.th9 ? '<div class="rule">照補習班每堂課 2 顆心（單字心＝考寫、考唸、跟讀平均；跟讀心），最後兩顆是單元小考：平均 4 顆星以上拿到心，答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心。考唸、跟讀在英文 App 練，小考要先把作業訂正到全對。</div>' : '<div class="rule">每次 ' + (lv.uid && /^m/.test(lv.uid) ? mathQ() : 20) + ' 題。拿到 4 顆星以上得 1 顆心：答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心；沒到 4 顆星不給心。集滿 5 顆心開綠寶箱、10 顆心開藍寶箱並過關。第 5、第 10 顆心那一次，題目以前面錯過的為主。集滿以後再考拿到黃心，會把紅心升級成黃心。</div>');
+      (lv.rev6 ? '<div class="rule">6 顆心，' + (lv.math6 ? "❤️1～3 練單元裡的小主題、❤️4～6 綜合挑戰（每次 10 題" : /^n/.test(lv.uid) ? "每個活動一顆（整個活動混合，每次最多 20 題" : "每一課一顆（整課混合，每次最多 20 題") + '）。每顆心 4 顆星（答對 85%）以上拿到，答對 90% 以上是 <span class="hrt y">♥</span> 黃心。第 1～3 顆心拿到開 🟩 綠寶箱，6 顆全拿開 🟦 藍寶箱。</div>' : lv.lesson ? '<div class="rule">' + (lv.rule || "每課 3 顆心：❤️1 生詞聽寫（老師唸、寫國字和注音）、❤️2 課文理解 20 題、❤️3 字詞運用 20 題。") + '每顆心 4 顆星（答對 85%）以上拿到，答對 90% 以上是 <span class="hrt y">♥</span> 黃心。3 顆心都拿到開 🟩 綠寶箱。</div>' : lv.th9 ? '<div class="rule">照補習班每堂課 2 顆心（單字心＝考寫、考唸、跟讀平均；跟讀心），最後兩顆是單元小考：平均 4 顆星以上拿到心，答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心。考唸、跟讀在英文 App 練，小考要先把作業訂正到全對。</div>' : '<div class="rule">每次 ' + (lv.uid && /^m/.test(lv.uid) ? mathQ() : 20) + ' 題。拿到 4 顆星以上得 1 顆心：答對 90% 以上是 <span class="hrt y">♥</span> 黃心，其他是 <span class="hrt r">♥</span> 紅心；沒到 4 顆星不給心。集滿 5 顆心開綠寶箱、10 顆心開藍寶箱並過關。第 5、第 10 顆心那一次，題目以前面錯過的為主。集滿以後再考拿到黃心，會把紅心升級成黃心。</div>');
   }
   if (r){
     h += '<div class="teacher">' + teacherHTML(r) + "</div>";

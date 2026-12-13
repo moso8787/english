@@ -1138,7 +1138,7 @@
     var sch = window.SubSync && SubSync.schoolState ? SubSync.schoolState(kidName(), u.id, unitOrder(u)) : "", lock = sch === "lock" && !par;
     $("scopes").classList.remove("hide");
     var rv = !!(u.lsC && u.lsC.rev), tk = u.lsC && u.lsC.word ? "這個" + u.lsC.word : "這一課";   // 自然叫「活動」
-    $("scopes").previousElementSibling.textContent = "❤️ " + (rv ? "這個複習的 " : tk + "的 ") + HS.length + " 顆心（" + hn + " / " + HS.length + "）";
+    $("scopes").previousElementSibling.textContent = "❤️ " + (rv && !u.lsC.word ? "這個複習的 " : tk + "的 ") + HS.length + " 顆心（" + hn + " / " + HS.length + "）";
     $("startBtn").parentNode.classList.add("hide"); $("wrongNote").textContent = "";
     var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
     var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
@@ -1909,6 +1909,19 @@
       var tp = {}; x[2].forEach(function(L){ Object.assign(tp, L.topicName); }); u.topicName = tp; u.scopes = [{id: "all", name: "全部", topics: Object.keys(tp)}];
     });
     UNITS.forEach(function(v){ if (v.id === C.oldPre + "-all") v.hidden = true; });
+  });
+  // ── 📐 Howard 數學 4上（m4a）每個單元 6 顆心（2026-12-13 晚上家長：「數學也改成六顆心，一到三顆拿綠寶箱，剩下的都解答完拿藍寶箱」）──
+  //    ❤️1～3：單元裡的小主題各一顆（只有 2 個小主題的單元，第 3 顆是整個單元混合）；❤️4～6 綜合挑戰（整個單元混合，錯過的、少看過的先出）
+  //    每顆心 10 題；4 星以上拿心、90% 黃心；第 1～3 顆開綠寶箱、6 顆全拿開藍寶箱。紀錄放 subMap[名字][m4a-N].stages[1～6]，舊的 10 顆心不算
+  UNITS.forEach(function(u){
+    if (!/^m4a-\d+$/.test(u.id) || !u.topicName) return;
+    var tn = u.topicName, ks = Object.keys(tn).slice(0, 3);
+    u.bank.forEach(function(q){ q.lh = ks.indexOf(q.t) + 1; });
+    var hs = ks.map(function(k, i){ return {h: i + 1, name: tn[k], desc: "只練「" + tn[k] + "」，每次 10 題", n: 10, pick: i + 1}; });
+    if (hs.length < 3) hs.push({h: 3, name: "單元綜合練習", desc: "整個單元混在一起，每次 10 題", n: 10, pick: 0});
+    [4, 5, 6].forEach(function(h){ hs.push({h: h, name: "綜合挑戰 " + (h - 3), desc: "整個單元混在一起，錯過的、少看過的題目先出，每次 10 題", n: 10, pick: 0}); });
+    u.ls = {unit: true}; u.lsC = {rev: true, word: "單元", hearts: hs};
+    u.desc = (u.desc ? u.desc + "・" : "") + "6 顆心：第 1～3 顆開綠寶箱，6 顆全拿開藍寶箱";
   });
   SUBJ_EMOJI.chi = "📖"; SUBJ_EMOJI.soc = "🌏";   // 自然 🔬 原本就有
 
