@@ -375,6 +375,7 @@
 <script src="chi4-lessons.js"></script>
 <script src="chi6-lessons.js"></script>
 <script src="soc4-lessons.js"></script>
+<script src="soc6-lessons.js"></script>
 <script src="sci4-lessons.js"></script>
 <script src="subj-fig.js"></script>
 <script>
@@ -1915,7 +1916,8 @@
   });
   // ── 🌏 社會 4上 12 課，每課 3 顆心（2026-12-13 家長，soc4-lessons.js）：題目用原本 s4a 單元的題庫，照主題分到各課 ──
   //    🔬 自然 4上 12 個活動也一樣（2026-12-13 晚上家長，sci4-lessons.js）：一個活動可以有好幾個主題（topics），has(q) 再細分
-  [window.SOC4, window.SCI4].forEach(function(C){
+  //    🌏 Yuna 社會 6上 10 課也一樣（2026-12-13 晚上家長，soc6-lessons.js）
+  [window.SOC4, window.SCI4, window.SOC6].forEach(function(C){
     if (!C) return;
     var oldRe = new RegExp("^" + C.oldPre + "-(\\d+)$"), byTopic = {};
     UNITS.forEach(function(u){ if (oldRe.test(u.id)){ u.hidden = true; (u.bank || []).forEach(function(q){ (byTopic[q.t] = byTopic[q.t] || []).push(q); }); } });
@@ -1934,6 +1936,7 @@
     [["r1", "期中複習", LU.slice(0, C.mid)], ["r2", "期末複習", LU.slice(C.mid)]].forEach(function(x){
       var u = UNITS.filter(function(v){ return v.id === C.oldPre + "-" + x[0]; })[0]; if (!u) return;
       var hs = x[2].map(function(L, i){ return {h: i + 1, name: L.title, desc: (C.word ? "整個" + C.word : "整課") + "混合，每次最多 20 題", n: 20, pick: i + 1}; });
+      while (C.revHearts && hs.length < C.revHearts) hs.push({h: hs.length + 1, name: "綜合挑戰（整個範圍）", desc: "範圍裡每一課混在一起，錯過的題目先出，每次 20 題", n: 20, pick: 0});   // Yuna 社會一次只有 5 課：第 6 顆是整個範圍
       u.bank = []; x[2].forEach(function(L, i){ L.bank.forEach(function(q){ var c = Object.assign({}, q); c.uid = u.id; c.lh = i + 1; u.bank.push(c); }); });
       u.ls = {review: true}; u.lsC = {rev: true, hearts: hs}; u.n = 20;
       u.title = x[1] + "：" + (C.span ? C.span(x[2][0].ls, x[2][x[2].length - 1].ls) : "第 " + x[2][0].ls.no + "～" + x[2][x[2].length - 1].ls.no + " 課");
@@ -3401,8 +3404,9 @@
   ];
   [["c6a","國語"],["n6a","自然"],["s6a","社會"]].forEach(function(x){
     var k6 = x[0] === "c6a" && window.CHI6, ls = function(a, b){ var o = []; for (var i = a; i <= b; i++) o.push("c6k-" + i); return o; };   // 2026-12-13：國語改成 12 課（c6k）
-    DEF_EXAMS.push({id:x[0] + "-mid", pre:x[0], name:x[1] + "期中考", box:"purple", uids:(k6 ? ls(1, 6) : [x[0] + "-1", x[0] + "-2"]).concat([x[0] + "-r1"])});
-    DEF_EXAMS.push({id:x[0] + "-final", pre:x[0], name:x[1] + "期末考", box:"purple", uids:(k6 ? ls(7, 12) : [x[0] + "-3", x[0] + "-4"]).concat([x[0] + "-r2", x[0] + "-all"])});
+    var s6 = x[0] === "s6a" && window.SOC6, ks = function(a, b){ var o = []; for (var i = a; i <= b; i++) o.push("s6k-" + i); return o; };   // 2026-12-13 晚上：社會改成 10 課（s6k），學力挑戰拿掉
+    DEF_EXAMS.push({id:x[0] + "-mid", pre:x[0], name:x[1] + "期中考", box:"purple", uids:(k6 ? ls(1, 6) : s6 ? ks(1, 5) : [x[0] + "-1", x[0] + "-2"]).concat([x[0] + "-r1"])});
+    DEF_EXAMS.push({id:x[0] + "-final", pre:x[0], name:x[1] + "期末考", box:"purple", uids:(k6 ? ls(7, 12) : s6 ? ks(6, 10) : [x[0] + "-3", x[0] + "-4"]).concat(s6 ? [x[0] + "-r2"] : [x[0] + "-r2", x[0] + "-all"])});
   });
   // 四年級（Howard）：期中＝第 1～mid 單元，期末＝其餘
   SUBJ4A.forEach(function(S){
