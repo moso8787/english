@@ -299,8 +299,8 @@
   // 🏫 學校進度（2026-11-29）：subSchool[名字][前綴] = 學校正在上第幾單元；沒設定的用 SCHOOL_DEF
   // 2026-11-30 家長：學校還沒上到的單元先不給玩（"lock"）
   var SCHOOL_DEF = {yuna: {m6a: 6, c6a: 3}};   // 11/19～11/26 聯絡簿：數學第五單元後測完、開始第六單元；國語：12/1 家長說第八課教完了、接著第九課〈火燒連環船〉，還在第三單元
-  SCHOOL_DEF.howard = {c4a: 4};   // 11/23～12/4 聯絡簿：國語 11/27 考第九課圈詞、12/4 考第十課 → 第四單元「海洋世界」；數學只寫數習頁數（P80～93），單元等家長確認
-  function school(name){ var a = store.get("subSchool", {}) || {}, k = String(name || "").trim().toLowerCase(); return a[k] || SCHOOL_DEF[k] || {}; }
+  SCHOOL_DEF.howard = {c4a: 4, c4k: 11};   // 2026-12-13：國語改成 12 課（c4k），這週考第 11 課〈美食島〉的生詞   // 11/23～12/4 聯絡簿：國語 11/27 考第九課圈詞、12/4 考第十課 → 第四單元「海洋世界」；數學只寫數習頁數（P80～93），單元等家長確認
+  function school(name){ var a = store.get("subSchool", {}) || {}, k = String(name || "").trim().toLowerCase(); return Object.assign({}, SCHOOL_DEF[k] || {}, a[k] || {}); }   // 2026-12-13：家長沒設定的科目用預設
   // order：同一本的關卡 id 照順序（綜合複習關用來找它包含哪些單元）
   // 回傳 "done" 學校教過、"now" 學校正在上、"lock" 學校還沒教到、"" 沒設定
   function schoolState(name, uid, order){

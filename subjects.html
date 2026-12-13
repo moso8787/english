@@ -372,6 +372,7 @@
 <script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
 <script src="th9-bank.js"></script>
+<script src="chi4-lessons.js"></script>
 <script src="subj-fig.js"></script>
 <script>
 (function(){
@@ -560,6 +561,11 @@
     var X = (window.XBANK || {})[id]; if (!X || !c.bank) return;
     var seen = {}; c.bank.forEach(function(q){ seen[q.q] = 1; });
     X.forEach(function(a){
+      var q = xrow(a);
+      if (q && !seen[q.q] && (!c.topicName || c.topicName[q.t])){ seen[q.q] = 1; c.bank.push(q); }
+    });
+  }
+  function xrow(a){   // 2026-12-13：一列題目資料 → 題目（國語 12 課 chi4-lessons.js 也用）
       var q = a[0] === "m" ? M(a[1], a[2], a[3], a[4], a[5]) : a[0] === "t" ? T(a[1], a[2], a[3], a[4]) : a[0] === "w" ? W(a[1], a[2], a[3], a[4], a[5]) :
         a[0] === "f" ? {t: a[1], type: "fill", q: a[2], acc: a[3], ans: a[3][0], exp: a[4]} :                       // 填充題：["f",主題,題目（空格寫（　）),[可以接受的答案],解說]
         a[0] === "s" ? {t: a[1], type: "sent", q: "用「" + a[2] + "」造一個句子。", word: a[2], ans: a[3], exp: "例句：" + a[3] + (a[4] ? "（" + a[4] + "）" : "")} :
@@ -573,8 +579,7 @@
       var fg = a[0] === "t" || a[0] === "f" ? a[5] : a[6];   // 填空題（f）的圖放在解說後面那一格（2026-12-03）
       if (typeof fg === "string" && fg.charAt(0) === "@") fg = (window.XFIG || {})[fg.slice(1)];   // 共用的圖放在 XFIG（subj-fig.js）
       if (q && fg) q.fig = typeof fg === "string" ? {svg: fg} : fg;   // 看圖題：最後多一格圖（SVG 字串）
-      if (q && !seen[q.q] && (!c.topicName || c.topicName[q.t])){ seen[q.q] = 1; c.bank.push(q); }
-    });
+      return q;
   }
   function handQ(a){
     var t = a[1], m = a[2], x = a[3], y = a[4], exp = a[5] || "", acc = Array.isArray(y) ? y : [y];
@@ -1064,6 +1069,93 @@
     };
     sb.appendChild(pb);
     $("ruleNote").textContent = "單字心＝考寫、考唸、跟讀三樣的星星平均；跟讀心＝跟讀平均星數；小考照考卷 100 分算。平均 4 星（85 分）以上拿到心，4.5 星（90 分）以上是黃心 💛。考寫和小考每天第一次考完有點數。";
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  //  📖 國語 4上 一課 3 顆心（2026-12-13 家長，chi4-lessons.js）
+  //   ❤️1 生詞聽寫（每次全部的詞）、❤️2 課文理解 20 題、❤️3 字詞運用 20 題；4 星以上拿心，答對 90% 以上黃心
+  //   紀錄跟補習班單元一樣放 subMap[名字][c4k-課號].stages[1～3]；3 顆都拿到 → 地圖綠寶箱
+  // ════════════════════════════════════════════════════════════════
+  function lsHearts(){ return (window.CHI4 && CHI4.hearts) || []; }
+  function lsPool(u, H){
+    if (H.dict) return u.bank.filter(function(q){ return q.t === "dict"; });
+    var ts = {}; H.quota.forEach(function(x){ x[0].split(":")[0].split("|").forEach(function(t){ ts[t] = 1; }); });
+    return u.bank.filter(function(q){ return ts[q.t]; });
+  }
+  function lsStage(u, H){
+    return {id: u.id + "-h" + H.h, parent: u, lstage: H, grade: u.grade, subject: "chi", subjName: "國語", book: u.book, n: H.n || lsPool(u, H).length,
+      title: u.title + "・" + H.name, desc: H.desc, topicName: u.topicName, scopes: u.scopes, bank: u.bank};
+  }
+  function lsBuild(){
+    var su = cur.unit, P = su.parent, H = su.lstage, k = nameKey(kidName());
+    var pool = lsPool(P, H);
+    if (H.dict) return shuffle(pool);
+    var seenK = seenLog[k] || {}, seenN = function(q){ return seenK[qKey(q)] || 0; };
+    var wl = (wrongLog[k] || {})[su.id] || {}, wOf = function(q){ var r = wl[qKey(q)]; return r ? (r.w || 0) - (r.r || 0) : 0; };
+    var order = function(l){ return shuffle(l).sort(function(a, b){ return (wOf(b) > 0) - (wOf(a) > 0) || seenN(a) - seenN(b); }); };   // 錯過還沒訂正的先出，再來是比較少看過的
+    var got = [];
+    H.quota.forEach(function(x){
+      var p = x[0].split(":"), ts = p[0].split("|"), ks = p[1] ? p[1].split("|") : null;
+      var c = order(pool.filter(function(q){ return got.indexOf(q) < 0 && ts.indexOf(q.t) >= 0 && (!ks || ks.indexOf(qKind(q)) >= 0); }));
+      got = got.concat(c.slice(0, x[1]));
+    });
+    if (got.length < H.n) got = got.concat(order(pool.filter(function(q){ return got.indexOf(q) < 0; })).slice(0, H.n - got.length));   // 某一種不夠：用別的補滿
+    return shuffle(got.slice(0, H.n)).map(prepQ);
+  }
+  function lsRec(u){ return mapRec(u.id) || {}; }
+  function lsSave(){
+    var su = cur.unit, P = su.parent, H = su.lstage, n = cur.qs.length, sc = Math.round(cur.score * 10) / 10;
+    var st = baseStars(sc, n), col = n && sc / n >= YELLOW ? "y" : "r";
+    cur.thSt = st; cur.thCol = col;   // 🎡 轉盤用
+    var all = store.get("subMap", {}), k = nameKey(kidName()), m = all[k] = all[k] || {}, rec = m[P.id] || {best: 0, paid: 0, hist: []};
+    rec.stages = rec.stages || {}; var o = rec.stages[H.h] || {}, had = (o.st || 0) >= 4, hadY = o.c === "y";
+    if (st >= 4 && !had) o.hd = today();
+    o.st = Math.max(o.st || 0, st); if (st >= 4 && (!o.c || col === "y")) o.c = col; o.d = today(); o.n = (o.n || 0) + 1; rec.stages[H.h] = o;
+    var HS = lsHearts();
+    rec.hearts = HS.filter(function(x){ return ((rec.stages[x.h] || {}).st || 0) >= 4; }).map(function(x){ return rec.stages[x.h].c || "r"; });
+    rec.names = HS.map(function(x){ return x.name; });
+    rec.best = Math.max(rec.best || 0, st);
+    rec.hist = (rec.hist || []).concat([{d: today(), st: st, s: sc, n: n, t: Date.now(), sec: Math.round(cur.sec || 0), h: H.h}]).slice(-40);
+    rec.last = {d: today(), st: st, s: sc, n: n, t: Date.now(), h: H.h};
+    m[P.id] = rec; store.set("subMap", all); syncSoon();
+    var box = $("rTeacher"); box.classList.remove("hide");
+    var stars = ""; for (var i = 0; i < 5; i++) stars += '<span style="font-size:38px;' + (i < st ? "" : "opacity:.22") + '">⭐</span>';
+    var msg = st >= 4 ? (!had ? "拿到「" + H.name + "」這顆心 " + (col === "y" ? "💛（答對 90% 以上，黃心！）" : "❤️（再拚到答對 90% 以上就是黃心）") : hadY || col !== "y" ? "這顆心之前就拿到了 👍" : "紅心升級成黃心 💛！")
+      : "還差一點點！要 4 顆星（答對 85%）以上才拿得到這顆心，看看下面錯的題目再來一次 💪";
+    var hn = rec.hearts.length, full = hn >= HS.length;
+    box.innerHTML = '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + msg + '</div><div class="center muted">' + esc(P.title) + " 目前 " + hn + " / " + HS.length + " 顆心" +
+      (full ? "　🟩 3 顆心都拿到了，去地圖打開綠寶箱！" : "") + "</div>";
+  }
+  function lsPage(u){
+    var rec = lsRec(u), stg = rec.stages || {}, par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn()), HS = lsHearts();
+    var hn = HS.filter(function(x){ return ((stg[x.h] || {}).st || 0) >= 4; }).length;
+    var sch = window.SubSync && SubSync.schoolState ? SubSync.schoolState(kidName(), u.id, unitOrder(u)) : "", lock = sch === "lock" && !par;
+    $("scopes").classList.remove("hide");
+    $("scopes").previousElementSibling.textContent = "❤️ 這一課的 3 顆心（" + hn + " / " + HS.length + "）";
+    $("startBtn").parentNode.classList.add("hide"); $("wrongNote").textContent = "";
+    var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
+    var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
+    info.innerHTML = (sch === "now" ? "📍 學校正在上這一課。" : sch === "done" ? "🏫 學校已經教過這一課。" : sch === "lock" ? "🔒 學校還沒教到這一課" + (par ? "（家長模式可以先看）" : "，先不能考") + "。" : "") +
+      " 每顆心 4 顆星（答對 85%）以上拿到，答對 90% 以上是黃心 💛。3 顆心都拿到，地圖上這一課的 🟩 綠寶箱就能打開。";
+    sb.appendChild(info);
+    var btn = function(txt, cls, fn, dis){ var b = document.createElement("button"); b.className = cls; b.style.cssText = "font-size:17px;padding:9px 12px;margin:4px 6px 0 0"; b.textContent = txt; if (dis) b.disabled = true; else b.onclick = fn; return b; };
+    HS.forEach(function(H){
+      var o = stg[H.h] || {}, got = (o.st || 0) >= 4, pool = lsPool(u, H), empty = !pool.length;
+      var d = document.createElement("div");
+      d.style.cssText = "display:flex;align-items:flex-start;gap:12px;border:3px solid " + (got ? (o.c === "y" ? "#f5c518" : "#ef6b73") : "var(--line)") + ";border-radius:16px;padding:10px 12px;margin:6px 0;background:" + (lock || empty ? "#f3f3f3" : "#fff") + (lock || empty ? ";opacity:.75" : "");
+      var stars = o.st ? "⭐".repeat(o.st) + '<span style="opacity:.25">' + "⭐".repeat(5 - o.st) + "</span>" : "";
+      var right = document.createElement("div"); right.style.flex = "1";
+      right.innerHTML = '<div style="font-size:19px;font-weight:800">' + esc(H.name) + (H.dict && !empty ? "（" + pool.length + " 個詞）" : "") + '</div><div class="muted" style="font-size:15px">' + esc(H.desc) + "</div>" +
+        (stars ? '<div style="font-size:15px">最好 ' + stars + "（考過 " + (o.n || 0) + " 次）</div>" : "");
+      var bx = document.createElement("div");
+      if (empty) bx.appendChild(btn(H.dict ? "📷 等爸媽拍這課圈起來的生詞" : "🚧 題目準備中（等爸媽拍課文）", "btn2", null, true));
+      else if (lock) bx.appendChild(btn("🔒 學校還沒教到", "btn2", null, true));
+      else bx.appendChild(btn(got ? "🔁 再考" : "✏️ 開始", "btn", function(){ if (asgGate()) return; cur.unit = lsStage(u, H); cur.scope = "all"; var qs = lsBuild(); if (!qs.length){ alert("題目還沒準備好"); cur.unit = u; return; } startQuiz(qs, false); }));
+      right.appendChild(bx);
+      d.innerHTML = '<div style="font-size:34px;min-width:44px;text-align:center">' + (got ? (o.c === "y" ? "💛" : "❤️") : "🤍") + '<div style="font-size:14px;font-weight:800">' + H.h + "</div></div>";
+      d.appendChild(right); sb.appendChild(d);
+    });
+    $("ruleNote").textContent = "點數照國語的規則：每答對 1 題有點數（每一關每天第一次考完才給）。同一顆心每天最多考 2 次。";
   }
 
   // ════════════════════════════════════════════════════════════════
@@ -1764,24 +1856,22 @@
     rev("r2", "期末複習：第 " + (S.mid + 1) + "～" + last + " 單元", "後半學期的範圍，可以挑單元", all.slice(S.mid), 12);
     rev("all", "學力挑戰：全冊總複習", "第 1～" + last + " 單元全部混在一起，像期末考", all, 15);
   });
-  // ── 📝 每課生詞聽寫（2026-12-13 家長：每一課學校都會考生詞，老師唸詞語，小朋友在作業簿寫國字＋注音）──
-  // 每課一個單元（id「c4a-d課號」），每次把這課全部的生詞都考一遍（順序打亂）；寫字板上先寫國字、下面寫注音，AI 老師看圖批改。
-  // 詞語：[國字, 注音, (老師唸的說法，可以省略)]。注音照課本（「不」標原調）。
-  var DICT = [
-    {id:"c4a-d11", grade:4, after:"c4a-4", title:"📝 生詞聽寫：美食島", desc:"第四單元 海洋世界〈美食島〉課本圈起來的生詞，老師唸、寫國字和注音",
-     words:[["廣闊","ㄍㄨㄤˇ ㄎㄨㄛˋ"],["火山島","ㄏㄨㄛˇ ㄕㄢ ㄉㄠˇ"],["鯊魚","ㄕㄚ ㄩˊ"],["大拼盤","ㄉㄚˋ ㄆㄧㄣ ㄆㄢˊ"],["虎鯨","ㄏㄨˇ ㄐㄧㄥ"],
-      ["老天爺","ㄌㄠˇ ㄊㄧㄢ ㄧㄝˊ"],["異口同聲","ㄧˋ ㄎㄡˇ ㄊㄨㄥˊ ㄕㄥ"],["相間","ㄒㄧㄤ ㄐㄧㄢˋ","相間，紅白相間的相間"],["好撐","ㄏㄠˇ ㄔㄥ","好撐，肚子好撐的好撐"],
-      ["叼走","ㄉㄧㄠ ㄗㄡˇ"],["餵","ㄨㄟˋ","餵，餵食的餵"],["浮游","ㄈㄨˊ ㄧㄡˊ","浮游，浮游生物的浮游"],["嚐鮮","ㄔㄤˊ ㄒㄧㄢ"],["燈籠魚","ㄉㄥ ㄌㄨㄥˊ ㄩˊ"],
-      ["輕飄飄","ㄑㄧㄥ ㄆㄧㄠ ㄆㄧㄠ"],["沉不下去","ㄔㄣˊ ㄅㄨˋ ㄒㄧㄚˋ ㄑㄩˋ"],["海豚","ㄏㄞˇ ㄊㄨㄣˊ"],["鑽進","ㄗㄨㄢ ㄐㄧㄣˋ"],["纏住","ㄔㄢˊ ㄓㄨˋ"],
-      ["驚叫聲","ㄐㄧㄥ ㄐㄧㄠˋ ㄕㄥ"],["不知情","ㄅㄨˋ ㄓ ㄑㄧㄥˊ"],["浪潮","ㄌㄤˋ ㄔㄠˊ"]]}
-  ];
-  DICT.forEach(function(D){
-    var bank = D.words.map(function(w, i){ return {type:"draw", t:"dict", q:"聽寫：聽老師唸的詞語，寫出國字和注音。", rubric:"", ans:w[0], zy:w[1], exp:"正確寫法：" + w[0] + "（" + w[1] + "）", sayZh:w[2] || w[0], uid:D.id, ot:"dict", dict:true, dkey:"dict:" + w[0]}; });
-    var tn = {dict:"全部生詞"}, U = {id:D.id, grade:D.grade, subject:"chi", subjName:"國語", book:"翰林 4上", n:bank.length, dict:true,
-      title:D.title, desc:D.desc, topicName:tn, scopes:[{id:"all", name:"全部生詞（" + bank.length + " 個）", topics:["dict"]}], bank:bank};
-    var at = UNITS.map(function(u){ return u.id; }).indexOf(D.after);
-    if (at >= 0) UNITS.splice(at + 1, 0, U); else UNITS.push(U);
-  });
+  // ── 📖 國語 4上 12 課，每課 3 顆心（2026-12-13 家長，資料在 chi4-lessons.js）──
+  //   舊的 4 個單元（c4a-1～4）藏起來（紀錄留著當參考），期中／期末複習、學力挑戰照舊
+  if (window.CHI4){
+    UNITS.forEach(function(u){ if (/^c4a-\d+$/.test(u.id)) u.hidden = true; });
+    var C4 = window.CHI4, at4 = UNITS.map(function(u){ return u.id; }).indexOf("c4a-r1");
+    var LU = C4.lessons.map(function(Ls){
+      var id = C4.pre + "-" + Ls.no, bank = [];
+      (Ls.dict || []).forEach(function(w){ bank.push({type:"draw", t:"dict", q:"聽寫：聽老師唸的詞語，寫出國字和注音。", rubric:"", ans:w[0], zy:w[1], exp:"正確寫法：" + w[0] + "（" + w[1] + "）", sayZh:w[2] || w[0], dkey:"dict:" + w[0]}); });
+      (Ls.rows || []).forEach(function(a){ var q = xrow(a); if (q) bank.push(q); });
+      bank.forEach(function(q){ q.uid = id; q.ot = q.t; });
+      return {id:id, grade:C4.grade, subject:"chi", subjName:"國語", book:C4.book, n:20, ls:Ls, title:"第 " + Ls.no + " 課 " + Ls.title,
+        desc:C4.unitName[Ls.unit] + "・3 顆心：生詞聽寫、課文理解、字詞運用", topicName:C4.topicName, scopes:[{id:"all", name:"整課", topics:Object.keys(C4.topicName)}], bank:bank};
+    });
+    if (at4 < 0) at4 = UNITS.length;
+    Array.prototype.splice.apply(UNITS, [at4, 0].concat(LU));
+  }
   SUBJ_EMOJI.chi = "📖"; SUBJ_EMOJI.soc = "🌏";
 
   // ── 狀態 ──
@@ -1885,7 +1975,7 @@
   function renderUnit(){
     cur.token = 0; cur.waiting = null; // 離開作答：背景還沒改完的題目不再計分
     cur.hotSnap = null;
-    if (cur.unit && cur.unit.parent) cur.unit = cur.unit.parent;   // Tree House 9 的關卡考完回到單元頁
+    if (cur.unit && cur.unit.parent) cur.unit = cur.unit.parent;   // Tree House 9／國語一課的關卡考完回到單元頁
     var u = cur.unit, fm = fromMap();
     $("startBtn").parentNode.classList.remove("hide"); $("scopes").style.display = "";
     if (fm) cur.scope = u.scopes.some(function(x){ return x.id === MAP.scope; }) ? MAP.scope : "all";
@@ -1927,6 +2017,7 @@
     $("ruleNote").style.whiteSpace = "pre-line";
     $("aiNote").textContent = "";
     if (u.th9) th9Page(u);
+    if (u.ls) lsPage(u);
     show("unitPage");
   }
   function needScore(n){ return Math.ceil(n * rules.pass / 10 - 1e-9); }
@@ -1936,7 +2027,7 @@
   // 出題：先放之前錯的，再從各個主題平均抽
   function buildQuiz(){
     if (cur.unit && cur.unit.stage) return th9Build();
-    if (cur.unit && cur.unit.dict) return shuffle(cur.unit.bank.slice());   // 📝 生詞聽寫：每次全部的詞都考
+    if (cur.unit && cur.unit.lstage) return lsBuild();   // 📖 國語一課的一顆心
     var u = cur.unit, topics = scopeTopics(), N = qCount();
     var pool = u.bank.filter(function(q){ return topics.indexOf(q.t) >= 0; });
     var wrongTexts = wrongBook[wbKey()] || [];
@@ -3049,6 +3140,7 @@
     renderScore(); renderReview();
     if (isMapLevel()) runTeacher(); else $("rTeacher").classList.add("hide");
     if (cur.unit && cur.unit.stage && !cur.ai){ th9Save(); spinCheck("th"); }
+    else if (cur.unit && cur.unit.lstage && !cur.ai){ lsSave(); spinCheck("th"); }
     else if (!isMapLevel()) spinCheck("lv", baseStars(Math.round(cur.score * 10) / 10, cur.qs.length));   // 🎡 不是地圖關卡：照分數算星星
     show("result");
   }
@@ -3529,7 +3621,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".qpSchSel"), function(x){ x.onchange = function(){
       var name = x.getAttribute("data-name"), pre = x.getAttribute("data-pre"), n = +x.value || 0;
       var all = store.get("subSchool", {}) || {}, k = nameKey(name), o = schOf(name), at = Object.assign({}, o._at || {});
-      if (n){ o[pre] = n; at[pre] = today(); } else { delete o[pre]; delete at[pre]; }
+      if (n){ o[pre] = n; at[pre] = today(); } else { o[pre] = 0; delete at[pre]; }   // 0＝沒設定（不能 delete，不然會變回預設）
       o._at = at; all[k] = o; store.set("subSchool", all); syncSoon(800);
       // 指定選單重畫（保留還沒儲存的選擇）
       var keep = {}; Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(y){ keep[y.getAttribute("data-kid")] = y.value; });
@@ -3577,7 +3669,7 @@
     $("starNote").textContent = "✅ 已儲存（只影響之後拿到的星等）";
   };
   var MAP_RE = /^(m6a|e6a|c6a|n6a|s6a|m4a|c4a|n4a|s4a)-/;
-  function worldName(){ var id = cur.unit ? cur.unit.id : ""; return /^c[46]a/.test(id) ? "🌳 魔法森林" : /^n[46]a/.test(id) ? "❄️ 冰雪王國" : /^s[46]a/.test(id) ? "🏜️ 沙漠神殿" : /^e[69]a/.test(id) ? "☁️ 天空之城" : "🏝️ 數學島"; }
+  function worldName(){ var id = cur.unit ? cur.unit.id : ""; return /^c[46][ak]/.test(id) ? "🌳 魔法森林" : /^n[46]a/.test(id) ? "❄️ 冰雪王國" : /^s[46]a/.test(id) ? "🏜️ 沙漠神殿" : /^e[69]a/.test(id) ? "☁️ 天空之城" : "🏝️ 數學島"; }
   function fromMap(){ return !!(MAP.back && cur.unit && MAP.unit === cur.unit.id); }
   // 小關編號：第 3 單元的第 2 個主題 → 3-2
   function mapCode(){
@@ -4375,7 +4467,7 @@
   setTimeout(bankIdx, 1500);
 
   // 測試用
-  window.__sub = {spin: function(k, s){ spinCheck(k, s); }, spinShow: function(i, t, w){ spinShow(i, t, w); }, parseAns: parseAns, checkAns: checkAns, UNITS: UNITS, pad: pad, stats: function(){ return stats; }, cur: function(){ return cur; }, renderQ: function(){ renderQ(); }};
+  window.__sub = {lsSave: function(){ lsSave(); }, spin: function(k, s){ spinCheck(k, s); }, spinShow: function(i, t, w){ spinShow(i, t, w); }, parseAns: parseAns, checkAns: checkAns, UNITS: UNITS, pad: pad, stats: function(){ return stats; }, cur: function(){ return cur; }, renderQ: function(){ renderQ(); }};
 
   if (MAP.kid && readers.some(function(r){ return r.id === MAP.kid; })){ cur.kid = MAP.kid; store.set("reader", MAP.kid); }
   renderHome();
