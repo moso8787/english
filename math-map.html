@@ -576,7 +576,7 @@ function examMerge(saved){   // 家長存過的優先；新加的科目自動補
   return L;
 }
 function exams(){ var R = rules(), L = examMerge(R.exams), term = R.examTerm || "115-1"; return L.filter(function(e){ return e && e.uids && e.uids.length; }).map(function(e){ return Object.assign({}, e, {key: "exam:" + term + ":" + e.id, box: tierOk(e.box || "purple")}); }); }
-function examStat(ex){ var ch = chests(), got = 0, nn = 0; ex.uids.forEach(function(u){ nn += chestKs(u).length; if (ch[chestKey(u, 1)]) got++; if (chestKs(u).length > 1 && ch[u + "#2"]) got++; }); return {got: got, n: nn, ready: got >= nn, opened: ch[ex.key]}; }
+function examStat(ex){ var ch = chests(), got = 0, nn = 0; ex.uids.forEach(function(u){ nn += chestKs(u).length; if (chestGot(u, 1)) got++; if (chestKs(u).length > 1 && chestGot(u, 2)) got++; }); return {got: got, n: nn, ready: got >= nn, opened: ch[ex.key]}; }
 // 大寶箱放在這個世界裡、範圍內最後一關的左邊
 function examAnchor(ex, w){ w = w || world(); var lv = null; w.levels.forEach(function(l){ if (l.uid && ex.uids.indexOf(l.uid) >= 0) lv = l; }); return lv ? {x: lv.xy[0] - 62, y: lv.xy[1] + 2, lv: lv} : null; }
 function tryOpenExam(ex){
@@ -700,7 +700,8 @@ function openBag(){
 addEventListener("chestbag", function(){ try{ renderAcct(); }catch(_){} });
 function tryOpenChest(i, k){
   k = k === 2 ? 2 : 1;
-  var lv = world().levels[i], t = k === 2 ? "blue" : "green", key = chestKey(lv.uid, k), opened = chests()[key];
+  var lv = world().levels[i], t = k === 2 ? "blue" : "green", key = chestKey(lv.uid, k), opened = chestGot(lv.uid, k);
+  if (opened && opened.from){ toast("🎁 " + lv.tag + " 的" + CHEST_TIERS[t].name + "以前在舊的單元已經打開過了，這次不會再給點"); return; }
   if (opened){ var amt = typeof opened === "object" && opened.amt != null ? "，抽到 " + opened.amt + " 點" : ""; toast("🎁 " + lv.tag + " 的" + CHEST_TIERS[t].name + "已經打開過了" + amt); return; }
   if (!chestReady(lv.uid, k)){ toast("🔒 " + lv.tag + " 拿到" + chestNeedTxt(lv.uid, k) + "（現在 " + (engChest(lv.uid) && !engChest(lv.uid).th ? engChest(lv.uid).got : passN(lv.uid)) + " 顆），就能打開這個" + CHEST_TIERS[t].name + "（可能抽到 " + chestList(t).map(function(x){ return x.amt; }).join("・") + " 點）", 4000); return; }
   var pz = chestDraw(t), nm = nameKey(kid.name);
@@ -957,6 +958,9 @@ function passN(uid){ return heartsU(uid).length; }
 function passU(uid){ if (isLesson(uid)) return passN(uid) >= 3; if (isRev6(uid)) return passN(uid) >= 6; if (uid && /^e[59]a-/.test(uid)){ var tu = thUnitOf(uid); if (tu) return passN(uid) >= tu.T.hearts(tu).length; } return uid && uid.indexOf("eng:") === 0 ? bestU(uid) >= PASS : passN(uid) >= HEART_N; }
 // 綠寶箱沿用舊的 key，藍寶箱加 #2。
 // 2026-11-29 家長：集心規則（11/28）以前用「拿 5 顆星」開過的舊寶箱不算，重新放一個新的綠寶箱 → 舊的記號 old:1，新的綠寶箱 key 改成 uid#1
+// 2026-12-14 家長：舊單元開過的寶箱，搬到新的課以後（記錄有 from）算「以前開過了」，不會再給點；
+//   但是心還沒集滿以前，地圖上照樣畫成關著（🔒），集滿了才顯示「已經打開了」
+function chestGot(uid, k){ var r = chests()[chestKey(uid, k)]; if (r && typeof r === "object" && r.from && !chestReady(uid, k)) return null; return r; }
 function chestKey(uid, k){ if (k === 2) return uid + "#2"; var r = chests()[uid]; return r && r.old ? uid + "#1" : uid; }
 function chestMigrate(){
   var a = store.get("subMapChest", {}), k = nameKey(kid.name), c = a[k]; if (!c) return;
@@ -1588,9 +1592,9 @@ function ui(){
   } else h += '<div class="teacher">' + (lv.engUnit ? (engById[lv.uid].list.length ? "這個單元有 " + engById[lv.uid].list.length + " 份課文／單字卡，還沒開始練。" : "還沒有這個單元的課文。") + "在英文口說練習用相機拍課本第 " + engById[lv.uid].unit.p[0] + "–" + engById[lv.uid].unit.p[1] + " 頁新增課文（一定要拍到頁碼），就會自動放進這一關。" : lv.eng ? "還沒開始練這一" + (engById[lv.uid] && engById[lv.uid].kind === "vocab" ? "組單字" : "課") + "。到英文口說練習" + (engById[lv.uid] && engById[lv.uid].kind === "vocab" ? "考單字小考" : "跟讀") + "，星星就會出現在這裡。" : "還沒挑戰過這一關。考完 AI 老師會講評，告訴你哪裡做得好、哪裡要加強。") + "</div>";
   if (hasChests(w, lv)){
   chestKs(lv.uid).forEach(function(k){
-    var bt = k === 2 ? "blue" : "green", op = chests()[chestKey(lv.uid, k)];
+    var bt = k === 2 ? "blue" : "green", op = chestGot(lv.uid, k);
     h += '<div class="chline">' + chestIco(bt) + "<b>" + CHEST_TIERS[bt].name + "</b>（" + chestNeedTxt(lv.uid, k) + "）　" +
-      (op ? "已經打開了（" + md(chestDate(op)) + (typeof op === "object" && op.amt != null ? "，抽到 " + op.amt + " 點" : "") + "）" :
+      (op && op.from ? "以前在舊的單元打開過了（" + md(chestDate(op)) + "），不會再給點" : op ? "已經打開了（" + md(chestDate(op)) + (typeof op === "object" && op.amt != null ? "，抽到 " + op.amt + " 點" : "") + "）" :
         chestReady(lv.uid, k) ? "可以打開了！點地圖上的寶箱 👆" : "拿到" + chestNeedTxt(lv.uid, k) + "就能打開") +
       '<span style="width:100%;font-size:14px;color:#6a8a70">可能抽到：' + chestList(bt).map(function(x){ return x.amt + " 點"; }).join("・") + "</span></div>";
   });
@@ -1738,7 +1742,7 @@ function renderWorld(g, w, t, opt){
     g.restore();
     if (hasChests(w, lv)){   // 學科關卡：綠寶箱（5 顆心）、藍寶箱（10 顆心）；天空之城英文單元（12/7）：綠寶箱第 1～6 顆心、藍寶箱第 7～10 顆心
       chestKs(lv.uid).forEach(function(k){
-        var ck = chests()[chestKey(lv.uid, k)];
+        var ck = chestGot(lv.uid, k);
         g.save(); g.translate(x + (k === 2 ? 70 : 38), y - 6); g.scale(.82, .82);
         drawChest(g, 0, 0, ck ? "open" : chestReady(lv.uid, k) ? "ready" : "lock", t, i + k * .5, k === 2 ? "blue" : "green");
         g.restore();
