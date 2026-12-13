@@ -375,6 +375,7 @@
 <script src="chi4-lessons.js"></script>
 <script src="chi6-lessons.js"></script>
 <script src="soc4-lessons.js"></script>
+<script src="sci4-lessons.js"></script>
 <script src="subj-fig.js"></script>
 <script>
 (function(){
@@ -1136,13 +1137,13 @@
     var hn = HS.filter(function(x){ return ((stg[x.h] || {}).st || 0) >= 4; }).length;
     var sch = window.SubSync && SubSync.schoolState ? SubSync.schoolState(kidName(), u.id, unitOrder(u)) : "", lock = sch === "lock" && !par;
     $("scopes").classList.remove("hide");
-    var rv = !!(u.lsC && u.lsC.rev);
-    $("scopes").previousElementSibling.textContent = "❤️ " + (rv ? "這個複習的 " : "這一課的 ") + HS.length + " 顆心（" + hn + " / " + HS.length + "）";
+    var rv = !!(u.lsC && u.lsC.rev), tk = u.lsC && u.lsC.word ? "這個" + u.lsC.word : "這一課";   // 自然叫「活動」
+    $("scopes").previousElementSibling.textContent = "❤️ " + (rv ? "這個複習的 " : tk + "的 ") + HS.length + " 顆心（" + hn + " / " + HS.length + "）";
     $("startBtn").parentNode.classList.add("hide"); $("wrongNote").textContent = "";
     var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
     var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
-    info.innerHTML = (sch === "now" ? "📍 學校正在上這一課。" : sch === "done" ? "🏫 學校已經教過這一課。" : sch === "lock" ? "🔒 學校還沒教到這一課" + (par ? "（家長模式可以先看）" : "，先不能考") + "。" : "") +
-      " 每顆心 4 顆星（答對 85%）以上拿到，答對 90% 以上是黃心 💛。" + (rv ? "第 1～3 顆心都拿到開 🟩 綠寶箱，6 顆心全部拿到開 🟦 藍寶箱。" : "3 顆心都拿到，地圖上這一課的 🟩 綠寶箱就能打開。");
+    info.innerHTML = (sch === "now" ? "📍 學校正在上" + tk + "。" : sch === "done" ? "🏫 學校已經教過" + tk + "。" : sch === "lock" ? "🔒 學校還沒教到" + tk + (par ? "（家長模式可以先看）" : "，先不能考") + "。" : "") +
+      " 每顆心 4 顆星（答對 85%）以上拿到，答對 90% 以上是黃心 💛。" + (rv ? "第 1～3 顆心都拿到開 🟩 綠寶箱，6 顆心全部拿到開 🟦 藍寶箱。" : "3 顆心都拿到，地圖上" + tk + "的 🟩 綠寶箱就能打開。");
     sb.appendChild(info);
     var btn = function(txt, cls, fn, dis){ var b = document.createElement("button"); b.className = cls; b.style.cssText = "font-size:17px;padding:9px 12px;margin:4px 6px 0 0"; b.textContent = txt; if (dis) b.disabled = true; else b.onclick = fn; return b; };
     HS.forEach(function(H){
@@ -1881,33 +1882,35 @@
     Array.prototype.splice.apply(UNITS, [at, 0].concat(LU));
   });
   // ── 🌏 社會 4上 12 課，每課 3 顆心（2026-12-13 家長，soc4-lessons.js）：題目用原本 s4a 單元的題庫，照主題分到各課 ──
-  [window.SOC4].forEach(function(C){
+  //    🔬 自然 4上 12 個活動也一樣（2026-12-13 晚上家長，sci4-lessons.js）：一個活動可以有好幾個主題（topics），has(q) 再細分
+  [window.SOC4, window.SCI4].forEach(function(C){
     if (!C) return;
     var oldRe = new RegExp("^" + C.oldPre + "-(\\d+)$"), byTopic = {};
     UNITS.forEach(function(u){ if (oldRe.test(u.id)){ u.hidden = true; (u.bank || []).forEach(function(q){ (byTopic[q.t] = byTopic[q.t] || []).push(q); }); } });
     var tn = {}; UNITS.forEach(function(u){ if (oldRe.test(u.id)) Object.assign(tn, u.topicName || {}); });
     var at = UNITS.map(function(u){ return u.id; }).indexOf(C.oldPre + "-r1");
     var LU = C.lessons.map(function(Ls){
-      var id = C.pre + "-" + Ls.no, bank = (byTopic[Ls.topic] || []).map(function(q){ var c = Object.assign({}, q); c.uid = id; c.lh = C.isTerm(c) ? 1 : 2; return c; });
-      var top = {}; top[Ls.topic] = tn[Ls.topic] || Ls.title;
-      return {id:id, grade:C.grade, subject:C.subject, subjName:C.subjName, book:C.book, n:20, ls:Ls, lsC:C, title:"第 " + Ls.no + " 課 " + Ls.title,
-        desc:C.unitName[Ls.unit] + "・3 顆心：重要名詞、課文重點、綜合挑戰", topicName:top, scopes:[{id:"all", name:"整課", topics:[Ls.topic]}], bank:bank};
+      var id = C.pre + "-" + Ls.no, tps = Ls.topics || [Ls.topic], bank = [];
+      tps.forEach(function(t){ (byTopic[t] || []).forEach(function(q){ if (Ls.has && !Ls.has(q)) return; var c = Object.assign({}, q); c.uid = id; c.lh = C.isTerm(c) ? 1 : 2; bank.push(c); }); });
+      var top = {}; tps.forEach(function(t){ top[t] = tn[t] || Ls.title; });
+      return {id:id, grade:C.grade, subject:C.subject, subjName:C.subjName, book:C.book, n:20, ls:Ls, lsC:C, title:C.lessonTitle ? C.lessonTitle(Ls) : "第 " + Ls.no + " 課 " + Ls.title,
+        desc:C.unitName[Ls.unit] + "・3 顆心：重要名詞、課文重點、綜合挑戰", topicName:top, scopes:[{id:"all", name:C.word ? "整個" + C.word : "整課", topics:tps}], bank:bank};
     });
     if (at < 0) at = UNITS.length;
     Array.prototype.splice.apply(UNITS, [at, 0].concat(LU));
     // 期中／期末複習改成 6 顆心（2026-12-13 晚上家長）：每一課一顆心，第 1～3 顆開綠寶箱、6 顆全拿開藍寶箱；學力挑戰拿掉
     [["r1", "期中複習", LU.slice(0, C.mid)], ["r2", "期末複習", LU.slice(C.mid)]].forEach(function(x){
       var u = UNITS.filter(function(v){ return v.id === C.oldPre + "-" + x[0]; })[0]; if (!u) return;
-      var hs = x[2].map(function(L, i){ return {h: i + 1, name: L.title, desc: "整課混合，每次最多 20 題", n: 20, pick: i + 1}; });
+      var hs = x[2].map(function(L, i){ return {h: i + 1, name: L.title, desc: (C.word ? "整個" + C.word : "整課") + "混合，每次最多 20 題", n: 20, pick: i + 1}; });
       u.bank = []; x[2].forEach(function(L, i){ L.bank.forEach(function(q){ var c = Object.assign({}, q); c.uid = u.id; c.lh = i + 1; u.bank.push(c); }); });
       u.ls = {review: true}; u.lsC = {rev: true, hearts: hs}; u.n = 20;
-      u.title = x[1] + "：第 " + x[2][0].ls.no + "～" + x[2][x[2].length - 1].ls.no + " 課";
-      u.desc = "6 顆心，每一課一顆：第 1～3 顆心開綠寶箱，6 顆全拿開藍寶箱";
+      u.title = x[1] + "：" + (C.span ? C.span(x[2][0].ls, x[2][x[2].length - 1].ls) : "第 " + x[2][0].ls.no + "～" + x[2][x[2].length - 1].ls.no + " 課");
+      u.desc = "6 顆心，每" + (C.word ? "個" + C.word : "一課") + "一顆：第 1～3 顆心開綠寶箱，6 顆全拿開藍寶箱";
       var tp = {}; x[2].forEach(function(L){ Object.assign(tp, L.topicName); }); u.topicName = tp; u.scopes = [{id: "all", name: "全部", topics: Object.keys(tp)}];
     });
     UNITS.forEach(function(v){ if (v.id === C.oldPre + "-all") v.hidden = true; });
   });
-  SUBJ_EMOJI.chi = "📖"; SUBJ_EMOJI.soc = "🌏";
+  SUBJ_EMOJI.chi = "📖"; SUBJ_EMOJI.soc = "🌏";   // 自然 🔬 原本就有
 
   // ── 狀態 ──
   var cur = {kid: null, unit: null, scope: "all", qs: [], i: 0, score: 0, wrong: [], ai: false};
@@ -3705,7 +3708,7 @@
     $("starNote").textContent = "✅ 已儲存（只影響之後拿到的星等）";
   };
   var MAP_RE = /^(m6a|e6a|c6a|n6a|s6a|m4a|c4a|n4a|s4a)-/;
-  function worldName(){ var id = cur.unit ? cur.unit.id : ""; return /^c[46][ak]/.test(id) ? "🌳 魔法森林" : /^n[46]a/.test(id) ? "❄️ 冰雪王國" : /^s[46]a/.test(id) ? "🏜️ 沙漠神殿" : /^e[69]a/.test(id) ? "☁️ 天空之城" : "🏝️ 數學島"; }
+  function worldName(){ var id = cur.unit ? cur.unit.id : ""; return /^c[46][ak]/.test(id) ? "🌳 魔法森林" : /^n[46][ak]/.test(id) ? "❄️ 冰雪王國" : /^s[46][ak]/.test(id) ? "🏜️ 沙漠神殿" : /^e[69]a/.test(id) ? "☁️ 天空之城" : "🏝️ 數學島"; }
   function fromMap(){ return !!(MAP.back && cur.unit && MAP.unit === cur.unit.id); }
   // 小關編號：第 3 單元的第 2 個主題 → 3-2
   function mapCode(){
