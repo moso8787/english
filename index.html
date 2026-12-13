@@ -938,11 +938,13 @@ html:not(.ptonly) #tabPt > :not(#ptMoved){display:none !important}
 #ptMoved{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 #ptMoved a{display:inline-block;background:#ff8a3d;color:#fff;text-decoration:none;border-radius:14px;padding:12px 18px;font-weight:800;font-size:19px}
 </style>
-<script>(function(){ var o = new URLSearchParams(location.search).get("only"); if (o === "pt") document.documentElement.classList.add("ptonly"); if (o === "chat") document.documentElement.classList.add("chatonly"); })();</script>
+<script>(function(){ var o = new URLSearchParams(location.search).get("only"); if (o === "pt") document.documentElement.classList.add("ptonly"); if (o === "chat") document.documentElement.classList.add("chatonly"); if (o === "book") document.documentElement.classList.add("bookonly"); })();</script>
 <style>
 /* 2026-12-07 家長：英文對話練習獨立成一頁（index.html?only=chat，從學習大冒險的蘑菇熱氣球打開）；英文 App 不再有對話練習分頁 */
 html.chatonly header, html.chatonly nav.tabs, html.chatonly #whoBar, html.chatonly #warn, html.chatonly #histCard, html.chatonly #logCard, html.chatonly #setCard, html.chatonly #wpLayer, html.chatonly #wpShade{display:none !important}
 html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小朋友帳號不在這裡練對話（家長 Richard 照舊） */
+/* 2026-12-13 家長：補習班英文單元的考唸、跟讀直接在學科測驗做（index.html?only=book），只顯示那一堂的單字／課文，不出現英文 App 的分頁 */
+html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookonly #warn, html.bookonly #bkBanner, html.bookonly #histCard, html.bookonly #logCard, html.bookonly #setCard, html.bookonly #backupCard, html.bookonly #wpLayer, html.bookonly #wpShade, html.bookonly #readSetup, html.bookonly #rHistCard, html.bookonly #voSetup, html.bookonly #voDexSec, html.bookonly #voBack1, html.bookonly .rl-unitbar, html.bookonly #backChat{display:none !important}
 .tunit{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#ffe066;color:#5c3d00;font-size:12px;font-weight:800}
 </style>
 </head>
@@ -1453,6 +1455,8 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+  // 2026-12-13：index.html?only=book&back=subjects.html?... → 補習班英文的考唸、跟讀做完回學科測驗（只接受 subjects.html 開頭的網址）
+  const BOOK_BACK = (() => { try{ if (!document.documentElement.classList.contains("bookonly")) return ""; const b = String(new URLSearchParams(location.search).get("back") || ""); return /^subjects\.html(\?[\w=&%.\-]*)?$/.test(b) ? b : "subjects.html"; }catch(_){ return ""; } })();
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   // AI 偶爾會把應該是文字的欄位回成物件，例如 {"issue":"…","explanation":"…"}；統一轉成可讀的文字
   const asText = x => {
@@ -1471,7 +1475,7 @@ html.kidacct:not(.chatonly) #tabBtnChat{display:none !important}   /* 只有小�
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/12 第 89 版";
+  const APP_VER = "12/13 第 90 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -5661,7 +5665,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   }
   // 🔗 三個 App 同一個小朋友：學習大冒險、學科測驗換人時會寫 localStorage "reader"，回到這頁就跟著換
   // 🗺️ 連回學習大冒險（帶目前的小朋友）
-  function goMap(e){ if (e) e.preventDefault(); try{ saveReaders(); }catch(_){} location.href = "math-map.html?kid=" + encodeURIComponent(curReader); }
+  function goMap(e){ if (e) e.preventDefault(); try{ saveReaders(); }catch(_){} location.href = BOOK_BACK || "math-map.html?kid=" + encodeURIComponent(curReader); }
   try{ $("mapLink").onclick = goMap; }catch(_){}
   function readerFollow(){
     let rd; try{ rd = JSON.parse(localStorage.getItem("reader")); }catch(_){ return; }
@@ -5805,6 +5809,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
     ensureGloss(l);
   }
   $("rExit").onclick = () => {
+    if (BOOK_BACK){ rCancelListen(); stopAll(); clearTimeout(rAutoTimer); goMap(); return; }
     rCancelListen(); stopAll(); clearTimeout(rAutoTimer);
     lesson = null; rQueue = null; $("readCard").hidden = true; $("readDock").hidden = true; $("readSetup").hidden = false; $("rHistCard").hidden = false; renderReaders(); renderLessons();
     window.scrollTo({top: 0});
@@ -6645,8 +6650,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       row.appendChild(nx);
     }
     const again = el("button","b big","從頭再唸一次"); again.onclick = () => { const mx = dayMax(), n = runsToday(sc(lesson), "runs"); if (mx && n >= mx){ limitPop("📖「" + lesson.title + "」", n); return; } rRunDone = false; rQueue = null; rGo(0, true); };
-    const back = el("button","b big","📚 回到課文列表"); back.onclick = () => $("rExit").click();
-    const toMap = el("button","b big","🗺️ 學習大冒險"); toMap.onclick = goMap;
+    const back = el("button","b big", BOOK_BACK ? "⬅️ 回學科測驗" : "📚 回到課文列表"); back.onclick = () => $("rExit").click();
+    const toMap = el("button","b big","🗺️ 學習大冒險"); toMap.onclick = goMap; if (BOOK_BACK) toMap.hidden = true;
     box.appendChild(el("p", null, "🎁 這次得到 " + gotPts + " 點，目前共 " + ptBal(curReader) + " 點"));
     const nm = readerName(curReader), lt = lesson.title;
     row.append(lineOut(b => "【英文練習】" + nm + " 唸完「" + lt + "」✅\n平均 ⭐" + fmtAvg(avg) + "（滿分 5）\n🎁 這次 +" + gotPts + " 點，目前共 " + b + " 點"), again, back, toMap); box.appendChild(row);
@@ -7566,7 +7571,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     if (m[1] === "unit"){ setTab(q.tab === "vo" ? "vo" : "read"); return; }
     try{
       if (m[1] === "lesson"){ const l = lessons.find(x => String(x.id) === v); setTab("read"); if (l) openLesson(l); else ptToast("找不到這一課，請家長看一下"); }
-      else if (m[1] === "vocab"){ const st = voSets.find(x => String(x.id) === v); setTab("vo"); if (st) voOpenStudy(st); else ptToast("找不到這組單字，請家長看一下"); }
+      else if (m[1] === "vocab"){ const st = voSets.find(x => String(x.id) === v); setTab("vo"); if (st){ voOpenStudy(st); if (q.go === "say" || q.go === "spell") voStart(st, q.go); } else ptToast("找不到這組單字，請家長看一下"); }
       else if (m[1] === "hw") setTab("hw");
       else { setTab("read"); ptToast("📚 " + (v ? "第 " + v + " 頁" : "這一頁") + "的課文還沒準備好，請家長新增"); }
     }catch(e){ console.warn("deep link", e); }
@@ -7829,6 +7834,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     });
   }
   function voShow(which){
+    if (BOOK_BACK && which === "setup") which = voSet ? "study" : "setup";   // 從學科測驗來的：沒有單字本列表，回到這一堂的單字卡
     $("voSetup").hidden = which !== "setup"; $("voDexSec").hidden = which !== "setup"; if (which === "setup") try{ voDexRender(); }catch(_){}
     $("voStudy").hidden = which !== "study"; $("voQuiz").hidden = which !== "quiz";
     $("voDock").hidden = !(which === "quiz" && voQ && voQ.kind === "say");
@@ -8139,8 +8145,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const row = el("div","btns"); row.style.justifyContent = "center";
     if (voQ.wrong.length && voQ.kind !== "sent"){ const b = el("button","b big primary","🔁 再考錯的 " + voQ.wrong.length + " 個"); const wr = voQ.wrong.slice(), kind = voQ.kind; b.onclick = () => voStart(voSet, kind, wr); row.appendChild(b); }
     const other = el("button","b big", voQ.kind === "say" ? "✏️ 換考寫" : voQ.kind === "sent" ? "✏️ 考寫" : "🗣 換考唸"); const k2 = voQ.kind === "say" ? "spell" : voQ.kind === "sent" ? "spell" : "say"; other.onclick = () => voStart(voSet, k2); row.appendChild(other);
-    const back = el("button","b big","📚 回單字本"); back.onclick = () => { voQ = null; voShow("setup"); voRenderSets(); }; row.appendChild(back);
-    const toMap = el("button","b big","🗺️ 學習大冒險"); toMap.onclick = goMap; row.appendChild(toMap);
+    const back = el("button","b big", BOOK_BACK ? "📖 看單字卡" : "📚 回單字本"); back.onclick = () => { voQ = null; voShow("setup"); voRenderSets(); }; row.appendChild(back);
+    const toMap = el("button","b big", BOOK_BACK ? "⬅️ 回學科測驗" : "🗺️ 學習大冒險"); toMap.onclick = goMap; row.appendChild(toMap);
     const vk = voQ.kind, vt = voSet.title, vw = voQ.wrong.map(i => voSet.words[i].en);
     row.prepend(lineOut(b => "【英文練習】" + readerName(curReader) + " 單字" + (vk === "say" ? "考唸" : vk === "sent" ? "造句" : "考寫") + "「" + vt + "」\n✅ 答對 " + r + " / " + n + (vw.length ? "\n要再練：" + vw.join("、") : "") + "\n🎁 這次 +" + gotV + " 點，目前共 " + b + " 點"));
     box.appendChild(row);
@@ -9069,6 +9075,14 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const tc = $("tabChat"); tc.parentNode.insertBefore(bar, tc);
     document.title = "💬 英文對話練習";
   }
+  if (BOOK_BACK){   // 從學科測驗來的考唸／跟讀：上面一條「回學科測驗」
+    const r = readers.find(x => x.id === curReader), bar = document.createElement("div"), tt = String(new URLSearchParams(location.search).get("t") || "").replace(/[<>&"]/g, "");
+    bar.style.cssText = "position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;margin:-8px -8px 12px;background:#7a4b10;color:#fff;font-weight:900;font-size:20px;border-radius:0 0 14px 14px";
+    bar.innerHTML = "📘 " + (tt || "補習班英文") + (r ? "｜" + String(r.name).replace(/[<>&"]/g, "") : "") + '<button id="bookBackBtn" style="margin-left:auto;background:#ffd43b;color:#5a3d00;border:0;border-radius:12px;padding:8px 14px;font-size:17px;font-weight:900">⬅️ 回學科測驗</button>';
+    const tr = $("tabEcho"); tr.parentNode.insertBefore(bar, tr);
+    $("bookBackBtn").onclick = () => { try{ stopAll(); }catch(_){} goMap(); };
+    document.title = "📘 " + (tt || "補習班英文");
+  }
   if (/^#chat\b/.test(location.hash) && !document.documentElement.classList.contains("chatonly")) location.replace("index.html?only=chat&kid=" + encodeURIComponent(curReader));   // 舊的連結：改開獨立的對話練習頁
   if (/^#pt\b/.test(location.hash)) setTimeout(() => { try{ $("tabBtnPt").click(); setTimeout(() => $("taskCard").scrollIntoView({behavior: "smooth", block: "start"}), 300); }catch(_){} }, 400);   // 地圖「到英文 App 領取」連過來
   $("giftBtn").onclick = () => {
@@ -9561,7 +9575,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       scrollMem[prev] = window.scrollY;                       // 記住離開時看到哪裡
       if (prev === "chat") chatLogMem = $("chatLog").scrollTop;
     }
-    mode = t; if (!document.documentElement.classList.contains("ptonly") && !document.documentElement.classList.contains("chatonly")) store.set("tab", t);
+    mode = t; if (!document.documentElement.classList.contains("ptonly") && !document.documentElement.classList.contains("chatonly") && !document.documentElement.classList.contains("bookonly")) store.set("tab", t);
     if (prev === "read" && t !== "read"){ stopAll(); clearTimeout(rAutoTimer); }
     $("tabEcho").hidden = t !== "echo"; $("tabChat").hidden = t !== "chat"; $("tabRead").hidden = t !== "read"; $("tabHw").hidden = t !== "hw"; $("tabVo").hidden = t !== "vo"; $("tabPt").hidden = t !== "pt"; $("histCard").hidden = t !== "echo"; $("logCard").hidden = t === "read" || t === "hw" || t === "vo" || t === "pt";
     $("tabBtnEcho").setAttribute("aria-selected", t === "echo"); $("tabBtnChat").setAttribute("aria-selected", t === "chat"); $("tabBtnRead").setAttribute("aria-selected", t === "read"); $("tabBtnHw").setAttribute("aria-selected", t === "hw"); $("tabBtnVo").setAttribute("aria-selected", t === "vo"); $("tabBtnPt").setAttribute("aria-selected", t === "pt");

@@ -976,7 +976,7 @@
     if (s.kind === "w"){
       var a = app[s.h] || {}, f = function(x){ return (Math.round((x || 0) * 10) / 10) + " 星"; }, got2 = (o.st || 0) >= 4;
       box.innerHTML = '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + (st >= 4 ? "考寫過關！" : "考寫還差一點，要 4 顆星") + "</div>" +
-        '<div class="center" style="font-size:18px">Lesson ' + s.L + " 單字心＝有考的幾樣平均（沒考的不算 0 分）：✏️ 考寫 " + f(a.write) + (s.noSay ? "" : "　🎤 考唸 " + ((a.tried || {}).say ? f(a.say) : "還沒考")) + "　📖 跟讀 " + ((a.tried || {}).read ? f(a.read) : "還沒考") + "<br>平均 " + f(a.avg) + "　" + (got2 ? (o.c === "y" ? "💛 已經拿到黃心！" : "❤️ 已經拿到這顆心！（平均 4.5 星以上是黃心）") : "平均 4 星才拿得到心，記得去英文 App 考唸、跟讀") + '</div><div class="center muted">這個單元目前 ' + (rec.hearts || []).length + " / " + HN + " 顆心</div>";
+        '<div class="center" style="font-size:18px">Lesson ' + s.L + " 單字心＝有考的幾樣平均（沒考的不算 0 分）：✏️ 考寫 " + f(a.write) + (s.noSay ? "" : "　🎤 考唸 " + ((a.tried || {}).say ? f(a.say) : "還沒考")) + "　📖 跟讀 " + ((a.tried || {}).read ? f(a.read) : "還沒考") + "<br>平均 " + f(a.avg) + "　" + (got2 ? (o.c === "y" ? "💛 已經拿到黃心！" : "❤️ 已經拿到這顆心！（平均 4.5 星以上是黃心）") : "平均 4 星才拿得到心，記得回這個單元按 🎤 考唸、📖 跟讀") + '</div><div class="center muted">這個單元目前 ' + (rec.hearts || []).length + " / " + HN + " 顆心</div>";
       return;
     }
     var msg = st >= 4 ? (!had ? "拿到「" + s.name + "」這顆心 " + (col === "y" ? "💛（答對 90% 以上，黃心！）" : "❤️（再拚到答對 90% 以上就是黃心）") : hadY || col !== "y" ? "這顆心之前就拿到了 👍" : "紅心升級成黃心 💛！")
@@ -1010,7 +1010,11 @@
     var rec = th9Rec(u), stg = rec.stages || {}, L = th9Lesson(u), par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn());
     var HS = TB.hearts(u.th9), nL = (u.th9.plan || []).length, qL = u.th9.quizL || nL + 1, qD = u.th9.quizDay || nL + 2, own = (u.th9.plan || []).some(function(p){ return p.wb; });
     $("scopes").classList.remove("hide");
-    var hw = app.hw || {ok: false}, kq = "index.html?kid=" + encodeURIComponent(cur.kid), uq = "&uk=" + u.th9.key + "&ut=" + encodeURIComponent("Unit " + u.th9.no) + "&pp=" + (u.th9.p0 ? u.th9.p0 + "-" + u.th9.p1 : "");
+    var hw = app.hw || {ok: false}, kq0 = "index.html?kid=" + encodeURIComponent(cur.kid), uq = "&uk=" + u.th9.key + "&ut=" + encodeURIComponent("Unit " + u.th9.no) + "&pp=" + (u.th9.p0 ? u.th9.p0 + "-" + u.th9.p1 : "");
+    // 2026-12-13 家長：考唸、跟讀不要跑到英文 App，直接在這裡做 → 開 index.html?only=book（只有這一堂的單字／課文），做完回到這個單元
+    var bk = function(H, hash, go){ var back = "subjects.html?unit=" + encodeURIComponent(u.id) + "&kid=" + encodeURIComponent(cur.kid) + (MAP.back ? "&back=" + encodeURIComponent(MAP.back) : "");
+      return "index.html?only=book&kid=" + encodeURIComponent(cur.kid) + "&t=" + encodeURIComponent(u.th9.title + "｜" + H.name) + "&back=" + encodeURIComponent(back) + hash + (go ? "&go=" + go : "") + uq; };
+    var kq = kq0;
     $("scopes").previousElementSibling.textContent = "❤️ 這個單元的 " + HS.length + " 顆心（" + ((rec.hearts || []).length) + " / " + HS.length + "）";
     $("startBtn").parentNode.classList.add("hide"); $("wrongNote").textContent = "";
     var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
@@ -1052,9 +1056,9 @@
       if (lock) bx.appendChild(btn("🔒 第 " + H.L + " 堂上完才開" + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + "）" : ""), "btn2", null, true));
       else if (H.kind === "w"){
         bx.appendChild(btn("✏️ 考寫", "btn", function(){ if (asgGate()) return; cur.unit = th9Stage(u, H); cur.scope = "all"; var qs = th9Build(); if (!qs.length){ alert("這一堂的題目還沒準備好"); cur.unit = u; return; } startQuiz(qs, false); }));
-        if (!H.noSay) bx.appendChild(btn("🎤 考唸", "btn2", function(){ location.href = kq + (a.vlink || "") + uq; }));
-        bx.appendChild(btn("📖 跟讀", "btn2", function(){ location.href = kq + (a.link || "") + uq; }));
-      } else if (H.kind === "r") bx.appendChild(btn(got ? "📖 再練" : "📖 去跟讀", "btn2", function(){ location.href = kq + (a.link || "") + uq; }));
+        if (!H.noSay) bx.appendChild(btn("🎤 考唸", "btn2", function(){ if (!a.vlink){ alert(a.sayInfo || "這一堂的單字卡還沒準備好"); return; } location.href = bk(H, a.vlink, "say"); }));
+        bx.appendChild(btn("📖 跟讀", "btn2", function(){ if (!a.link){ alert(a.readInfo || "跟讀課文還沒準備好"); return; } location.href = bk(H, a.link); }));
+      } else if (H.kind === "r") bx.appendChild(btn(got ? "📖 再練" : "📖 去跟讀", "btn2", function(){ if (!a.link){ alert(a.readInfo || "跟讀課文還沒準備好"); return; } location.href = bk(H, a.link); }));
       else if (hwLock) bx.appendChild(btn("📝 去檢查作業", "btn2", function(){ location.href = kq + "#hw" + uq; }));
       else bx.appendChild(btn(got ? "🔁 再考" : "✏️ 開始", "btn", function(){ if (asgGate()) return; cur.unit = th9Stage(u, H); cur.scope = "all"; var qs = th9Build(); if (!qs.length){ alert("題目還沒準備好"); cur.unit = u; return; } startQuiz(qs, false); }));
       right.appendChild(bx);
