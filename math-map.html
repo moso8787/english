@@ -241,11 +241,11 @@ var WORLDS = [
       {uid:"m6a-6",   tag:"6上-6",  name:"圓周長",       title:"六、圓周長與扇形周長",       xy:[1008,370]},
       {uid:"m6a-7",   tag:"6上-7",  name:"放大縮小",     title:"七、放大、縮小與比例尺",     xy:[887,702]},
       {uid:"m6a-8",   tag:"6上-8",  name:"怎樣解題",     title:"八、怎樣解題",               xy:[780,880]},
-      {uid:"m6a-r2", review:true,  tag:"綜合二", name:"5～8 單元",    title:"綜合練習（二）：第 5～8 單元", xy:[601,1000]},
-      {uid:"m6a-all", review:true, tag:"學力挑戰", name:"全冊總複習", title:"學力來挑戰：全冊總複習",     xy:[565,770], labelUp:true}
+      {uid:"m6a-r2", review:true,  tag:"綜合二", name:"5～8 單元",    title:"綜合練習（二）：第 5～8 單元", xy:[601,1000]}
+      // 學力挑戰（m6a-all）2026-12-13 晚上家長拿掉（跟 Howard 數學一樣）
     ],
     edges:[[0,1,[[190,850],[190,680]]],[1,2,[[252,672],[300,680]]],[2,3,[[390,600],[440,550]]],[3,4,[[530,399],[570,322]]],[4,5,[[690,211],[890,211]]],
-      [5,6,[[1008,260]]],[6,7,[[1050,550],[1000,640]]],[7,8,[[870,790],[790,810]]],[8,9,[[690,930]]],[9,10,[[612,920],[592,840]]]],
+      [5,6,[[1008,260]]],[6,7,[[1050,550],[1000,640]]],[7,8,[[870,790],[790,810]]],[8,9,[[690,930]]]],
     sub4:"4上（翰林）",
     levels4:[
       {uid:"m4a-1",  tag:"4上-1", name:"一億以內的數", title:"一、一億以內的數", xy:[220,908]},
@@ -318,7 +318,7 @@ function chiLessonLevels(C, route){   // 2026-12-13 晚上：社會 4上（SOC4�
 }
 function isLesson(uid){ return /^(c[46]k|s4k|n4k)-\d+$/.test(uid || "") && !isChi6(uid); }   // 國語一課（四年級 c4k、六年級 c6k）、社會一課（四年級 s4k）、自然一個活動（四年級 n4k）：3 顆心
 function isChi6(uid){ return /^c4k-\d+$/.test(uid || "") && !!(window.CHI4 && window.CHI4.sixHearts); }   // 2026-12-13 晚上：Howard 國語一課 6 顆心（1～3 開綠、6 顆開藍）
-function isRev6(uid){ return (/^s4a-r[12]$/.test(uid || "") && !!window.SOC4) || (/^n4a-r[12]$/.test(uid || "") && !!window.SCI4) || /^m4a-\d+$/.test(uid || "") || isChi6(uid) || (/^c4a-r[12]$/.test(uid || "") && !!(window.CHI4 && window.CHI4.revHearts)); }   // 2026-12-13 晚上：Howard 國語每課、期中／期末複習也 6 顆心   // 2026-12-13 晚上：Howard 數學每個單元也是 6 顆心   // 社會、自然 4上期中／期末複習：6 顆心（每課／每個活動一顆）
+function isRev6(uid){ return (/^s4a-r[12]$/.test(uid || "") && !!window.SOC4) || (/^n4a-r[12]$/.test(uid || "") && !!window.SCI4) || /^m[46]a-\d+$/.test(uid || "") || isChi6(uid) || (/^c4a-r[12]$/.test(uid || "") && !!(window.CHI4 && window.CHI4.revHearts)); }   // 2026-12-13 晚上：Howard 國語每課、期中／期末複習也 6 顆心   // 2026-12-13 晚上：Howard 數學每個單元也是 6 顆心   // 社會、自然 4上期中／期末複習：6 顆心（每課／每個活動一顆）
 function chestKs(uid){ return isLesson(uid) ? [1] : [1, 2]; }   // 國語一課只有綠寶箱
 // 國語／自然／社會：每科 4 個單元＋期中複習＋期末複習＋學力挑戰。picks = 用原本地圖的第幾個點；conn = 哪兩關之間有路
 function subjLevels(pre, book, units, picks, conn, up){ return subjLevelsN(pre, book, units, 2, picks, conn, up); }
@@ -360,6 +360,7 @@ WORLDS.forEach(function(w){
   if (w.pick4){ var r4 = pickWorld(w, w.pick4); w.L4 = {levels: r4.levels, edges: r4.edges, sub: w.sub4}; }
   else if (w.levels4) w.L4 = {levels: w.levels4, edges: w.edges4, sub: w.sub4};
   if (w.L4) w.L4.levels.forEach(function(l){ if (isRev6(l.uid) && /^m4a-\d+$/.test(l.uid)) Object.assign(l, {th9: true, heartN: 6, rev6: true, math6: true}); });   // 📐 數學 4上每個單元 6 顆心
+  w.L6.levels.forEach(function(l){ if (isRev6(l.uid) && /^m6a-\d+$/.test(l.uid)) Object.assign(l, {th9: true, heartN: 6, rev6: true, math6: true}); });   // 📐 Yuna 數學 6上也一樣（2026-12-13 晚上）
 });
 
 // ════════════════════════════════════════════════════════════════
@@ -554,7 +555,7 @@ function boxOf(lv){ var R = rules(); return tierOk(lv.eng ? R.engBox || "green" 
 // 家長在數學測驗家長區設定（subStarRules.exams、examTerm），會同步到雲端
 var DEF_EXAMS = [
   {id: "mid",   pre: "m6a", name: "數學期中考", box: "purple", uids: ["m6a-1","m6a-2","m6a-3","m6a-4","m6a-r1"]},
-  {id: "final", pre: "m6a", name: "數學期末考", box: "purple", uids: ["m6a-5","m6a-6","m6a-7","m6a-8","m6a-r2","m6a-all"]}
+  {id: "final", pre: "m6a", name: "數學期末考", box: "purple", uids: ["m6a-5","m6a-6","m6a-7","m6a-8","m6a-r2"]}   // 學力挑戰 2026-12-13 晚上拿掉
 ];
 [["c6a","國語"],["n6a","自然"],["s6a","社會"]].forEach(function(x){
   var k6 = x[0] === "c6a" && window.CHI6, ls = function(a, b){ var o = []; for (var i = a; i <= b; i++) o.push("c6k-" + i); return o; };   // 2026-12-13：六年級國語改成 12 課（c6k）
@@ -568,7 +569,7 @@ var DEF_EXAMS = [
   DEF_EXAMS.push({id: x[0] + "-final", pre: x[0], name: "四年級" + x[1] + "期末考", box: "purple", uids: b.concat(x[0] === "s4a" || x[0] === "n4a" || x[0] === "m4a" || x[0] === "c4a" ? [x[0] + "-r2"] : [x[0] + "-r2", x[0] + "-all"])});   // 社會、自然 12/13 晚上拿掉學力挑戰
 });
 function examMerge(saved){   // 家長存過的優先；新加的科目自動補預設
-  var L = Array.isArray(saved) ? saved.map(function(e){ var d = DEF_EXAMS.filter(function(x){ return x.id === e.id; })[0]; return Object.assign({}, e, {name: d && /^期[中末]考$/.test(e.name) ? d.name : e.name}, d && /^(c[46]a|s4a|n4a|m4a)-/.test(e.id) ? {uids: d.uids} : {}); }) : [];   // 國語改成 12 課（四、六年級）：範圍用新的
+  var L = Array.isArray(saved) ? saved.map(function(e){ var d = DEF_EXAMS.filter(function(x){ return x.id === e.id; })[0]; return Object.assign({}, e, {name: d && /^期[中末]考$/.test(e.name) ? d.name : e.name}, d && /^(c[46]a|s4a|n4a|m4a)-/.test(e.id) ? {uids: d.uids} : {}, d && d.pre === "m6a" && Array.isArray(e.uids) ? {uids: e.uids.filter(function(x){ return x !== "m6a-all"; })} : {}); }) : [];   // 國語改成 12 課（四、六年級）：範圍用新的
   DEF_EXAMS.forEach(function(d){ if (!L.some(function(e){ return e.id === d.id; })) L.push(d); });
   return L;
 }
