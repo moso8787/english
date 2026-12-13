@@ -259,11 +259,11 @@ var WORLDS = [
       {uid:"m4a-8",  tag:"4上-8", name:"兩步驟問題",   title:"八、兩步驟問題與併式", xy:[780,880]},
       {uid:"m4a-9",  tag:"4上-9", name:"二位小數",     title:"九、二位小數",     xy:[690,930]},
       {uid:"m4a-10", tag:"4上-10", name:"統計圖表",    title:"十、統計圖表",     xy:[601,1000], lx:28},
-      {uid:"m4a-r2", review:true, tag:"期末複習", name:"6～10 單元", title:"期末複習：第 6～10 單元", xy:[507,1000], lx:-40},
-      {uid:"m4a-all", review:true, tag:"學力挑戰", name:"全冊總複習", title:"學力挑戰：全冊總複習", xy:[565,770], labelUp:true}
+      {uid:"m4a-r2", review:true, tag:"期末複習", name:"6～10 單元", title:"期末複習：第 6～10 單元", xy:[507,1000], lx:-40}
+      // 學力挑戰（m4a-all）2026-12-13 晚上家長拿掉
     ],
     edges4:[[0,1,[[190,850],[190,680]]],[1,2,[[252,672],[300,680]]],[2,3,[[390,600],[440,550]]],[3,4,[[530,399],[570,322]]],[4,5,[[690,211],[890,211]]],
-      [5,6,[[1008,260]]],[6,7,[[1050,550],[1000,640]]],[7,8,[[870,790],[790,810]]],[8,9,[]],[9,10,[]],[10,11,[[550,1020]]],[10,12,[[612,920],[592,840]]]],
+      [5,6,[[1008,260]]],[6,7,[[1050,550],[1000,640]]],[7,8,[[870,790],[790,810]]],[8,9,[]],[9,10,[]],[10,11,[[550,1020]]]],
     fx: fxIsland },
   { id:"forest", emoji:"🌳", name:"魔法森林", sub:"6上（南一）",
     pick: chiLessonLevels(window.CHI6) || subjLevels("c6a", "國語", [["美好時刻","壹、美好時刻：在天晴了的時候、珍珠鳥、客至"],["工作圖像","貳、工作圖像：贏得喝采的輸家、哇！原來如此、登月先鋒"],["問題解決","參、問題解決：明智的抉擇、飢渴好「火」伴、火燒連環船"],["文學之窗","肆、文學之窗：戲術、紀念照、少年筆耕"]], [0,2,4,6,8,11,13], [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]], [3,4]), img:"worlds/forest.jpg",
@@ -563,10 +563,10 @@ var DEF_EXAMS = [
 [["m4a","數學",10,5],["c4a","國語",12,6],["n4a","自然",12,6],["s4a","社會",12,6]].forEach(function(x){   // 社會 2026-12-13 晚上改成 12 課（s4k）、自然改成 12 個活動（n4k）
   var a = [], b = []; for (var i = 1; i <= x[2]; i++) (i <= x[3] ? a : b).push((x[0] === "c4a" ? "c4k" : x[0] === "s4a" ? "s4k" : x[0] === "n4a" ? "n4k" : x[0]) + "-" + i);   // 國語 2026-12-13 改成 12 課（c4k）
   DEF_EXAMS.push({id: x[0] + "-mid", pre: x[0], name: "四年級" + x[1] + "期中考", box: "purple", uids: a.concat([x[0] + "-r1"])});
-  DEF_EXAMS.push({id: x[0] + "-final", pre: x[0], name: "四年級" + x[1] + "期末考", box: "purple", uids: b.concat(x[0] === "s4a" || x[0] === "n4a" ? [x[0] + "-r2"] : [x[0] + "-r2", x[0] + "-all"])});   // 社會、自然 12/13 晚上拿掉學力挑戰
+  DEF_EXAMS.push({id: x[0] + "-final", pre: x[0], name: "四年級" + x[1] + "期末考", box: "purple", uids: b.concat(x[0] === "s4a" || x[0] === "n4a" || x[0] === "m4a" ? [x[0] + "-r2"] : [x[0] + "-r2", x[0] + "-all"])});   // 社會、自然 12/13 晚上拿掉學力挑戰
 });
 function examMerge(saved){   // 家長存過的優先；新加的科目自動補預設
-  var L = Array.isArray(saved) ? saved.map(function(e){ var d = DEF_EXAMS.filter(function(x){ return x.id === e.id; })[0]; return Object.assign({}, e, {name: d && /^期[中末]考$/.test(e.name) ? d.name : e.name}, d && /^(c[46]a|s4a|n4a)-/.test(e.id) ? {uids: d.uids} : {}); }) : [];   // 國語改成 12 課（四、六年級）：範圍用新的
+  var L = Array.isArray(saved) ? saved.map(function(e){ var d = DEF_EXAMS.filter(function(x){ return x.id === e.id; })[0]; return Object.assign({}, e, {name: d && /^期[中末]考$/.test(e.name) ? d.name : e.name}, d && /^(c[46]a|s4a|n4a|m4a)-/.test(e.id) ? {uids: d.uids} : {}); }) : [];   // 國語改成 12 課（四、六年級）：範圍用新的
   DEF_EXAMS.forEach(function(d){ if (!L.some(function(e){ return e.id === d.id; })) L.push(d); });
   return L;
 }

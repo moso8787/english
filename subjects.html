@@ -1923,6 +1923,7 @@
     u.ls = {unit: true}; u.lsC = {rev: true, word: "單元", hearts: hs};
     u.desc = (u.desc ? u.desc + "・" : "") + "6 顆心：第 1～3 顆開綠寶箱，6 顆全拿開藍寶箱";
   });
+  UNITS.forEach(function(u){ if (u.id === "m4a-all") u.hidden = true; });   // 數學 4上學力挑戰（全冊總複習）2026-12-13 晚上家長拿掉
   SUBJ_EMOJI.chi = "📖"; SUBJ_EMOJI.soc = "🌏";   // 自然 🔬 原本就有
 
   // ── 狀態 ──
