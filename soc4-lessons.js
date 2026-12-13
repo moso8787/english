@@ -33,6 +33,7 @@
     pre: "s4k", oldPre: "s4a", grade: 4, book: "翰林 4上", subject: "soc", subjName: "社會", unitName: UNIT,
     mid: 6,   // 期中考到第 6 課（第三單元）
     lessons: L, isTerm: isTerm,
+    revHearts: 6, noAll: true,   // 2026-12-13 晚上家長：期中／期末複習改成 6 顆心（每課一顆，1～3 開綠寶箱、6 顆開藍寶箱），學力挑戰拿掉
     hearts: [
       {h: 1, name: "重要名詞", desc: "名詞解釋的選擇、是非、填空，每次最多 20 題", n: 20, pick: 1},
       {h: 2, name: "課文重點", desc: "這一課的重要觀念，每次最多 20 題", n: 20, pick: 2},
