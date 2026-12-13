@@ -551,7 +551,7 @@ function TH_PAY_HEARTS(kidName, send){
 window.TH5 = {
   book: "何嘉仁 Tree House 5",
   kid: "howard",
-  short: "Tree House 5", idp: "e5a", bid: "th5", grade: 4, spellPastFirst: true,
+  short: "Tree House 5", idp: "e5a", bid: "th5", grade: 4, spellPastFirst: true, spellSay: true,
   units: [
     {
       no: 3, key: "u3", title: "Unit 3 We Can Do It!", pages: "p.20–27",
