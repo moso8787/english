@@ -1082,6 +1082,7 @@
   function lsHearts(u){ var C = (u && u.lsC) || window.CHI4 || window.CHI6; return (C && C.hearts) || []; }   // 國語兩個年級的 3 顆心一樣；社會（SOC4）有自己的 3 顆心
   function lsPool(u, H){
     if (H.dict) return u.bank.filter(function(q){ return q.t === "dict"; });
+    if (H.mix) return u.bank.filter(function(q){ return q.t !== "dict" && q.t !== "hw"; });   // 📖 Howard 國語一課 ❤️4～6 綜合挑戰：整課混合（不含聽寫）
     if (H.pick != null) return u.bank.filter(function(q){ return !H.pick || q.lh === H.pick; });   // 🌏 社會一課：1 重要名詞、2 課文重點、0 整課
     var ts = {}; H.quota.forEach(function(x){ x[0].split(":")[0].split("|").forEach(function(t){ ts[t] = 1; }); });
     return u.bank.filter(function(q){ return ts[q.t]; });
@@ -1138,7 +1139,7 @@
     var sch = window.SubSync && SubSync.schoolState ? SubSync.schoolState(kidName(), u.id, unitOrder(u)) : "", lock = sch === "lock" && !par;
     $("scopes").classList.remove("hide");
     var rv = !!(u.lsC && u.lsC.rev), tk = u.lsC && u.lsC.word ? "這個" + u.lsC.word : "這一課";   // 自然叫「活動」
-    $("scopes").previousElementSibling.textContent = "❤️ " + (rv && !u.lsC.word ? "這個複習的 " : tk + "的 ") + HS.length + " 顆心（" + hn + " / " + HS.length + "）";
+    $("scopes").previousElementSibling.textContent = "❤️ " + (u.ls && u.ls.review ? "這個複習的 " : tk + "的 ") + HS.length + " 顆心（" + hn + " / " + HS.length + "）";
     $("startBtn").parentNode.classList.add("hide"); $("wrongNote").textContent = "";
     var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
     var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
@@ -1875,11 +1876,42 @@
       (Ls.dict || []).forEach(function(w){ bank.push({type:"draw", t:"dict", q:"聽寫：聽老師唸的詞語，寫出國字和注音。", rubric:"", ans:w[0], zy:w[1], exp:"正確寫法：" + w[0] + "（" + w[1] + "）", sayZh:w[2] || w[0], dkey:"dict:" + w[0]}); });
       (Ls.rows || []).forEach(function(a){ var q = xrow(a); if (q) bank.push(q); });
       bank.forEach(function(q){ q.uid = id; q.ot = q.t; });
-      return {id:id, grade:C.grade, subject:"chi", subjName:"國語", book:C.book, n:20, ls:Ls, title:"第 " + Ls.no + " 課 " + Ls.title,
+      var lu = {id:id, grade:C.grade, subject:"chi", subjName:"國語", book:C.book, n:20, ls:Ls, title:"第 " + Ls.no + " 課 " + Ls.title,
         desc:C.unitName[Ls.unit] + "・3 顆心：生詞聽寫、課文理解、字詞運用", topicName:C.topicName, scopes:[{id:"all", name:"整課", topics:Object.keys(C.topicName)}], bank:bank};
+      if (C.sixHearts){   // 2026-12-13 晚上家長：Howard 國語跟數學一樣 6 顆心，❤️4～6 綜合挑戰
+        lu.lsC = {rev: true, hearts: C.hearts.concat([4, 5, 6].map(function(h){ return {h: h, name: "綜合挑戰 " + (h - 3), desc: "整課混合（課文理解＋字詞運用），錯過的、少看過的先出，每次 20 題", n: 20, mix: true}; }))};
+        lu.desc = C.unitName[Ls.unit] + "・6 顆心：生詞聽寫、課文理解、字詞運用、綜合挑戰 ×3（1～3 開綠寶箱，6 顆開藍寶箱）";
+      }
+      return lu;
     });
     if (at < 0) at = UNITS.length;
     Array.prototype.splice.apply(UNITS, [at, 0].concat(LU));
+    // 期中／期末複習 6 顆心（2026-12-13 晚上家長，跟社會、自然一樣）：每一課一顆心，整課混合 20 題；
+    //   這課還沒有新題目（等拍課本）就先用舊單元題庫：這課的課文題＋那個單元的字詞題
+    if (C.revHearts){
+      var oldU = {}; UNITS.forEach(function(v){ var m = new RegExp("^" + C.oldPre + "-(\\d+)$").exec(v.id); if (m) oldU[+m[1]] = v; });
+      var fbOf = function(L){
+        var ou = oldU[L.ls.unit]; if (!ou) return [];
+        var idx = C.lessons.filter(function(x){ return x.unit === L.ls.unit; }).indexOf(L.ls), tks = Object.keys(ou.topicName || {});
+        var lt = tks[idx] && ou.topicName[tks[idx]] && ou.topicName[tks[idx]].indexOf(L.ls.title) >= 0 ? tks[idx] : null;   // 舊單元的課文主題要跟課名對得上才用（第 12 課對不上）
+        return ou.bank.filter(function(q){ return q.t === "word" || (lt && q.t === lt); });
+      };
+      [["r1", "期中複習", LU.slice(0, C.mid)], ["r2", "期末複習", LU.slice(C.mid)]].forEach(function(x){
+        var u = UNITS.filter(function(v){ return v.id === C.oldPre + "-" + x[0]; })[0]; if (!u) return;
+        var hs = [], bank = [];
+        x[2].forEach(function(L, i){
+          var nw = L.bank.filter(function(q){ return q.t !== "dict"; }), src = nw.length ? nw : fbOf(L);
+          hs.push({h: i + 1, name: L.title, desc: nw.length ? "整課混合（課文理解＋字詞運用），每次 20 題" : "這課的新題目還沒做好，先用舊題庫（這課的課文題＋這個單元的字詞題），每次 20 題", n: 20, pick: i + 1});
+          src.forEach(function(q){ var c = Object.assign({}, q); c.uid = u.id; c.lh = i + 1; bank.push(c); });
+        });
+        u.bank = bank; u.ls = {review: true}; u.lsC = {rev: true, hearts: hs}; u.n = 20;
+        u.title = x[1] + "：第 " + x[2][0].ls.no + "～" + x[2][x[2].length - 1].ls.no + " 課";
+        u.desc = "6 顆心，每一課一顆：第 1～3 顆心開綠寶箱，6 顆全拿開藍寶箱";
+        var tp = Object.assign({}, C.topicName); Object.keys(oldU).forEach(function(k){ Object.assign(tp, oldU[k].topicName || {}); });
+        u.topicName = tp; u.scopes = [{id: "all", name: "全部", topics: Object.keys(tp)}];
+      });
+    }
+    if (C.noAll) UNITS.forEach(function(v){ if (v.id === C.oldPre + "-all") v.hidden = true; });   // 學力挑戰（全冊總複習）拿掉
   });
   // ── 🌏 社會 4上 12 課，每課 3 顆心（2026-12-13 家長，soc4-lessons.js）：題目用原本 s4a 單元的題庫，照主題分到各課 ──
   //    🔬 自然 4上 12 個活動也一樣（2026-12-13 晚上家長，sci4-lessons.js）：一個活動可以有好幾個主題（topics），has(q) 再細分
