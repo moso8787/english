@@ -127,7 +127,8 @@ button.kid.on{border-color:#ffdb56;background:rgba(255,255,255,.28)}
 .setup input{width:100%;font:inherit;font-size:17px;padding:10px;border:2px solid #eadfce;border-radius:10px;margin-top:4px}
 .setup button{margin-top:10px;width:100%}
 .radar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:rgba(255,255,255,.1);border-radius:18px;padding:10px 14px;margin:0 0 12px;position:relative;z-index:20}
-.radar svg{width:min(100%,440px);height:auto;display:block;flex:0 0 auto;margin:auto}
+.radar .rcol{width:min(100%,440px);flex:0 0 auto;margin:auto;display:flex;flex-direction:column;align-items:center}
+.radar svg{width:100%;height:auto;display:block}
 .radar .vx{cursor:pointer}
 .radar .vx:hover .dot,.radar .vx.on .dot{stroke-width:4.5}
 .radar .badge{transition:transform .2s;transform-box:fill-box;transform-origin:center}
@@ -135,14 +136,14 @@ button.kid.on{border-color:#ffdb56;background:rgba(255,255,255,.28)}
 .rsum{flex:1 1 220px;font-weight:500;font-size:16px;line-height:1.6}
 .rsum b{font-size:20px}
 .rsum .big{font-size:34px;color:#ffdb56;font-weight:800}
-.rtitle{margin:6px 0 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.rt-main{display:flex;align-items:center;gap:10px;width:100%;background:linear-gradient(90deg,rgba(255,219,86,.28),rgba(255,219,86,.06));border:2px solid #ffdb56;border-radius:14px;padding:6px 12px;font-size:22px;font-weight:800;line-height:1.2}
+.rtitle{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;text-align:center}
+.rt-main{display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;max-width:100%;background:linear-gradient(90deg,rgba(255,219,86,.28),rgba(255,219,86,.06));border:2px solid #ffdb56;border-radius:14px;padding:4px 16px;font-size:22px;font-weight:800;line-height:1.2}
 .rt-main small{font-size:13px;font-weight:700;opacity:.8}
 .rt-main.rt-wait{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.06);font-size:17px}
-.rt-e{font-size:36px}
-.rt-note{width:100%;font-size:14px;opacity:.9}
+.rt-e{font-size:30px;line-height:1}
+.rt-note{width:100%;font-size:14px;opacity:.9;color:#fff}
 .rt-badge{background:rgba(77,171,247,.22);border:1px solid #74c0fc;border-radius:99px;padding:2px 10px;font-size:14px;font-weight:700}
-.rt-all{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:3px 12px;font-size:14px;font-weight:700;cursor:pointer}
+.rt-all{min-height:0;line-height:1.4;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:3px 12px;font-size:14px;font-weight:700;cursor:pointer}
 .rt-pop{background:#2b2f38;border:2px solid #ffdb56;border-radius:16px;padding:12px;margin:8px auto;max-width:360px;animation:rtPop .6s cubic-bezier(.2,1.6,.4,1)}
 @keyframes rtPop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 .rtip{position:absolute;z-index:50;width:290px;background:#fffaf0;color:#3b2a14;border-radius:14px;padding:10px 14px;box-shadow:0 8px 22px #0006;font-size:15px;font-weight:500;line-height:1.55;display:none}
@@ -185,7 +186,7 @@ small{display:block;color:rgba(255,255,255,.8);font-weight:500;font-size:15px;ma
 <main>
   <header><h1>🗺️ 學習大冒險</h1><div class="kids" id="kids"></div></header>
   <div class="setup" id="setupCard" style="display:none"></div>
-  <div class="radar" id="radar"><svg id="radarSvg" viewBox="0 0 460 428" aria-label="六科能力雷達圖"></svg><div class="rsum" id="rsum"></div><div class="rtip" id="rtip"></div></div>
+  <div class="radar" id="radar"><div class="rcol"><div id="rTitleBox"></div><svg id="radarSvg" viewBox="0 0 460 428" aria-label="六科能力雷達圖"></svg></div><div class="rsum" id="rsum"></div><div class="rtip" id="rtip"></div></div>
   <div class="nav">
     <button class="arrow" id="prev" aria-label="上一個世界">◀</button>
     <div class="wtitle"><span class="wicon" id="wIcon"></span><b id="wName"></b><span id="wSub"></span><div class="dots" id="dots"></div></div>
@@ -1389,9 +1390,9 @@ function ymd(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice
 function titleHtml(T){
   var sj = function(i){ return SUBJECTS[i].emoji + " " + SUBJECTS[i].name; };
   var h = '<div class="rtitle" id="rTitle">';
-  if (T.main){ var m = TITLES[T.main]; h += '<div class="rt-main"><span class="rt-e">' + m.e + '</span><span><small>目前稱號</small><br>' + m.n + "</span></div>"; }
-  else if (T.need) h += '<div class="rt-main rt-wait"><span class="rt-e">🔒</span><span><small>稱號還沒解鎖</small><br>再挑戰 ' + T.need + " 科就有稱號！</span></div>";
-  else h += '<div class="rt-main rt-wait"><span class="rt-e">🧭</span><span><small>目前稱號</small><br>探險中…（多考幾次就會出現）</span></div>';
+  if (T.main){ var m = TITLES[T.main]; h += '<div class="rt-main"><small>目前稱號</small><span class="rt-e">' + m.e + '</span><span>' + m.n + "</span></div>"; }
+  else if (T.need) h += '<div class="rt-main rt-wait"><span class="rt-e">🔒</span><span>再挑戰 ' + T.need + " 科就有稱號！</span></div>";
+  else h += '<div class="rt-main rt-wait"><small>目前稱號</small><span class="rt-e">🧭</span><span>探險中…（多考幾次就會出現）</span></div>';
   if (T.weak != null) h += '<div class="rt-note">🍰 被偷吃的那一塊：' + sj(T.weak) + "</div>";
   T.badges.forEach(function(b){
     var x = TITLES[b], extra = b === "bear" ? "（叫醒 " + sj(T.bear) + "）" : b === "comeback" ? "（" + sj(T.comeback) + "）" : "";
@@ -1464,7 +1465,7 @@ function renderRadar(){
   var ready = stats.filter(function(s){ return s.n && s.tests; }), all = ready.reduce(function(a, s){ return a + s.avg; }, 0) / Math.max(1, ready.length);
   var low = ready.slice().sort(function(a, b){ return a.avg - b.avg; })[0];
   var TT = radarTitles(stats);
-  $("rsum").innerHTML = "<b>" + esc(kid.name) + " 的六科能力</b><div><span class=\"big\">" + all.toFixed(1) + '</span> / 5 顆星（做過的 ' + ready.length + " 科平均）</div>" + titleHtml(TT) +
+  $("rsum").innerHTML = "<b>" + esc(kid.name) + " 的六科能力</b><div><span class=\"big\">" + all.toFixed(1) + '</span> / 5 顆星（做過的 ' + ready.length + " 科平均）</div>" +
     "<div>每一科的成績 = 這一科每次測驗拿到的星星平均（沒做過的關卡不算）</div><div>圓點越大 = 做得越多（完成的關卡和集到的心）</div>" +
     (low && ready.length > 1 ? "<div>👉 最需要加油：" + SUBJECTS[stats.indexOf(low)].emoji + " " + SUBJECTS[stats.indexOf(low)].name + "</div>" : "") +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><button id="progBtn" style="background:#4dabf7;color:#0b1a2a;border:0;border-radius:12px;font-size:17px;font-weight:800;padding:9px 16px;cursor:pointer">📊 各科章節進度</button>' +
@@ -1472,6 +1473,7 @@ function renderRadar(){
     '<div style="opacity:.75;font-size:14px">' + (matchMedia("(hover:hover)").matches ? "滑鼠移到角上看說明，點下去到那一科的地圖" : "點一下角看說明，再點一次到那一科的地圖") + "</div>";
   $("wkBtn").onclick = function(){ weekReview(false); };
   $("progBtn").onclick = function(){ showProgress(); };
+  $("rTitleBox").innerHTML = titleHtml(TT);
   $("rtAll").onclick = function(){ showTitleBook(); };
   if (TT.fresh.length) setTimeout(function(){ if (!$("progPop") && !$("titlePop")) showTitleBook(TT.fresh); }, 900);   // 第一次拿到：跳恭喜
   // 動畫：從上次的形狀長到新的形狀
