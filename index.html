@@ -1475,7 +1475,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/13 第 90 版";
+  const APP_VER = "12/15 第 91 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -6034,6 +6034,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
     try{ rCancelListen(); }catch(_){} stopAll(); clearTimeout(rAutoTimer);
     const me = sc(lesson); me.skip = me.skip || {}; me.skip[rIdx] = 1; saveLessons();
     renderDots(); updateNext();
+    const en = rEaseTrack(false); if (en) easeOf().pend = en; // 下一次唸完的結果裡再告訴小朋友
     readUI.status.textContent = "先跳過這句，之後可以再回來唸 👍";
     if (!isLast()) return rGo(nextIdx(), true);
     const f = frontier();
@@ -6438,6 +6439,25 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   // 辨識強度五檔（課本跟讀、單字小考分開設定）
   const SLV = {veasy: 1, easy: 2, normal: 3, hard: 4, strict: 5};
   const slv = v => SLV[v] || 2;
+  // 🤝 自動放寬（12/15）：跟讀連續 3 次沒過（沒到 3 星或按跳過）→ 這次先降一檔，最低到「差不多就好」（第 0 檔）；
+  // 之後連續過 3 句再慢慢升回去。只在這次打開 App 時有效，不改家長設定的檔位。
+  const EASE_FAIL = 3, EASE_OK = 3, rEase = {};
+  const easeOf = () => (rEase[curReader] = rEase[curReader] || {drop: 0, fail: 0, ok: 0});
+  function readLevel(){ return Math.max(0, slv(readerStrict()) - easeOf().drop); }
+  function rEaseTrack(ok){
+    const e = easeOf(), base = slv(readerStrict());
+    if (ok){
+      e.fail = 0;
+      if (e.drop > 0 && ++e.ok >= EASE_OK){ e.drop--; e.ok = 0; return "你唸得越來越順了，辨識調回一點點 💪"; }
+      return "";
+    }
+    e.ok = 0;
+    if (++e.fail >= EASE_FAIL && base - e.drop > 0){
+      e.drop++; e.fail = 0;
+      return base - e.drop === 0 ? "剛剛幾句比較難辨識，現在改成「差不多就好」：大部分的字唸出來就算過 🤝" : "剛剛幾句比較難辨識，先幫你放寬一點 🤝";
+    }
+    return "";
+  }
   const STRICT_NOTE = {
     veasy: "1 非常寬鬆：同音字、差一點點都算對，星星給得很大方。適合剛開始、很容易氣餒的時候。",
     easy: "2 寬鬆：同音字、單複數、差一個字母都算對，適合剛開始學。",
@@ -6469,7 +6489,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     if (!lesson) return;
     const it = lesson.items[rIdx], idx0 = rIdx, lid0 = lesson.id, seg0 = rSeg;
     const target = segText();
-    const strict = readerStrict(), L = slv(strict);
+    const L = readLevel(); // 家長設定的檔位，連續唸不過會自動往下降（最低 0＝差不多就好）
     let best = null;
     if (L <= 2){
       [said, ...(alts || [])].forEach(h => {
@@ -6483,7 +6503,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     }
     const total = best.ops.filter(o => o.t !== "extra").length || 1;
     const pct = best.ok / total;
-    let stars = L === 1 ? (pct >= 0.85 ? 5 : pct >= 0.7 ? 4 : pct >= 0.5 ? 3 : pct >= 0.3 ? 2 : 1)
+    let stars = L === 0 ? (pct >= 0.75 ? 5 : pct >= 0.55 ? 4 : pct >= 0.35 ? 3 : pct >= 0.15 ? 2 : 1)
+      : L === 1 ? (pct >= 0.85 ? 5 : pct >= 0.7 ? 4 : pct >= 0.5 ? 3 : pct >= 0.3 ? 2 : 1)
       : L >= 4 ? (pct >= 0.999 ? 5 : pct >= 0.9 ? 4 : pct >= 0.8 ? 3 : pct >= 0.6 ? 2 : 1)
       : (pct >= 0.95 ? 5 : pct >= 0.85 ? 4 : pct >= 0.7 ? 3 : pct >= 0.5 ? 2 : 1);
     // 長句只錯一兩個字，不要因為比例被扣太多星（看「錯幾個字」，取比較好的那個）；嚴格以上不放寬
@@ -6519,6 +6540,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       }
     }
     rLastTake = takeP; $("rMine").hidden = !takeP || !wantRec();
+    { const e = easeOf(), en = [e.pend, rEaseTrack(stars >= GATE)].filter(Boolean).join("　"); e.pend = ""; if (en) note = note ? note + "　" + en : en; }
     if (multiSeg()){
       rSegStars[rSeg] = Math.max(rSegStars[rSeg] || 0, stars);
       const segWrong = best.ops.filter(o => o.t === "bad" || o.t === "miss").map(o => cleanWord(o.w.show)).filter(Boolean);
