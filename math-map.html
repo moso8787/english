@@ -135,6 +135,16 @@ button.kid.on{border-color:#ffdb56;background:rgba(255,255,255,.28)}
 .rsum{flex:1 1 220px;font-weight:500;font-size:16px;line-height:1.6}
 .rsum b{font-size:20px}
 .rsum .big{font-size:34px;color:#ffdb56;font-weight:800}
+.rtitle{margin:6px 0 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rt-main{display:flex;align-items:center;gap:10px;width:100%;background:linear-gradient(90deg,rgba(255,219,86,.28),rgba(255,219,86,.06));border:2px solid #ffdb56;border-radius:14px;padding:6px 12px;font-size:22px;font-weight:800;line-height:1.2}
+.rt-main small{font-size:13px;font-weight:700;opacity:.8}
+.rt-main.rt-wait{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.06);font-size:17px}
+.rt-e{font-size:36px}
+.rt-note{width:100%;font-size:14px;opacity:.9}
+.rt-badge{background:rgba(77,171,247,.22);border:1px solid #74c0fc;border-radius:99px;padding:2px 10px;font-size:14px;font-weight:700}
+.rt-all{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:3px 12px;font-size:14px;font-weight:700;cursor:pointer}
+.rt-pop{background:#2b2f38;border:2px solid #ffdb56;border-radius:16px;padding:12px;margin:8px auto;max-width:360px;animation:rtPop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes rtPop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 .rtip{position:absolute;z-index:50;width:290px;background:#fffaf0;color:#3b2a14;border-radius:14px;padding:10px 14px;box-shadow:0 8px 22px #0006;font-size:15px;font-weight:500;line-height:1.55;display:none}
 .rtip h3{margin:0 0 2px;font-size:18px}
 .rtip .st{color:#f0b400;font-size:20px;letter-spacing:2px}
@@ -1290,6 +1300,134 @@ function subjStat(sj){
   st.prog = st.heartsMax ? st.hearts / st.heartsMax : 0;
   return st;
 }
+// ════════════════════════════════════════════════════════════════
+//  2026-12-14 家長：雷達圖稱號（18 個，幽默風格），符合條件就自動給
+//  SUBJECTS 順序：0 數學、1 國語、2 英文、3 自然、4 社會、5 作文
+//  主稱號：照 TITLE_MAIN 的順序，第一個符合的；小徽章（火箭小子、逆轉勝、冬眠中的熊）可以同時有
+//  「上次」＝前一天（以前打開地圖那天）的雷達圖，存在 subRadarSnap[名字] = {d, v:[6 科], prev:{d, v}}
+//  拿過的稱號存在 subTitleGot[名字] = {稱號 id: 第一次拿到的日期}；第一次拿到會跳出恭喜
+// ════════════════════════════════════════════════════════════════
+var TITLES = {
+  hex:    {e:"🛡️", n:"六邊形戰士",       how:"做過的每一科都 4★ 以上"},
+  cake:   {e:"🍰", n:"被偷吃一塊的蛋糕", how:"只有一科低於 2★，其他都 3.5★ 以上"},
+  lop:    {e:"🗡️", n:"偏科王",           how:"只有一科 4.5★ 以上，其他都 2.5★ 以下"},
+  sci:    {e:"🧠", n:"理組魂",           how:"數學、自然都 4★ 以上，國語、作文都 2.5★ 以下"},
+  dict:   {e:"📚", n:"行走的字典",       how:"國語、作文都 4★ 以上，數學 2.5★ 以下"},
+  crab:   {e:"🦀", n:"螃蟹將軍",         how:"剛好兩科 4★ 以上，其他都 2.5★ 以下"},
+  calc:   {e:"🧮", n:"人形計算機",       how:"數學最高，比平均高 1.5★ 以上"},
+  doc:    {e:"🔭", n:"小小博士",         how:"自然、社會都 4★ 以上，而且比其他科都高"},
+  abroad: {e:"🌍", n:"國際交換生",       how:"英文是最高的一科，比平均高 1★ 以上"},
+  mad:    {e:"🧪", n:"瘋狂科學家",       how:"自然最高，比平均高 1.5★ 以上"},
+  gmap:   {e:"🗺️", n:"人形 Google 地圖", how:"社會最高，比平均高 1.5★ 以上"},
+  novel:  {e:"🖋️", n:"未來小說家",       how:"作文最高，比平均高 1.5★ 以上"},
+  star:   {e:"⭐", n:"鋸齒星星",         how:"六科強弱一科一科交錯，六角形變成星星"},
+  rice:   {e:"🍙", n:"飯糰均衡王",       how:"每一科都在 2.5～4★，最高和最低差 1★ 以內"},
+  newbie: {e:"🌱", n:"新手村村民",       how:"平均還不到 1.5★，冒險才剛開始"},
+  rocket: {e:"🚀", n:"火箭小子",         how:"平均比上次多 0.5★ 以上", badge:true},
+  comeback:{e:"🎬", n:"逆轉勝",          how:"上次最弱的那一科進步 1★ 以上", badge:true},
+  bear:   {e:"🐻", n:"冬眠中的熊",       how:"其他科都開始考了，只剩一科還沒挑戰過", badge:true}
+};
+var TITLE_ORDER = ["hex","cake","lop","sci","dict","crab","calc","doc","abroad","mad","gmap","novel","star","rice","newbie","rocket","comeback","bear"];
+var TITLE_MIN = 4;   // 做過幾科以上才給主稱號（太少科很容易被當成偏科）
+function radarTitles(stats){
+  var v = stats.map(function(s){ return s.n && s.tests ? s.avg : null; });   // null＝準備中或還沒考過
+  var R = []; v.forEach(function(x, i){ if (x != null) R.push(i); });
+  var k = nameKey(kid.name), today = ymd(new Date());
+  // 上次的雷達圖（前一天以前）
+  var snaps = store.get("subRadarSnap", {}), sn = snaps[k];
+  if (!sn || !sn.v) sn = {d: today, v: v};
+  else if (sn.d !== today) sn = {d: today, v: v, prev: {d: sn.d, v: sn.v}};
+  else sn.v = v;
+  snaps[k] = sn; store.set("subRadarSnap", snaps);
+  var out = {main: null, badges: [], ready: R.length, need: Math.max(0, TITLE_MIN - R.length), weak: null};
+  var mean = function(ix){ return ix.length ? ix.reduce(function(a, i){ return a + v[i]; }, 0) / ix.length : 0; };
+  var all = mean(R), others = function(ix){ return R.filter(function(i){ return ix.indexOf(i) < 0; }); };
+  var ok = function(i, f){ return v[i] != null && f(v[i]); };
+  var top = R.slice().sort(function(a, b){ return v[b] - v[a]; }), uniqTop = top.length > 1 && v[top[0]] > v[top[1]] ? top[0] : (top.length === 1 ? top[0] : -1);
+  var lead = function(i){ return uniqTop === i && v[i] - all >= 1.5; };
+  if (R.length >= TITLE_MIN){
+    var hi4 = R.filter(function(i){ return v[i] >= 4; }), lo25 = R.filter(function(i){ return v[i] <= 2.5; });
+    var chi = [1, 5].filter(function(i){ return v[i] != null; });   // 作文還沒開放時，只看國語
+    var tests = {
+      hex: function(){ return hi4.length === R.length; },
+      cake: function(){ var lo = R.filter(function(i){ return v[i] < 2; }); if (lo.length !== 1) return false; out.weak = lo[0]; return others(lo).every(function(i){ return v[i] >= 3.5; }); },
+      lop: function(){ var hi = R.filter(function(i){ return v[i] >= 4.5; }); return hi.length === 1 && others(hi).every(function(i){ return v[i] <= 2.5; }); },
+      sci: function(){ return ok(0, function(x){ return x >= 4; }) && ok(3, function(x){ return x >= 4; }) && chi.length && chi.every(function(i){ return v[i] <= 2.5; }); },
+      dict: function(){ return chi.length && chi.every(function(i){ return v[i] >= 4; }) && ok(0, function(x){ return x <= 2.5; }); },
+      crab: function(){ return hi4.length === 2 && others(hi4).every(function(i){ return v[i] <= 2.5; }); },
+      calc: function(){ return lead(0); },
+      doc: function(){ return ok(3, function(x){ return x >= 4; }) && ok(4, function(x){ return x >= 4; }) && others([3, 4]).every(function(i){ return v[i] < Math.min(v[3], v[4]); }); },
+      abroad: function(){ return uniqTop === 2 && v[2] - all >= 1; },
+      mad: function(){ return lead(3); },
+      gmap: function(){ return lead(4); },
+      novel: function(){ return lead(5); },
+      star: function(){ if (R.length < 6) return false; for (var i = 0; i < 6; i++){ var d = v[i] - v[(i + 1) % 6], d2 = v[(i + 1) % 6] - v[(i + 2) % 6]; if (Math.abs(d) < 1 || d * d2 >= 0) return false; } return true; },
+      rice: function(){ return R.every(function(i){ return v[i] >= 2.5 && v[i] <= 4; }) && v[top[0]] - v[top[top.length - 1]] <= 1; },
+      newbie: function(){ return all < 1.5; }
+    };
+    for (var t = 0; t < TITLE_ORDER.length; t++){ var id = TITLE_ORDER[t]; if (tests[id] && tests[id]()){ out.main = id; break; } }
+    if (out.main !== "cake") out.weak = null;
+  }
+  // 小徽章
+  var pv = sn.prev && sn.prev.v, PR = [];
+  if (pv) pv.forEach(function(x, i){ if (x != null && v[i] != null) PR.push(i); });
+  if (pv && PR.length && R.length){
+    var pAll = PR.reduce(function(a, i){ return a + pv[i]; }, 0) / PR.length, nAll = mean(PR);
+    if (nAll - pAll >= 0.5) out.badges.push("rocket");
+    if (PR.length >= 2){ var w = PR.slice().sort(function(a, b){ return pv[a] - pv[b]; })[0]; if (v[w] - pv[w] >= 1){ out.badges.push("comeback"); out.comeback = w; } }
+  }
+  var asleep = stats.map(function(s, i){ return s.n && !s.tests ? i : -1; }).filter(function(i){ return i >= 0; });
+  if (asleep.length === 1 && R.length >= 3){ out.badges.push("bear"); out.bear = asleep[0]; }
+  // 第一次拿到的稱號：記下來、跳恭喜
+  var gotAll = store.get("subTitleGot", {}), got = gotAll[k] || {}, fresh = [];
+  (out.main ? [out.main] : []).concat(out.badges).forEach(function(id){ if (!got[id]){ got[id] = today; fresh.push(id); } });
+  gotAll[k] = got; store.set("subTitleGot", gotAll);
+  out.got = got; out.fresh = fresh;
+  return out;
+}
+function ymd(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function titleHtml(T){
+  var sj = function(i){ return SUBJECTS[i].emoji + " " + SUBJECTS[i].name; };
+  var h = '<div class="rtitle" id="rTitle">';
+  if (T.main){ var m = TITLES[T.main]; h += '<div class="rt-main"><span class="rt-e">' + m.e + '</span><span><small>目前稱號</small><br>' + m.n + "</span></div>"; }
+  else if (T.need) h += '<div class="rt-main rt-wait"><span class="rt-e">🔒</span><span><small>稱號還沒解鎖</small><br>再挑戰 ' + T.need + " 科就有稱號！</span></div>";
+  else h += '<div class="rt-main rt-wait"><span class="rt-e">🧭</span><span><small>目前稱號</small><br>探險中…（多考幾次就會出現）</span></div>';
+  if (T.weak != null) h += '<div class="rt-note">🍰 被偷吃的那一塊：' + sj(T.weak) + "</div>";
+  T.badges.forEach(function(b){
+    var x = TITLES[b], extra = b === "bear" ? "（叫醒 " + sj(T.bear) + "）" : b === "comeback" ? "（" + sj(T.comeback) + "）" : "";
+    h += '<span class="rt-badge">' + x.e + " " + x.n + extra + "</span>";
+  });
+  h += '<button id="rtAll" class="rt-all">🏅 稱號圖鑑 ' + Object.keys(T.got).filter(function(id){ return TITLES[id]; }).length + " / " + TITLE_ORDER.length + "</button></div>";
+  return h;
+}
+function showTitleBook(fresh){
+  var old = $("titlePop"); if (old) old.remove();
+  var got = (store.get("subTitleGot", {})[nameKey(kid.name)]) || {};
+  var p = document.createElement("div"); p.id = "titlePop";
+  p.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(20,16,40,.82);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px";
+  p.onclick = function(e){ if (e.target === p || e.target.closest("[data-close]")) p.remove(); };
+  var h = '<div style="background:#1d1f27;color:#f1f3f5;border-radius:20px;max-width:640px;width:100%;padding:18px;box-shadow:0 12px 40px #000a;font-weight:600;line-height:1.5">';
+  if (fresh && fresh.length){
+    h += '<div style="text-align:center;padding:6px 0 12px"><div style="font-size:20px;color:#ffdb56">🎉 恭喜 ' + esc(kid.name) + " 拿到新稱號！</div>";
+    fresh.forEach(function(id){ var x = TITLES[id]; h += '<div class="rt-pop"><div style="font-size:64px">' + x.e + '</div><div style="font-size:28px;font-weight:800">' + x.n + '</div><div style="color:#adb5bd;font-size:15px">' + x.how + "</div></div>"; });
+    h += '<button data-close style="margin-top:12px;background:#ffdb56;color:#3b2a00;border:0;border-radius:12px;font-size:18px;font-weight:800;padding:10px 22px;cursor:pointer">太棒了！</button>' +
+      ' <button id="tbAll" style="margin-top:12px;background:#495057;color:#fff;border:0;border-radius:12px;font-size:16px;padding:10px 16px;cursor:pointer">🏅 看稱號圖鑑</button></div>';
+  } else {
+    h += '<div style="display:flex;align-items:center;gap:10px"><div style="font-size:24px;font-weight:800">🏅 ' + esc(kid.name) + " 的稱號圖鑑</div>" +
+      '<button data-close style="margin-left:auto;background:#343a40;color:#fff;border:0;border-radius:12px;font-size:18px;padding:8px 14px;cursor:pointer">✕ 關閉</button></div>' +
+      '<div style="color:#adb5bd;font-size:14px;margin:4px 0 10px">雷達圖的形狀符合條件就會自動拿到稱號。亮起來的＝拿過的。🚀🎬🐻 是小徽章，可以跟稱號一起拿。</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px">';
+    TITLE_ORDER.forEach(function(id){
+      var x = TITLES[id], g = got[id];
+      h += '<div style="border-radius:14px;padding:10px;background:' + (g ? "#3b2f0b;border:2px solid #ffdb56" : "#2b2f38;border:2px solid #343a40;opacity:.72") + '">' +
+        '<div style="font-size:30px;' + (g ? "" : "filter:grayscale(1)") + '">' + x.e + '</div><div style="font-size:17px;font-weight:800">' + x.n + (x.badge ? ' <span style="font-size:12px;color:#74c0fc">小徽章</span>' : "") + "</div>" +
+        '<div style="font-size:13px;color:#ced4da">' + x.how + "</div>" + (g ? '<div style="font-size:12px;color:#ffdb56">' + g.slice(5).replace("-", "/") + " 拿到</div>" : "") + "</div>";
+    });
+    h += "</div>";
+  }
+  p.innerHTML = h + "</div>"; document.body.appendChild(p);
+  var a = $("tbAll"); if (a) a.onclick = function(){ showTitleBook(); };
+}
 var radarAnim = null, radarShown = [0,0,0,0,0,0], tipFor = -1;
 var RC = {x:230, y:200, r:112};
 function rpt(i, v){ var a = -Math.PI / 2 + i * Math.PI / 3, rr_ = RC.r * v / 5; return [RC.x + Math.cos(a) * rr_, RC.y + Math.sin(a) * rr_]; }
@@ -1325,7 +1463,8 @@ function renderRadar(){
   // 總結
   var ready = stats.filter(function(s){ return s.n && s.tests; }), all = ready.reduce(function(a, s){ return a + s.avg; }, 0) / Math.max(1, ready.length);
   var low = ready.slice().sort(function(a, b){ return a.avg - b.avg; })[0];
-  $("rsum").innerHTML = "<b>" + esc(kid.name) + " 的六科能力</b><div><span class=\"big\">" + all.toFixed(1) + '</span> / 5 顆星（做過的 ' + ready.length + " 科平均）</div>" +
+  var TT = radarTitles(stats);
+  $("rsum").innerHTML = "<b>" + esc(kid.name) + " 的六科能力</b><div><span class=\"big\">" + all.toFixed(1) + '</span> / 5 顆星（做過的 ' + ready.length + " 科平均）</div>" + titleHtml(TT) +
     "<div>每一科的成績 = 這一科每次測驗拿到的星星平均（沒做過的關卡不算）</div><div>圓點越大 = 做得越多（完成的關卡和集到的心）</div>" +
     (low && ready.length > 1 ? "<div>👉 最需要加油：" + SUBJECTS[stats.indexOf(low)].emoji + " " + SUBJECTS[stats.indexOf(low)].name + "</div>" : "") +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><button id="progBtn" style="background:#4dabf7;color:#0b1a2a;border:0;border-radius:12px;font-size:17px;font-weight:800;padding:9px 16px;cursor:pointer">📊 各科章節進度</button>' +
@@ -1333,6 +1472,8 @@ function renderRadar(){
     '<div style="opacity:.75;font-size:14px">' + (matchMedia("(hover:hover)").matches ? "滑鼠移到角上看說明，點下去到那一科的地圖" : "點一下角看說明，再點一次到那一科的地圖") + "</div>";
   $("wkBtn").onclick = function(){ weekReview(false); };
   $("progBtn").onclick = function(){ showProgress(); };
+  $("rtAll").onclick = function(){ showTitleBook(); };
+  if (TT.fresh.length) setTimeout(function(){ if (!$("progPop") && !$("titlePop")) showTitleBook(TT.fresh); }, 900);   // 第一次拿到：跳恭喜
   // 動畫：從上次的形狀長到新的形狀
   var from = radarShown.slice(), t0 = performance.now();
   cancelAnimationFrame(radarAnim);
@@ -1911,7 +2052,7 @@ function spinTag(name){
 function asgNow(){ try{ var a = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; return a && a.unit ? a : null; }catch(_){ return null; } }
 function asgMatch(lv, a){ return !!(a && lv && lv.uid && (lv.uid === a.unit || a.unit.indexOf(lv.uid + "-h") === 0)); }
 function asgWorld(a){ var hit = -1; WORLDS.forEach(function(w, i){ if (hit < 0 && (w.levels || []).some(function(l){ return asgMatch(l, a); })) hit = i; }); return hit; }
-window.__mm = {world: function(){ var w = world(); return {name: w.name, levels: w.levels.map(function(l){ return l.uid; })}; }, engChest: function(u){ return engChest(u); }, chestReady: function(u, k){ return chestReady(u, k); }, need: function(u, k){ return chestNeedTxt(u, k); }, goChat: function(){ goChat(); }};   // 測試用   // 天空之城底圖上蘑菇熱氣球的位置
+window.__mm = {world: function(){ var w = world(); return {name: w.name, levels: w.levels.map(function(l){ return l.uid; })}; }, engChest: function(u){ return engChest(u); }, chestReady: function(u, k){ return chestReady(u, k); }, need: function(u, k){ return chestNeedTxt(u, k); }, goChat: function(){ goChat(); }, titles: function(st){ return radarTitles(st); }};   // 測試用   // 天空之城底圖上蘑菇熱氣球的位置
 function balloonAt(x, y){ return world().eng && Math.abs(x - BALLOON[0]) < 80 && y > BALLOON[1] - 100 && y < BALLOON[1] + 110; }
 function goChat(){ location.href = ENG_PAGE + "?only=chat&kid=" + encodeURIComponent(kid.id); }   // 整頁打開（麥克風在 iPad 的內嵌畫面裡不一定能用）
 function chestAt(x, y){ var w = world(), L = w.levels; for (var i = 0; i < L.length; i++){ if (!hasChests(w, L[i])) continue; if (!isLesson(L[i].uid) && Math.hypot(L[i].xy[0] + 70 - x, L[i].xy[1] - 11 - y) < 17) return i + 1000; if (Math.hypot(L[i].xy[0] + 38 - x, L[i].xy[1] - 11 - y) < 17) return i; } return -1; }
