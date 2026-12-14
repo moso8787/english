@@ -469,11 +469,18 @@ function TH_SETUP(T){
         if (H.kind === "q") return;
         // 跟讀的課文：Yuna 是家長上傳的 th9-u1-L1-w；Howard 用英文 App 內建的課本課文（plan 的 wb／rb，可以好幾份，取平均）
         var keys = H.bids && H.bids.length ? H.bids : [T.bid + "-" + u.key + "-L" + H.L + "-" + H.kind];
-        var found = keys.map(function(key){ return d.L.filter(function(x){ return x.bookId === key && (!x.owner || x.owner === kidId); })[0] || null; });
+        // 2026-12-15：拆成「跟讀 1、2、3…」的（splitOf＝原本的 bookId）就用拆好的那幾份，每份都算
+        var mine = function(x){ return !x.owner || x.owner === kidId; }, found = [];
+        keys.forEach(function(key){
+          var base = d.L.filter(function(x){ return x.bookId === key && mine(x); })[0] || null, seenP = {};
+          var ps = d.L.filter(function(x){ if (x.splitOf !== key || !mine(x) || seenP[x.bookId]) return false; seenP[x.bookId] = 1; return true; }).sort(function(a, b){ return (a.part || 0) - (b.part || 0); });
+          if (ps.length && ps.length === (ps[0].parts || ps.length)) found = found.concat(ps); else found.push(base);
+        });
         var les = found.filter(function(x){ return x; }), sts = found.map(function(x){ return x ? lessonAvg(x, kidId) : {avg: 0, done: 0}; });
-        var rdSt = sts.reduce(function(a, b){ return a + b.avg; }, 0) / keys.length, rdDone = sts.some(function(x){ return x.done; });
+        var rdSt = sts.reduce(function(a, b){ return a + b.avg; }, 0) / found.length, rdDone = sts.some(function(x){ return x.done; });
         var nextL = found.filter(function(x, i){ return x && sts[i].avg < 4; })[0] || les[0];
-        var v = {link: nextL ? "#lesson=" + nextL.id : "", has: les.length === keys.length, read: rdSt, readInfo: les.length < keys.length ? (H.bids ? "英文 App 還沒有這份課文（打開英文 App 一次就會自動放進來）" : "跟讀課文還沒放（請爸媽在這頁上面按「📂 上傳課文檔」）") : rdDone ? "跟讀平均 " + rdSt.toFixed(1) + " 星" : "跟讀還沒開始"};
+        var v = {link: nextL ? "#lesson=" + nextL.id : "", has: les.length === found.length, read: rdSt,
+          parts: found.length > 1 ? found.map(function(x, i){ return {link: x ? "#lesson=" + x.id : "", avg: sts[i].avg, done: sts[i].done}; }) : null, readInfo: les.length < found.length ? (H.bids ? "英文 App 還沒有這份課文（打開英文 App 一次就會自動放進來）" : "跟讀課文還沒放（請爸媽在這頁上面按「📂 上傳課文檔」）") : rdDone ? "跟讀平均 " + rdSt.toFixed(1) + " 星" : "跟讀還沒開始"};
         var avg;
         if (H.kind === "w"){
           var vs = d.V.filter(function(x){ return x.bookId === u.key + "-L" + H.L + "-voc" && (!x.owner || x.owner === kidId); })[0], sayP = 0;
@@ -835,3 +842,110 @@ window.TH5 = {
   T.units = [U1, U2].concat(U3 ? [U3] : [], [R1, U4]);
 })();
 TH_SETUP(window.TH5);
+
+// ════════════════════════════════════════════════════════════════
+//  2026-12-15 家長：補習班跟讀（單字心、跟讀心）一句最多 12 個字，一份最多 10 句；
+//  超過就拆成「跟讀 1、跟讀 2、跟讀 3…」好幾份（新的課文 bookId＝原本的 + "-p1"、"-p2"…，splitOf＝原本的 bookId）。
+//  原本那份留著（英文 App 列表藏起來），拆出來的每一句繼承原句的星星。心＝所有份的平均。
+// ════════════════════════════════════════════════════════════════
+window.TH_SPLIT = (function(){
+  var MAXW = 12, PER = 10, PREP = {for: 1, on: 1, with: 1, to: 1, in: 1, at: 1, during: 1, about: 1, from: 1, into: 1};
+  var CONJ = {and: 1, but: 1, because: 1, so: 1, when: 1, while: 1, who: 1, which: 1, that: 1, if: 1, or: 1, as: 1, until: 1, then: 1, after: 1, before: 1, where: 1};
+  function hid(s){ var h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return 7e12 + (h % 1e9); }   // 跟英文 App 的 bookId() 一樣
+  function sig(items){ var s = (items || []).map(function(i){ return i.en; }).join("\n"); return "s" + hid(s) + "-" + MAXW + "-" + PER; }
+  // 一句英文切成好幾段，每段最多 12 個字，盡量切在標點、連接詞前面，長度平均
+  function chunkEn(en){
+    var t = String(en || "").trim().split(/\s+/).filter(Boolean), n = t.length;
+    if (n <= MAXW) return [t.join(" ")];
+    var k = Math.ceil(n / MAXW), out = [], start = 0;
+    for (var j = 1; j < k; j++){
+      var left = k - j, lo = Math.max(start + 1, n - left * MAXW), hi = Math.min(start + MAXW, n - left), ideal = start + Math.round((n - start) / (left + 1)), best = -1, bs = -1e9;
+      for (var e = lo; e <= hi; e++){
+        var w = t[e - 1], nx = (t[e] || "").toLowerCase().replace(/[^a-z]/g, ""), s = -0.4 * Math.abs(e - ideal);
+        if (/[.?!]["”’']?$/.test(w)) s += 4; else if (/[,;:]["”’']?$/.test(w)) s += 3; else if (/["”]$/.test(w)) s += 2; else if (CONJ[nx]) s += 2; else if (PREP[nx]) s += 1.5;
+        if (e - start < 3 || n - e < 3) s -= 5;
+        if (s > bs){ bs = s; best = e; }
+      }
+      out.push(t.slice(start, best).join(" ")); start = best;
+    }
+    out.push(t.slice(start).join(" "));
+    return out;
+  }
+  // 中文照標點切，按照英文每段的長度比例分；切不夠就每段都放整句
+  function chunkZh(zh, ens){
+    zh = String(zh || ""); if (ens.length < 2) return [zh];
+    var seg = zh.match(/[^，。？！；：、]+[，。？！；：、」』”]*/g) || [zh];
+    if (seg.length < ens.length) return ens.map(function(){ return zh; });
+    var tot = ens.reduce(function(a, e){ return a + e.split(" ").length; }, 0), zl = zh.length, out = [], cum = 0, si = 0, cz = 0;
+    ens.forEach(function(e, i){
+      cum += e.split(" ").length;
+      var goal = i === ens.length - 1 ? zl : zl * cum / tot, s = "";
+      while (si < seg.length && (s === "" || (seg.length - si > ens.length - 1 - i && Math.abs(cz + seg[si].length - goal) < Math.abs(cz - goal)))){ s += seg[si]; cz += seg[si].length; si++; if (seg.length - si <= ens.length - 1 - i) break; }
+      out.push(s);
+    });
+    if (si < seg.length) out[out.length - 1] += seg.slice(si).join("");
+    return out.map(function(s){ return s || zh; });
+  }
+  // 回傳拆好的幾份（每份是句子陣列，每句記 src＝原本第幾句）；不用拆就回傳 null
+  function plan(items){
+    var ch = [];
+    (items || []).forEach(function(it, i){ var ens = chunkEn(it.en), zhs = chunkZh(it.zh, ens); ens.forEach(function(en, j){ ch.push({who: j ? "" : (it.who || ""), en: en, zh: zhs[j] || "", src: i}); }); });
+    if (ch.length === (items || []).length && ch.length <= PER) return null;
+    // 分份：一份最多 10 句、各份差不多長；同一句切出來的幾段放在同一份，不要拆到下一份
+    var groups = [];
+    for (var i = 0; i < ch.length; ){ var j = i; while (j < ch.length && ch[j].src === ch[i].src) j++; groups.push(ch.slice(i, j)); i = j; }
+    // 照句子分成 np 份，每份 ≤ 10 句、長度越平均越好（動態規劃）；分不下就多一份
+    var G = groups.length, pre = [0]; groups.forEach(function(g, i){ pre[i + 1] = pre[i] + g.length; });
+    for (var np = Math.ceil(ch.length / PER); np <= G; np++){
+      var tg = ch.length / np, INF = 1e18, dp = [], from = [];
+      for (var p = 0; p <= np; p++){ dp[p] = []; from[p] = []; for (var x = 0; x <= G; x++) dp[p][x] = INF; }
+      dp[0][0] = 0;
+      for (p = 1; p <= np; p++) for (x = 1; x <= G; x++) for (var y = p - 1; y < x; y++){
+        var len = pre[x] - pre[y]; if (len > PER || dp[p - 1][y] >= INF) continue;
+        var c = dp[p - 1][y] + (len - tg) * (len - tg); if (c < dp[p][x]){ dp[p][x] = c; from[p][x] = y; }
+      }
+      if (dp[np][G] >= INF) continue;
+      var out = [], xx = G;
+      for (p = np; p > 0; p--){ var yy = from[p][xx]; out.unshift([].concat.apply([], groups.slice(yy, xx))); xx = yy; }
+      return out;
+    }
+    return [ch];
+  }
+  // 補習班每顆心用到的課文 bookId
+  function keys(){
+    var ks = {};
+    [window.TH9, window.TH5].forEach(function(T){ if (!T || !T.units || !T.hearts) return;
+      T.units.forEach(function(u){ T.hearts(u).forEach(function(H){ if (H.kind === "q") return; (H.bids && H.bids.length ? H.bids : [T.bid + "-" + u.key + "-L" + H.L + "-" + H.kind]).forEach(function(b){ ks[b] = 1; }); }); }); });
+    return ks;
+  }
+  // 確認每一份要拆的課文都拆好了（會直接改 lessons 陣列）；回傳改了幾份
+  function ensure(lessons, gone){
+    if (!Array.isArray(lessons)) return 0;
+    var ks = keys(), n = 0; gone = gone || [];
+    lessons.slice().forEach(function(l){
+      if (!l || !l.bookId || l.splitOf || !ks[l.bookId] || !Array.isArray(l.items)) return;
+      var own = l.owner || "", old = lessons.filter(function(x){ return x && x.splitOf === l.bookId && (x.owner || "") === own; });
+      var P = plan(l.items), sg = sig(l.items);
+      if (!P){ if (old.length){ old.forEach(function(x){ lessons.splice(lessons.indexOf(x), 1); }); n++; } return; }
+      if (old.length === P.length && old.every(function(x){ return x.sig === sg; })) return;
+      old.forEach(function(x){ lessons.splice(lessons.indexOf(x), 1); });
+      var base = String(l.title || "").replace(/（\d+\/\d+）$/, "");
+      P.forEach(function(items, k){
+        var bid = l.bookId + "-p" + (k + 1), id = hid(own + "|" + bid);
+        if (gone.indexOf(String(id)) >= 0) return;
+        var scores = {};
+        Object.keys(l.scores || {}).forEach(function(rid){
+          var o = l.scores[rid] || {}, st = {}, sk = {};
+          items.forEach(function(it, j){ if ((o.stars || {})[it.src] != null) st[j] = o.stars[it.src]; if ((o.skip || {})[it.src]) sk[j] = 1; });
+          if (Object.keys(st).length || Object.keys(sk).length) scores[rid] = {stars: st, skip: sk, pos: 0, tries: 0, at: o.at || 0};
+        });
+        var x = {id: id, bookId: bid, splitOf: l.bookId, sig: sg, book: l.book, title: base + "｜跟讀 " + (k + 1) + (P.length > 1 ? "/" + P.length : ""), items: items.map(function(it){ return {who: it.who, en: it.en, zh: it.zh}; }), scores: scores, scale: 5, at: l.at || Date.now(), group: "sp-" + own + "-" + l.bookId, part: k + 1, parts: P.length, owner: l.owner, page: l.page, unit: l.unit};
+        if (l.th9) x.th9 = l.th9; if (l.slot) x.slot = l.slot;
+        lessons.push(x);
+      });
+      n++;
+    });
+    return n;
+  }
+  return {MAXW: MAXW, PER: PER, chunkEn: chunkEn, chunkZh: chunkZh, plan: plan, keys: keys, ensure: ensure};
+})();

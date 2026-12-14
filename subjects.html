@@ -1003,11 +1003,14 @@
       lessons.unshift({id: hid(owner + "|" + bid), bookId: bid, book: "Tree House 9", th9: {unit: bk.unit, L: bk.L, kind: bk.kind}, title: bk.title, items: bk.items, scores: {}, scale: 5, at: Date.now(), owner: owner, page: bk.page, unit: bk.unit});
       add++;
     });
-    store.set("lessons", lessons.slice(0, 120));
+    try{ if (window.TH_SPLIT) TH_SPLIT.ensure(lessons, store.get("bookGone", []) || []); }catch(_){}   // 12/15：一句最多 12 個字、一份最多 10 句，多的拆成跟讀 1、2、3…
+    store.set("lessons", lessons.slice(0, 400));
     return {add: add, upd: upd, same: same};
   }
   function th9Page(u){   // 單元頁：照補習班每堂課 2 顆心（2026-12-07 家長），最後兩顆是單元小考
-    var TB = u.th9.T, app = {}; try{ app = TB.syncApp(cur.kid, kidName())[u.id] || {}; TH_PAY_HEARTS(kidName(), send); }catch(_){}
+    var TB = u.th9.T, app = {};
+    try{ var LS0 = store.get("lessons", null); if (window.TH_SPLIT && Array.isArray(LS0) && TH_SPLIT.ensure(LS0, store.get("bookGone", []) || [])) store.set("lessons", LS0.slice(0, 400)); }catch(_){}
+    try{ app = TB.syncApp(cur.kid, kidName())[u.id] || {}; TH_PAY_HEARTS(kidName(), send); }catch(_){}
     var rec = th9Rec(u), stg = rec.stages || {}, L = th9Lesson(u), par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn());
     var HS = TB.hearts(u.th9), nL = (u.th9.plan || []).length, qL = u.th9.quizL || nL + 1, qD = u.th9.quizDay || nL + 2, own = (u.th9.plan || []).some(function(p){ return p.wb; });
     $("scopes").classList.remove("hide");
@@ -1054,12 +1057,17 @@
       right.innerHTML = '<div style="font-size:19px;font-weight:800">' + esc(H.name) + '</div><div class="muted" style="font-size:15px">' + esc(H.desc) + '</div>' + (H.kind === "q" && dates[H.L - 1] ? '<div style="font-size:15px;color:#7a4b10">📅 ' + esc(md(dates[H.L - 1])) + " 上完" + (qL === nL + 1 ? " Review" : "") + " 開放" + (dates[qD - 1] ? "，" + esc(md(dates[qD - 1])) + " 補習班考試前做完" : "") + "</div>" : "") + '<div style="font-size:15px;margin-top:3px">' + stars + (stars && det ? "　" : "") + det + "</div>" +
         (hwLock ? '<div style="color:#c2410c;font-size:15px">📝 ' + (hw.n ? "作業小幫手還有 " + hw.bad + " 題要訂正，訂正到全對才能考小考" : "要先用英文 App 的作業小幫手檢查這個單元的作業，訂正到全對才能考小考") + "</div>" : "");
       var bx = document.createElement("div");
+      // 12/15 家長：跟讀拆成好幾份（一句最多 12 個字、一份最多 10 句）→ 跟讀 1、跟讀 2、跟讀 3…，過了的打勾
+      var readBtns = function(H, a, label){
+        if (!a.parts) return bx.appendChild(btn(label, "btn2", function(){ if (!a.link){ alert(a.readInfo || "跟讀課文還沒準備好"); return; } location.href = bk(H, a.link); }));
+        a.parts.forEach(function(p, i){ bx.appendChild(btn(label + " " + (i + 1) + (p.avg >= 4 ? " ✅" : p.done ? " ⭐" + f1(p.avg) : ""), "btn2", function(){ if (!p.link){ alert(a.readInfo || "跟讀課文還沒準備好"); return; } location.href = bk(H, p.link); })); });
+      };
       if (lock) bx.appendChild(btn("🔒 第 " + H.L + " 堂上完才開" + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + "）" : ""), "btn2", null, true));
       else if (H.kind === "w"){
         bx.appendChild(btn("✏️ 考寫", "btn", function(){ if (asgGate()) return; cur.unit = th9Stage(u, H); cur.scope = "all"; var qs = th9Build(); if (!qs.length){ alert("這一堂的題目還沒準備好"); cur.unit = u; return; } startQuiz(qs, false); }));
         if (!H.noSay) bx.appendChild(btn("🎤 考唸", "btn2", function(){ if (!a.vlink){ alert(a.sayInfo || "這一堂的單字卡還沒準備好"); return; } location.href = bk(H, a.vlink, "say"); }));
-        bx.appendChild(btn("📖 跟讀", "btn2", function(){ if (!a.link){ alert(a.readInfo || "跟讀課文還沒準備好"); return; } location.href = bk(H, a.link); }));
-      } else if (H.kind === "r") bx.appendChild(btn(got ? "📖 再練" : "📖 去跟讀", "btn2", function(){ if (!a.link){ alert(a.readInfo || "跟讀課文還沒準備好"); return; } location.href = bk(H, a.link); }));
+        readBtns(H, a, "📖 跟讀");
+      } else if (H.kind === "r") readBtns(H, a, got ? "📖 再練" : "📖 去跟讀");
       else if (hwLock) bx.appendChild(btn("📝 去檢查作業", "btn2", function(){ location.href = kq + "#hw" + uq; }));
       else bx.appendChild(btn(got ? "🔁 再考" : "✏️ 開始", "btn", function(){ if (asgGate()) return; cur.unit = th9Stage(u, H); cur.scope = "all"; var qs = th9Build(); if (!qs.length){ alert("題目還沒準備好"); cur.unit = u; return; } startQuiz(qs, false); }));
       right.appendChild(bx);
