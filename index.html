@@ -494,6 +494,9 @@ html{scroll-padding-bottom:230px}
 .vobar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 4px}
 .vobar div{height:100%;width:0;background:linear-gradient(90deg,#51cf66,#ffd43b);transition:width .3s}
 .voq-zh{font-size:26px;font-weight:700;margin-top:18px}
+.voq-pic{margin:14px auto 0;text-align:center;line-height:1}
+.voq-pic img{max-width:min(240px,70vw);max-height:170px;border-radius:14px;border:3px solid #ffe08a;background:#fff;object-fit:contain}
+.voq-pic .e{font-size:84px}
 .voq-en{font-size:40px;font-weight:800;margin:6px 0;letter-spacing:.5px;word-break:break-word}
 .voq-hint{font-size:22px;letter-spacing:4px;color:var(--accent);min-height:1.2em;font-family:ui-monospace,Menlo,monospace}
 .vospell{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
@@ -1315,6 +1318,8 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
       <div class="readhead"><div style="flex:1;min-width:0"><div class="ctitle" id="voStudyTitle"></div><div class="muted">先聽、先看，記起來再去考試 💪</div></div>
         <button class="b primary" id="voGoSay">🗣 考唸</button><button class="b primary" id="voGoSpell">✏️ 考寫</button><button class="b" id="voBack1">回單字本</button></div>
       <div class="vocards" id="voCards"></div>
+      <div class="row" style="margin-top:12px"><span class="muted" style="flex:1;font-size:13px" id="voPicNote">沒有課本圖的字會用表情符號。家長可以拍這一課的課本單字頁，讓 AI 把插圖剪下來當單字的圖（只存在家裡的裝置和雲端）。</span>
+        <button class="b" id="voPicBtn">📷 家長：拍課本配圖</button><input type="file" id="voPicFiles" accept="image/*" multiple hidden></div>
     </section>
 
     <section class="card" id="voQuiz" hidden>
@@ -1325,6 +1330,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
       </div>
       <div class="vobar"><div id="voBarIn"></div></div>
       <div id="voQBody">
+        <div class="voq-pic" id="voQPic" hidden></div>
         <div class="voq-zh" id="voQZh"></div>
         <div class="voq-en" id="voQEn"></div>
         <div class="voq-hint" id="voQHint"></div>
@@ -1452,6 +1458,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
 <script src="use-time.js"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
+<script src="word-emoji.js?v=1"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -1475,7 +1482,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/15 第 92 版";
+  const APP_VER = "12/16 第 93 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -7726,6 +7733,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       await new Promise(r => { const q = db.transaction("img").objectStore("img").openCursor(); q.onsuccess = () => { const c = q.result; if (c){ cardImg[c.key] = c.value; c.continue(); } else r(); }; q.onerror = r; });
     }catch(_){}
     cardLoaded = true;
+    // 2026-12-16：單字的課本圖先拿回這台（學科測驗的考寫也要用，那邊不會自己去雲端拿）
+    setTimeout(() => { try{ const want = new Set(); voSets.forEach(st => (st.words || []).forEach(w => { if (w.pid && !w.noPic && !cardImg[w.pid]) want.add(w.pid); })); [...want].slice(0, 80).forEach(id => cardFetch(id)); }catch(_){} }, 4000);
     try{ wpApply(); }catch(_){}
     try{ voDexRender(); }catch(_){}
   }
@@ -7754,11 +7763,20 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     return a || b ? 1 : 0;
   }
   const RAR = [["🔒","還沒收集"],["⚪","普通"],["🔵","稀有"],["🌟","閃卡"]];
+  // 2026-12-16 家長：單字的圖＝課本剪的圖（這個字自己的，或別的單字本裡同一個字的）→ 沒有就用表情符號（word-emoji.js 配好的優先）
+  function wPicId(w){
+    if (!w || w.noPic) return "";
+    if (w.pid) return w.pid;
+    const k = window.WordPic ? WordPic.key(w.en) : String(w.en || "").toLowerCase(); let any = "";
+    for (const st of voSets){ for (const x of (st.words || [])){ if (x.pid && !x.noPic && (window.WordPic ? WordPic.key(x.en) : String(x.en || "").toLowerCase()) === k){ if (st.owner === curReader) return x.pid; any = any || x.pid; } } }
+    return any;
+  }
+  function wPicUrl(w){ const id = wPicId(w); if (!id) return ""; if (!cardImg[id]){ try{ cardFetch(id); }catch(_){} return ""; } return cardImg[id]; }
+  function wEmoji(w){ return (window.WordPic && WordPic.emoji(w.en)) || w.emoji || ""; }
   function cardPicEl(w){
-    const pu = !w.noPic && w.pid && cardImg[w.pid];
-    if (!w.noPic && w.pid && !pu){ try{ cardFetch(w.pid); }catch(_){} }
+    const pu = wPicUrl(w);
     if (pu){ const im = el("img"); im.src = pu; im.alt = w.en; return im; }
-    if (w.emoji) return document.createTextNode(w.emoji);
+    if (wEmoji(w)) return document.createTextNode(wEmoji(w));
     return el("span","ltr", (w.en || "?").charAt(0).toUpperCase());
   }
   function cardEl(st, i, rar, big){
@@ -7794,7 +7812,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       const g2 = el("button","b primary","✏️ 去考寫"); g2.onclick = () => { m.remove(); voStart(st, "spell"); };
       row.append(g1, g2);
     }
-    if (w.pid && cardImg[w.pid] && (w.emoji || w.noPic)){
+    const pidX = w.noPic ? (w.pid || (() => { w.noPic = false; const r = wPicId(w); w.noPic = true; return r; })()) : wPicId(w);
+    if (pidX && cardImg[pidX] && (wEmoji(w) || w.noPic)){
       const sw = el("button","b", w.noPic ? "🖼 用課本的圖" : "😀 改用表情符號");
       sw.onclick = () => { w.noPic = !w.noPic; voSave(); m.remove(); cardOpen(st, i); try{ voDexRender(); }catch(_){} };
       row.appendChild(sw);
@@ -7874,9 +7893,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const box = $("voCards"); box.innerHTML = "";
     st.words.forEach(w => {
       const c = el("div","vocard");
-      const pu = !w.noPic && w.pid && cardImg[w.pid];
-      if (!w.noPic && w.pid && !pu){ try{ cardFetch(w.pid); }catch(_){} }
-      if (pu){ const im = el("img","pic"); im.src = pu; c.appendChild(im); } else if (w.emoji) c.appendChild(el("div","emo", w.emoji));
+      const pu = wPicUrl(w);
+      if (pu){ const im = el("img","pic"); im.src = pu; c.appendChild(im); } else if (wEmoji(w)) c.appendChild(el("div","emo", wEmoji(w)));
       c.appendChild(el("div","w", w.en)); if (w.ipa) c.appendChild(el("div","ipa", w.ipa));
       c.appendChild(el("div","zh", w.zh || ""));
       if (w.ex){ const ex = el("div","ex", w.ex + (w.exzh ? "（" + w.exzh + "）" : "")); c.appendChild(ex); }
@@ -7886,6 +7904,37 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     });
     voShow("study");
   }
+  // 2026-12-16 家長：拍課本單字頁 → AI 找每個字的插圖 → 剪下來（同一個字在別的單字本也一起用）
+  $("voPicBtn").onclick = async () => { if (!(await ptAskPin())) return; $("voPicFiles").click(); };
+  $("voPicFiles").onchange = async () => {
+    const fs = [...$("voPicFiles").files]; $("voPicFiles").value = "";
+    const st = voSet, note = $("voPicNote"), btn = $("voPicBtn"); if (!st || !fs.length) return;
+    if (!$("gkey").value.trim()){ note.textContent = "要先在「設定」貼上 Gemini 金鑰。"; return; }
+    btn.disabled = true; note.textContent = "AI 正在課本上找圖…";
+    try{
+      const phs = []; for (const f of fs){ try{ phs.push(await shrinkImage(f)); }catch(_){} }
+      if (!phs.length) throw new Error("照片讀不到");
+      const list = st.words.map((w, i) => i + ". " + w.en + "（" + (w.zh || "") + "）").join("\n");
+      const r = await gemini({parts: phs.map(ph => ({inlineData: {mimeType: "image/jpeg", data: ph.b64}})), text:
+`這是台灣小學生英文課本的照片（共 ${phs.length} 張）。下面是這一課的單字，每個前面有編號：
+${list}
+請幫每個單字找照片裡「最能表現這個字意思」的那一格插圖（通常在單字旁邊或上面），要拿來做單字卡的圖。
+img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0～1000 的比例座標。框住整個小圖格子（寧可大一點，不要切到人物），不要框到單字表的文字。照片裡找不到這個字的圖就不要列出來，不要亂配。
+只輸出 JSON：{"pics":[{"i":0,"img":0,"box":[0,0,0,0]}]}`});
+      let n = 0;
+      for (const p of (r.pics || [])){
+        const w = st.words[+p.i]; if (!w || !Array.isArray(p.box) || p.box.length !== 4) continue;
+        const ph = phs[+p.img || 0] || phs[0], url = await cropPic(ph.url, p.box); if (!url) continue;
+        const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); await cardPut(id, url);
+        const k = WordPic.key(w.en);
+        voSets.forEach(s2 => (s2.words || []).forEach(x => { if (WordPic.key(x.en) === k){ x.pid = id; x.noPic = false; } }));
+        n++;
+      }
+      voSave(); voOpenStudy(st); try{ voDexRender(); }catch(_){}
+      $("voPicNote").textContent = n ? "✅ 配好 " + n + " 個字的課本圖（共 " + st.words.length + " 個）。配錯的：點單字圖鑑的卡片按「😀 改用表情符號」。" : "照片裡沒找到這些字的插圖，換一張清楚一點的再試試。";
+    }catch(e){ $("voPicNote").textContent = "❌ " + (e.message || e); }
+    finally{ btn.disabled = false; }
+  };
   $("voBack1").onclick = () => { voShow("setup"); voRenderSets(); };
   $("voGoSay").onclick = () => voStart(voSet, "say");
   $("voGoSpell").onclick = () => voStart(voSet, "spell");
@@ -7961,6 +8010,16 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     let shown = 0;
     return en.split("").map(ch => { if (!/[A-Za-z]/.test(ch)) return ch === " " ? "　" : ch; shown++; return shown <= reveal ? ch : "_"; }).join(" ");
   }
+  // 2026-12-16 家長：考唸、考寫題目上面放單字的圖（課本的圖優先，沒有用表情符號）
+  function voPicShow(w){
+    const box = $("voQPic"); if (!box) return;
+    box.innerHTML = ""; const pu = wPicUrl(w), e = wEmoji(w);
+    if (pu){ const im = el("img"); im.src = pu; im.alt = ""; box.appendChild(im); }
+    else if (e) box.appendChild(el("span","e", e));
+    box.hidden = !(pu || e);
+    const id = !pu && wPicId(w);
+    if (id) setTimeout(() => { if (voQ && voW() === w && cardImg[id]){ box.innerHTML = ""; const im = el("img"); im.src = cardImg[id]; box.appendChild(im); box.hidden = false; } }, 2500);   // 雲端拿圖要一下子
+  }
   function voAsk(){
     const w = voW(), say = voQ.kind === "say";
     voQ.tries = 0; voQ.hint = 0; voQ.answered = false;
@@ -7968,6 +8027,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     $("voQScore").textContent = "✅ " + voQ.right;
     $("voBarIn").style.width = (voQ.k / voQ.order.length * 100) + "%";
     $("voQZh").textContent = w.zh || "（沒有中文）";
+    voPicShow(w);
     $("voQEn").textContent = say && $("voShowEn").checked ? w.en : "";
     const sent = voQ.kind === "sent", hand = !say && (sent || voHandOn());
     $("voQHint").textContent = say ? "" : sent ? "用「" + w.en + "」寫一個英文句子（開頭大寫、最後加句點）" : voPattern(w.en, 0) + "　（" + w.en.replace(/[^A-Za-z]/g, "").length + " 個字母）";

@@ -55,6 +55,9 @@
   .fr{display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; font-size:.82em; line-height:1.15; margin:0 2px}
   .fr>span:first-child{border-bottom:2px solid currentColor; padding:0 3px}
   .fig{text-align:center; margin:0 0 12px}
+  .wpBox{text-align:center; line-height:1; margin:4px 0}
+  .wpBox .wpEmo{font-size:84px}
+  .wpBox .wpImg{max-width:min(240px,70vw); max-height:170px; border-radius:14px; border:3px solid #ffe08a; background:#fff; object-fit:contain}
   /* 數學作答區 */
   .modes{margin:0 0 10px}
   .mode{flex:1 1 200px; background:#fff; border:3px solid var(--line); font-weight:700}
@@ -372,6 +375,7 @@
 <script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
 <script src="th9-bank.js"></script>
+<script src="word-emoji.js?v=1"></script>
 <script src="chi4-lessons.js"></script>
 <script src="chi6-lessons.js"></script>
 <script src="soc4-lessons.js"></script>
@@ -832,7 +836,7 @@
         // 2026-12-06 家長：補習班拼寫要順便寫詞性和過去式，例如 put on a play (v.)(put)；慣用語只寫句子
         // Howard（Tree House 5）補習班的寫法是過去式在前：hurry (hurried)(v.)
         var full = w[0] + (w[2] === "idiom" ? "" : B.spellPastFirst ? (w[3] ? " (" + w[3] + ")" : "") + (w[3] ? "(" : " (") + w[2] + ")" : " (" + w[2] + ")" + (w[3] ? "(" + w[3] + ")" : ""));
-        LQ({t:"spell", type:"fill", spellPOS: {phrase: accOf(w[0]), pos: w[2] === "idiom" ? "" : w[2], past: w[3] || "", ex: B.spellPastFirst ? "片語 (過去式)(詞性)，例如 hurry (hurried)(v.)" : "片語 (詞性)(過去式)，例如 put on a play (v.)(put)"}, q:"Write it in English：" + w[1] + (w[2] === "idiom" ? "" : "\n（後面加括號寫詞性" + (w[3] ? "和過去式" : "") + "）"), acc: [full], ans: full, exp: "完整寫法：" + full + "（" + w[1] + "）", say: B.spellSay ? noPar(w[0]) : ""}, w[4]);   // 2026-12-09 家長：Yuna 拼寫題要有發音
+        LQ({t:"spell", type:"fill", spellPOS: {phrase: accOf(w[0]), pos: w[2] === "idiom" ? "" : w[2], past: w[3] || "", ex: B.spellPastFirst ? "片語 (過去式)(詞性)，例如 hurry (hurried)(v.)" : "片語 (詞性)(過去式)，例如 put on a play (v.)(put)"}, q:"Write it in English：" + w[1] + (w[2] === "idiom" ? "" : "\n（後面加括號寫詞性" + (w[3] ? "和過去式" : "") + "）"), acc: [full], ans: full, exp: "完整寫法：" + full + "（" + w[1] + "）", say: B.spellSay ? noPar(w[0]) : "", pic: w[0]}, w[4]);   // 2026-12-09 家長：Yuna 拼寫題要有發音
       });
       (d.syn || []).forEach(function(y){ var w = W.filter(function(x){ return x[0] === y[0]; })[0]; LQ(M("voc", "Which one means the same as “" + y[1] + "”?", [y[0]].concat(others(w || [y[0], "", ""], 0)), 0, y[1] + "＝" + y[0]), w ? w[4] : 0); });
       (d.gram || []).forEach(function(a){
@@ -2311,6 +2315,8 @@
     renderDots();
     $("qText").innerHTML = (q.pas ? '<div style="font-size:19px;line-height:1.6;background:#fffbe8;border:2px solid #f1d57a;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:400">📖 ' + esc(q.pas) + "</div>" : "") + (q.type === "tf" ? "（是非）" : "") + (q.enW || q.spellPOS ? fmt(q.q).replace(/\n/g, '<br><span style="font-size:.75em;font-weight:400;color:#7a6650">').replace(/$/, q.spellPOS && /\n/.test(q.q) ? "</span>" : "") : fmt(q.q));
     $("qFig").innerHTML = figSVG(q.fig);
+    // 2026-12-16 家長：補習班英文考寫要有單字的圖（課本剪的圖優先，沒有用表情符號；word-emoji.js）
+    if (q.pic && window.WordPic){ var wp = document.createElement("div"); wp.className = "wpBox"; $("qFig").appendChild(wp); WordPic.fill(wp, q.pic, cur.kid || ""); }
     $("qExp").innerHTML = ""; $("nextBtn").classList.add("hide");
     setupHint(q);
     var box = $("qOpts"); box.innerHTML = ""; box.className = q.type === "tf" ? "tf" : "";
