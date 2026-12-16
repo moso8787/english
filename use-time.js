@@ -104,7 +104,8 @@
   // ── 📌 家長指定今天先做的單元（2026-12-02）──
   // 設定存在 subRules.assign = {名字小寫: {d: "yyyy-MM-dd", unit: "c6a-3", title: "國語 參、問題解決"}}（學科測驗家長區設定，會同步）
   // 做完＝那個單元今天有完整考完一次（subMap 的 hist 有今天的紀錄，或這台 subRuns 今天 ≥ 1）。
-  // 2026-12-12 起不鎖了（pending 永遠 false）：只在地圖、學科測驗顯示提醒，第一次考的成績決定 🎡 轉盤。
+  // 2026-12-12 起預設不鎖：只在地圖、學科測驗顯示提醒，第一次考的成績決定 🎡 轉盤。
+  // 2026-12-17 起家長可以勾「🔒 強迫先做」（subRules.assign[名字].force = true）：沒做完前 pending = true，鎖英文 App、學科測驗別的單元。
   function assign(name){
     var nm = String(name || kidName() || "").toLowerCase(); if (!nm) return null;
     var a = ((get("subRules", {}) || {}).assign || {})[nm]; if (!a || a.d !== dk() || !a.unit) return null;
@@ -112,7 +113,7 @@
     var done = !!(rec && (rec.hist || []).some(function(h){ return h && h.d === dk(); }));
     var runs = (get("subRuns", {}) || {})[nm + "|" + a.unit]; if (runs && runs.d === dk() && +runs.n > 0) done = true;
     var off = (get("assignUnlock", {}) || {})[nm] === dk();
-    return {name: nm, unit: a.unit, title: a.title || a.unit, done: done, off: off, parent: parentOn(), pending: false};   // 2026-12-12 家長：拿掉鎖，指定單元只用來決定 🎡 轉盤，不再擋英文 App 和別的科目（原本 !done && !off && !parentOn()）
+    return {name: nm, unit: a.unit, title: a.title || a.unit, done: done, off: off, force: !!a.force, parent: parentOn(), pending: !!a.force && !done && !off && !parentOn()};   // 2026-12-17 家長：每次指定可以選「🔒 強迫先做」（a.force）；強迫的沒做完就擋英文 App 和別的單元，不強迫的照 12/12 只決定 🎡 轉盤
   }
   function assignOff(name){ var u = get("assignUnlock", {}) || {}; u[String(name).toLowerCase()] = dk(); put("assignUnlock", u); }
   var SUBPAGE = /(subjects|math-map|stats|points)\.html/i.test(location.pathname);

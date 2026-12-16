@@ -196,7 +196,7 @@
   <div id="parent" class="hide">
     <div class="card" style="background:#fff8db;border:3px solid #ffd43b">
       <h2>📌 今天（<span id="qpAsgDay"></span>）指定先做的單元</h2>
-      <div class="muted">指定後，小朋友今天要先把那個單元整個測驗做完一次，才能考其他單元、玩 60 秒口算、用英文 App。只限今天，明天自動取消。選好後按下面的「📌 儲存指定」才會生效。</div>
+      <div class="muted">每個小朋友可以選要不要「🔒 強迫先做」：<b>勾了</b>＝今天要先把那個單元整個測驗做完一次，才能考其他單元、用英文 App（家長密碼可以今天先解除）；<b>沒勾</b>＝只提醒，做了第一次的成績決定 🎡 轉盤。只限今天，明天自動取消。選好後按下面的「📌 儲存指定」才會生效。</div>
       <div id="qpAsg" style="margin-top:6px"></div>
       <button class="btn" id="asgSave" style="margin-top:8px">📌 儲存指定</button>
       <div class="note" id="asgNote"></div>
@@ -3707,13 +3707,19 @@
     subs.forEach(function(sn){ h += '<optgroup label="' + esc(sn) + '">' + us.filter(function(u){ return u.subjName === sn; }).map(function(u){ var s = !used && u.id === on; if (s) used = true; return opt(u, s); }).join("") + "</optgroup>"; });
     return h;
   }
+  // 🔒 強迫先做（2026-12-17）：今天存過就照今天的；沒存過照上次家長的選擇（rules.asgForce）
+  function asgForceOf(nk, a){ if (a && a.d === today() && a.unit) return !!a.force; return !!((rules.asgForce || {})[nk]); }
+  function asgKeep(){ var keep = {}, fk = {}; Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(y){ keep[y.getAttribute("data-kid")] = y.value; }); Array.prototype.forEach.call(document.querySelectorAll(".qpAsgForce"), function(y){ fk[y.getAttribute("data-kid")] = y.checked; }); return {sel: keep, force: fk}; }
+  function asgRestore(k){ Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(y){ var v = k.sel[y.getAttribute("data-kid")]; if (v != null) y.value = v; }); Array.prototype.forEach.call(document.querySelectorAll(".qpAsgForce"), function(y){ var v = k.force[y.getAttribute("data-kid")]; if (v != null) y.checked = v; }); }
   function asgRender(){
     var asg = rules.assign || {};
     $("qpAsgDay").textContent = mdOf(today());
     $("qpAsg").innerHTML = readers.filter(function(r){ return gradeOf(r); }).map(function(r){
       var g = gradeOf(r), nk = nameKey(r.name), a = asg[nk], on = a && a.d === today() ? a.unit : "", sc = schOf(r.name), at = sc._at || {};
       var h = '<div class="apBox" style="margin:6px 0;width:100%"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:19px"><b>' + esc(r.name) + '</b>📌 今天先做' +
-        '<select class="qpAsgSel" data-kid="' + esc(nk) + '" style="font-size:16px;padding:4px;border-radius:8px;max-width:100%"><option value="">（不指定）</option>' + asgOptions(r, on) + "</select></div>";
+        '<select class="qpAsgSel" data-kid="' + esc(nk) + '" style="font-size:16px;padding:4px;border-radius:8px;max-width:100%"><option value="">（不指定）</option>' + asgOptions(r, on) + "</select>" +
+        '<label style="display:flex;align-items:center;gap:4px;font-size:17px;padding:3px 10px;border-radius:10px;background:#fff0f0;border:1px solid #ffa8a8;cursor:pointer"><input type="checkbox" class="qpAsgForce" data-kid="' + esc(nk) + '" style="width:20px;height:20px"' + (asgForceOf(nk, a) ? " checked" : "") + '>🔒 強迫先做</label></div>' +
+        '<div class="muted" style="font-size:13px;margin:2px 0 0 4px">勾了：沒做完不能考別的單元、不能用英文 App。沒勾：只提醒＋🎡 轉盤。</div>';
       // 各科學校進度
       var pres = [], byPre = {};
       UNITS.forEach(function(u){ var m = SCH_RE.exec(u.id); if (!m || u.grade !== g || u.hidden || u.subject === "eng") return; if (!byPre[m[1]]){ byPre[m[1]] = []; pres.push(m[1]); } byPre[m[1]].push({n: +m[2], u: u}); });
@@ -3749,9 +3755,8 @@
       var all = store.get("th9Lesson", {}) || {}, id = x.getAttribute("data-u"), n = +x.value || 0, u = UNITS.filter(function(z){ return z.id === id; })[0];
       if (n) all[id] = {n: n, d: today()}; else delete all[id];
       store.set("th9Lesson", all);
-      var keep = {}; Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(y){ keep[y.getAttribute("data-kid")] = y.value; });
-      asgRender();
-      Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(y){ var v = keep[y.getAttribute("data-kid")]; if (v != null) y.value = v; });
+      var keep = asgKeep();
+      asgRender(); asgRestore(keep);
       $("asgNote").textContent = "🏠 已記下：" + (u ? u.title.replace(/^🏠 /, "") : id) + (n ? " 上到第 " + n + " 堂" : " 改回照上課日期自動算");
     }; });
     Array.prototype.forEach.call(document.querySelectorAll(".qpSchSel"), function(x){ x.onchange = function(){
@@ -3760,24 +3765,26 @@
       if (n){ o[pre] = n; at[pre] = today(); } else { o[pre] = 0; delete at[pre]; }   // 0＝沒設定（不能 delete，不然會變回預設）
       o._at = at; all[k] = o; store.set("subSchool", all); syncSoon(800);
       // 指定選單重畫（保留還沒儲存的選擇）
-      var keep = {}; Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(y){ keep[y.getAttribute("data-kid")] = y.value; });
+      var kp = asgKeep(), keep = kp.sel;
       var save = rules.assign; rules = Object.assign({}, rules, {assign: Object.assign({}, save)});
       Object.keys(keep).forEach(function(kk){ if (keep[kk]) rules.assign[kk] = {d: today(), unit: keep[kk]}; else delete rules.assign[kk]; });
-      asgRender(); rules = Object.assign({}, rules, {assign: save});
+      asgRender(); rules = Object.assign({}, rules, {assign: save}); asgRestore(kp);
       $("asgNote").textContent = "🏫 已記下：" + name + " " + x.parentNode.firstChild.textContent + " " + x.options[x.selectedIndex].text.replace("正在上 ", "學校正在上「") + (n ? "」" : "") + "（" + mdOf(today()) + "）";
     }; });
   }
   // 📌 指定單元自己一個儲存鈕（2026-12-03 家長：放家長區最上面）
   function asgRead(){ var asg = {}; Array.prototype.forEach.call(document.querySelectorAll(".qpAsgSel"), function(x){
       var u = UNITS.filter(function(z){ return z.id === x.value; })[0];
-      if (u) asg[x.getAttribute("data-kid")] = {d: today(), unit: u.id, title: u.subjName + "「" + u.title + "」", t: Date.now()};
+      var nk = x.getAttribute("data-kid"), fx = document.querySelector('.qpAsgForce[data-kid="' + nk + '"]'), f = !!(fx && fx.checked);
+      if (u) asg[nk] = Object.assign({d: today(), unit: u.id, title: u.subjName + "「" + u.title + "」", t: Date.now()}, f ? {force: true} : {});
     }); return asg; }
+  function asgForceRead(){ var o = Object.assign({}, rules.asgForce || {}); Array.prototype.forEach.call(document.querySelectorAll(".qpAsgForce"), function(y){ o[y.getAttribute("data-kid")] = y.checked; }); return o; }
   $("asgSave").onclick = function(){
     var asg = asgRead();
-    rules = Object.assign({}, rules, {assign: asg});
+    rules = Object.assign({}, rules, {assign: asg, asgForce: asgForceRead()});
     store.set("subRules", rules); syncSoon(500);
     var ks = Object.keys(asg);
-    $("asgNote").innerHTML = esc(ks.length ? "✅ 已儲存：" + ks.map(function(k){ var r = readers.filter(function(x){ return nameKey(x.name) === k; })[0]; return (r ? r.name : k) + " 先做 " + asg[k].title; }).join("；") : "✅ 已儲存：今天沒有指定") + (MAP.parent && MAP.back ? ' <a href="' + esc(MAP.back) + '" style="font-weight:800">🗺️ 回學習大冒險</a>' : "");
+    $("asgNote").innerHTML = esc(ks.length ? "✅ 已儲存：" + ks.map(function(k){ var r = readers.filter(function(x){ return nameKey(x.name) === k; })[0]; return (r ? r.name : k) + " 先做 " + asg[k].title + (asg[k].force ? "（🔒 強迫：沒做完不能做別的）" : "（不強迫，只提醒＋轉盤）"); }).join("；") : "✅ 已儲存：今天沒有指定") + (MAP.parent && MAP.back ? ' <a href="' + esc(MAP.back) + '" style="font-weight:800">🗺️ 回學習大冒險</a>' : "");
   };
   $("qPtSave").onclick = function(){
     var q = {};
@@ -3788,7 +3795,7 @@
     rules = Object.assign({}, rules, {qPt: q, donePt: dn, donePtRed: dr, donePtNone: dz, mapQMath: Math.round(num("qpMathQ", 5, 20, 10)), dailyX: num("qpDailyX", 1, 5, 1.5), blitzPt: num("qpBlitz", 0, 5, 0.05), blitzCombo: num("qpBlitzCombo", 0, 5, 0.1), blitzCap: num("qpBlitzCap", 0, 100, 1)}); delete rules.passPt; delete rules.fullPt;
     rules.hot = {on: $("qpHotOn").checked, x: num("qpHotX", 0, 1, 0.5), min: Math.round(num("qpHotMin", 1, 50, 5)), ratio: num("qpHotRatio", 1, 10, 2), stars: num("qpHotStars", 0, 5, 4)};
     rules.tts = {rate: num("qpTtsRate", 0.5, 2, 1.2), voice: $("qpTtsVoice").value};
-    rules.assign = asgRead();
+    rules.assign = asgRead(); rules.asgForce = asgForceRead();
     rules.hand = Array.prototype.filter.call(document.querySelectorAll(".qpHand"), function(x){ return x.checked; }).map(function(x){ return x.value; });
     store.set("subRules", rules); syncSoon(500);
     $("qPtNote").textContent = (rules.hot.on ? "📉 練很多的科目 ×" + rules.hot.x + "（7 天 ≥ " + rules.hot.min + " 次、其他科 " + rules.hot.ratio + " 倍、平均 " + rules.hot.stars + " 星）；" : "📉 練很多的科目減點：關閉；") + "✍️ 手寫：" + (rules.hand.length ? rules.hand.join("、") : "沒有人") + "；" + "✅ 已儲存：" + Object.keys(q).map(function(k){ return SUBJ_ZH[k] + " " + q[k]; }).join("、") + "；做完測驗 黃心 " + dn + "／紅心 " + dr + "／沒拿到心 " + dz + " 點；數學每次 " + rules.mapQMath + " 題；今日挑戰 ×" + rules.dailyX + "；口算每題 " + rules.blitzPt + "、連擊 " + rules.blitzCombo + "、每天最多 " + rules.blitzCap + " 點";
@@ -4209,12 +4216,12 @@
     if (!a){ c.classList.add("hide"); return; }
     c.classList.remove("hide");
     c.innerHTML = a.done ? '<h2 style="margin:0">📌 今天指定的「' + esc(a.title) + '」完成了 ✅</h2>'
-      : '<h2 style="margin:0 0 6px">📌 爸爸媽媽指定今天先做：' + esc(a.title) + '</h2><div class="muted">' + (a.off ? "家長今天先解除了，可以先練別的。" : "🎡 第一次考就拿 4 星以上可以轉綠色轉盤，答對 90% 以上（黃心）轉藍色轉盤！") + '</div><button class="btn" id="asgGoBtn" style="margin-top:8px">🚀 現在去做</button>';
+      : '<h2 style="margin:0 0 6px">📌 爸爸媽媽指定今天先做：' + esc(a.title) + '</h2><div class="muted">' + (a.off ? "家長今天先解除了，可以先練別的。" : (a.force ? "🔒 爸爸媽媽說這個一定要先做：沒做完不能練別的單元、不能用英文 App。<br>" : "") + "🎡 第一次考就拿 4 星以上可以轉綠色轉盤，答對 90% 以上（黃心）轉藍色轉盤！") + '</div><button class="btn" id="asgGoBtn" style="margin-top:8px">🚀 現在去做</button>';
     var g = $("asgGoBtn"); if (g) g.onclick = function(){ asgGo(a); };
   }
   function asgGate(){
     var a = asgNow(); if (!a || !a.pending) return false;
-    if (cur.unit && cur.unit.id === a.unit){ if (cur.scope !== "all"){ cur.scope = "all"; alert("📌 指定的單元要做「整個單元」的測驗，已經幫你選好了。"); try{ renderUnit(); }catch(_){} return true; } return false; }
+    if (cur.unit && (cur.unit.id === a.unit || (cur.unit.parent && cur.unit.parent.id === a.unit))){ if (cur.scope !== "all" && !cur.unit.th9 && !cur.unit.ls && !cur.unit.parent){ cur.scope = "all"; alert("📌 指定的單元要做「整個單元」的測驗，已經幫你選好了。"); try{ renderUnit(); }catch(_){} return true; } return false; }
     var ov = document.createElement("div");
     ov.style.cssText = "position:fixed;inset:0;background:#0007;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
     ov.innerHTML = '<div style="background:#fff;border-radius:22px;max-width:520px;width:100%;padding:22px;box-shadow:0 10px 40px #0005;font-size:19px;line-height:1.6;text-align:center">' +
