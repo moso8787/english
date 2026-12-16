@@ -1285,6 +1285,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
       <div class="row" id="voStrictRow"><label for="voStrict">「<span id="voStrictWho"></span>」考唸的辨識強度</label>
         <select id="voStrict"><option value="veasy">1 😄 非常寬鬆</option><option value="easy">2 😊 寬鬆</option><option value="normal">3 🙂 標準</option><option value="hard">4 🤨 嚴格</option><option value="strict">5 🧐 非常嚴格（AI 聽發音）</option></select>
         <span class="muted" id="voStrictNote" style="font-size:12px;flex-basis:100%"></span></div>
+      <div class="row" id="voImpCard" style="margin:0;padding:10px 12px;border-radius:12px;background:#fff8e1;border:2px solid #ffd54f"><span style="flex:1;font-weight:700">🖼 課本單字圖：把「課本單字圖 word-pics.json」匯入，單字卡和考唸、考寫就有課本的圖。<br><span class="muted" id="voImpNote" style="font-weight:400;font-size:13px">按右邊的按鈕 → 輸入家長密碼 → 從「檔案」選 Google 雲端硬碟裡的那個檔案。</span></span><button class="b primary" id="voImpBtn">📥 家長：匯入課本單字圖</button></div>
       <div class="row"><span class="muted" style="flex:1">單字由家長準備，不用自己拍照新增。</span><button class="b" id="voAddOpen">👨‍👩‍👧 家長：新增單字</button></div>
       <div class="row" id="voAddRow" hidden>
         <button class="b primary" id="voPhotoBtn">📷 拍照／選照片</button><input type="file" id="voPhotos" accept="image/*" multiple hidden>
@@ -1483,7 +1484,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/16 第 94 版";
+  const APP_VER = "12/16 第 95 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -7596,7 +7597,9 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     bar.appendChild(all); box.appendChild(bar);
   }
   function bookDeepLink(){
-    const hp = location.hash.split("&"), m = hp[0].match(/^#(lesson|vocab|hw|scan|unit)(?:=(.*))?$/); if (!m) return;
+    const hp = location.hash.split("&"), m = hp[0].match(/^#(lesson|vocab|hw|scan|unit)(?:=(.*))?$/);
+    if (hp[0] === "#picimport"){ try{ history.replaceState(null, "", location.pathname + location.search); }catch(_){} setTab("vo"); try{ voShow("setup"); }catch(_){} const c = $("voImpCard"); if (c){ c.scrollIntoView({block: "center"}); c.style.boxShadow = "0 0 0 4px #ff9800"; } return; }
+    if (!m) return;
     const v = decodeURIComponent(m[2] || ""), q = {};
     hp.slice(1).forEach(kv => { const i = kv.indexOf("="); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
     if (q.uk || q.ut){ const pp = String(q.pp || "").split("-").map(Number); bookUnitF = {k: q.uk || "", tag: q.ut || "", p0: pp[0] || 0, p1: pp[1] || pp[0] || 0}; }
@@ -7938,9 +7941,11 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
   };
   // 2026-12-16：Claude 從雲端硬碟的課本照片剪好的單字圖（word-pics.json）→ 一次匯入，兩個小朋友同一個字都用
   $("voPicImp").onclick = async () => { if (!(await ptAskPin())) return; $("voPicImpF").click(); };
+  $("voImpBtn").onclick = () => $("voPicImp").onclick();
   $("voPicImpF").onchange = async () => {
     const f = $("voPicImpF").files[0]; $("voPicImpF").value = ""; if (!f) return;
-    const note = $("voPicNote");
+    const n1 = $("voPicNote"), n2 = $("voImpNote"), note = {set textContent(t){ n1.textContent = t; n2.textContent = t; }};
+    note.textContent = "匯入中…";
     try{
       const j = JSON.parse(await f.text()); if (!j || j.app !== "wordpics" || !j.pics) throw new Error("這不是課本圖檔（word-pics.json）");
       let n = 0, hit = 0;
