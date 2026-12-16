@@ -376,6 +376,7 @@
 <script src="subj-bank.js"></script>
 <script src="th9-bank.js"></script>
 <script src="word-emoji.js?v=1"></script>
+<script src="buddy-pop.js?v=1"></script>
 <script src="chi4-lessons.js"></script>
 <script src="chi6-lessons.js"></script>
 <script src="soc4-lessons.js"></script>
@@ -2232,7 +2233,7 @@
   }
   function startQuiz(qs, isAI){
     if (cur.unit && overLimit(cur.unit.id, cur.unit.title)) return;
-    cur.runDone = false;
+    cur.runDone = false; cur.buddyShown = false;
     cur.qs = qs; cur.i = 0; cur.score = 0; cur.wrong = []; cur.ai = !!isAI; cur.res = []; cur.token = Date.now(); cur.waiting = null; cur.gain = 0; cur.appeals = 0; cur.payScore = 0; cur.pend = {};
     cur.sec = 0; cur.levelSaved = false; resumeClear(); hotSnap();
     show("quiz"); tStart(); renderQ();
@@ -3269,6 +3270,8 @@
     cur.gain = cur.gain || 0;
     if (!cur.runDone){ cur.runDone = true; try{ runAddToday(cur.unit.id); }catch(_){} try{ doneLog(); }catch(_){} subCheckin(); }   // 完整考完：算一次、簽到
     renderScore(); renderReview();
+    // 2026-12-16 家長：英文 App 上傳的自訂夥伴動圖，考完也要跳出來（照這次的星星）
+    try{ if (window.BuddyPop && !cur.buddyShown){ cur.buddyShown = true; var bst = baseStars(Math.round(cur.score * 10) / 10, cur.qs.length); setTimeout(function(){ BuddyPop.stars(cur.kid, bst); }, 700); } }catch(_){}
     if (isMapLevel()) runTeacher(); else $("rTeacher").classList.add("hide");
     if (cur.unit && cur.unit.stage && !cur.ai){ th9Save(); spinCheck("th"); }
     else if (cur.unit && cur.unit.lstage && !cur.ai){ lsSave(); spinCheck("th"); }

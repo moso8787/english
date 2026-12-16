@@ -208,6 +208,7 @@ small{display:block;color:rgba(255,255,255,.8);font-weight:500;font-size:15px;ma
 <script src="use-time.js"></script>
 <script src="ai-router.js?v=4"></script>
 <script src="sub-sync.js"></script>
+<script src="buddy-pop.js?v=1"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
 <script src="chi4-lessons.js"></script>
@@ -619,6 +620,7 @@ function chestSvg(t){
 // 開箱動畫（點數在打開前就決定好、記下來了，動畫只是揭曉）
 function chestPop(tier, pz, title){
   tier = tierOk(tier);
+  try{ if (window.BuddyPop && kid) setTimeout(function(){ BuddyPop.show(kid.id, "wow", {corner: true, ms: 2600}); }, 700); }catch(_){}   // 12/16：自訂夥伴動圖
   var p = document.createElement("div"); p.className = "chestpop idle"; p.setAttribute("data-tier", tier);
   p.style.setProperty("--chbg", CHEST_TIERS[tier].bg); p.style.setProperty("--chray", CHEST_TIERS[tier].ray);
   var L = chestList(tier), sum = L.reduce(function(a, x){ return a + x.w; }, 0);
@@ -2294,6 +2296,9 @@ if (window.SubSync){ SubSync.run(); document.addEventListener("visibilitychange"
 function syncSharedKid(){ var rd = store.get("reader", null), k2 = rd && kid && rd !== kid.id && kids.filter(function(r){ return r.id === rd; })[0]; if (k2){ kid = k2; refresh(); } }
 addEventListener("storage", function(e){ if (e.key === "reader") syncSharedKid(); else if (e.key === "kidStat" || e.key === "points") try{ renderAcct(); }catch(_){} });
 addEventListener("focus", function(){ syncSharedKid(); try{ renderAcct(); }catch(_){} });
+// 12/16 家長：自訂夥伴動圖 → 打開地圖時打招呼（每次打開、換人各一次）
+var buddyHi = "";
+setInterval(function(){ try{ if (window.BuddyPop && kid && buddyHi !== kid.id){ buddyHi = kid.id; BuddyPop.show(kid.id, "hi", {corner: true, ms: 2200}); } }catch(_){} }, 1500);
 addEventListener("pageshow", function(e){ if (e.persisted){ var rd = store.get("reader", null), k2 = rd && kids.filter(function(r){ return r.id === rd; })[0]; if (k2) kid = k2; refresh(); } });
 document.addEventListener("visibilitychange", function(){ if (!document.hidden){ var rd = store.get("reader", null); if (rd && kid && rd !== kid.id){ var k2 = kids.filter(function(r){ return r.id === rd; })[0]; if (k2) kid = k2; } refresh(); acctFetch(true); } });
 
