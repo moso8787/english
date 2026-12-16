@@ -1285,7 +1285,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
       <div class="row" id="voStrictRow"><label for="voStrict">「<span id="voStrictWho"></span>」考唸的辨識強度</label>
         <select id="voStrict"><option value="veasy">1 😄 非常寬鬆</option><option value="easy">2 😊 寬鬆</option><option value="normal">3 🙂 標準</option><option value="hard">4 🤨 嚴格</option><option value="strict">5 🧐 非常嚴格（AI 聽發音）</option></select>
         <span class="muted" id="voStrictNote" style="font-size:12px;flex-basis:100%"></span></div>
-      <div class="row" id="voImpCard" style="margin:0;padding:10px 12px;border-radius:12px;background:#fff8e1;border:2px solid #ffd54f"><span style="flex:1;font-weight:700">🖼 課本單字圖：把「課本單字圖 word-pics.json」匯入，單字卡和考唸、考寫就有課本的圖。<br><span class="muted" id="voImpNote" style="font-weight:400;font-size:13px">按右邊的按鈕 → 輸入家長密碼 → 按鈕會變成「📂 點這裡選 word-pics.json」，再點一下 → 選 Google 雲端硬碟裡的那個檔案。</span></span><button class="b primary" id="voImpBtn">📥 家長：匯入課本單字圖</button></div>
+      <div class="row" id="voImpCard" style="margin:0;padding:10px 12px;border-radius:12px;background:#fff8e1;border:2px solid #ffd54f"><span style="flex:1;font-weight:700">🖼 課本單字圖：把「課本單字圖 word-pics.json」匯入，單字卡和考唸、考寫就有課本的圖。<br><span class="muted" id="voImpNote" style="font-weight:400;font-size:13px">按右邊的按鈕 → 輸入家長密碼 → 會出現「選擇檔案」，點它 → 選 Google 雲端硬碟裡的那個檔案。（第 97 版）</span></span><button class="b primary" id="voImpBtn">📥 家長：匯入課本單字圖</button></div>
       <div class="row"><span class="muted" style="flex:1">單字由家長準備，不用自己拍照新增。</span><button class="b" id="voAddOpen">👨‍👩‍👧 家長：新增單字</button></div>
       <div class="row" id="voAddRow" hidden>
         <button class="b primary" id="voPhotoBtn">📷 拍照／選照片</button><input type="file" id="voPhotos" accept="image/*" multiple hidden>
@@ -1484,7 +1484,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/16 第 96 版";
+  const APP_VER = "12/16 第 97 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -7914,11 +7914,14 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const b = $(btnId); if (!b) return;
     b.onclick = async () => {
       if (!(await ptAskPin())) return;
-      const lb = document.createElement("label"); lb.className = b.className + " primary"; lb.htmlFor = inputId; lb.id = btnId; lb.textContent = text;
-      lb.style.cssText = "cursor:pointer;animation:none;box-shadow:0 0 0 3px #ff9800"; b.replaceWith(lb);
+      // 12/16 第 97 版：直接把 iPad 內建的「選擇檔案」欄位露出來（最保險，點它一定會打開）
+      const inp = $(inputId), box = document.createElement("div");
+      box.id = btnId; box.style.cssText = "display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:10px;background:#fff;border:3px solid #ff9800;font-weight:700;font-size:14px";
+      box.appendChild(document.createTextNode(text));
+      b.replaceWith(box); inp.hidden = false; inp.style.cssText = "font-size:18px;max-width:260px"; box.appendChild(inp);
     };
   }
-  pinThenPick("voPicBtn", "voPicFiles", "📂 點這裡選課本照片");
+  pinThenPick("voPicBtn", "voPicFiles", "👇 點下面的「選擇檔案」，選課本照片");
   $("voPicFiles").onchange = async () => {
     const fs = [...$("voPicFiles").files]; $("voPicFiles").value = "";
     const st = voSet, note = $("voPicNote"), btn = $("voPicBtn"); if (!st || !fs.length) return;
@@ -7949,8 +7952,8 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
     finally{ btn.disabled = false; }
   };
   // 2026-12-16：Claude 從雲端硬碟的課本照片剪好的單字圖（word-pics.json）→ 一次匯入，兩個小朋友同一個字都用
-  pinThenPick("voPicImp", "voPicImpF", "📂 點這裡選 word-pics.json");
-  pinThenPick("voImpBtn", "voPicImpF", "📂 點這裡選 word-pics.json");
+  pinThenPick("voPicImp", "voPicImpF", "👇 點下面的「選擇檔案」，選 word-pics.json");
+  pinThenPick("voImpBtn", "voPicImpF", "👇 點下面的「選擇檔案」，選 word-pics.json");
   $("voPicImpF").onchange = async () => {
     const f = $("voPicImpF").files[0]; $("voPicImpF").value = ""; if (!f) return;
     const n1 = $("voPicNote"), n2 = $("voImpNote"), note = {set textContent(t){ n1.textContent = t; n2.textContent = t; }};
