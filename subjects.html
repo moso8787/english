@@ -1050,7 +1050,7 @@
         t.textContent = H.kind === "q" ? (qL === nL + 1 ? "📄 Lesson " + H.L + " Review" + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "") + "：單元小考" : "📄 單元小考（Lesson " + H.L + " 上完就開）") + (dates[qD - 1] ? "，補習班 " + md(dates[qD - 1]) + " 考 Quiz" : "") : "📘 Lesson " + H.L + (dates[H.L - 1] ? "（" + md(dates[H.L - 1]) + " 上課）" : "");
         sb.appendChild(t);
       }
-      var o = stg[H.h] || {}, got = (o.st || 0) >= 4, lock = H.L > L && !par, a = app[H.h] || {}, hwLock = H.kind === "q" && !hw.ok && !par && !lock && !u.th9.noHw;   // noHw：已經上過的單元（Howard U1、U2）和 Review 不用先檢查作業
+      var o = stg[H.h] || {}, got = (o.st || 0) >= 4, lock = H.L > L && !par, a = app[H.h] || {}, hwLock = false;   // 12/17 家長：取消「作業小幫手訂正到全對才能考小考」的限制
       var d = document.createElement("div");
       d.style.cssText = "display:flex;align-items:flex-start;gap:12px;border:3px solid " + (got ? (o.c === "y" ? "#f5c518" : "#ef6b73") : "var(--line)") + ";border-radius:16px;padding:10px 12px;margin:6px 0;background:" + (lock ? "#f3f3f3" : "#fff") + (lock ? ";opacity:.7" : "");
       var heart = got ? (o.c === "y" ? "💛" : "❤️") : "🤍";
