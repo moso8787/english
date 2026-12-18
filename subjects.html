@@ -851,12 +851,18 @@
       });
       var iRule = function(x){ return /i[^aeiouy\s]e$/.test(x) ? "字尾有 e（i＋子音＋e），i 唸長音 [aɪ]" : /igh/.test(x) ? "igh 唸長 i [aɪ]" : /i/.test(x) ? "i 後面是子音、沒有 e，唸短音 [ɪ]" : ""; };
       // 2026-12-09：Howard 每個單元教不同的母音（d.vowel：U1 a、U2 e、U3 i、U4 o；Review 每題自己帶 x[3]）
-      var VN = {a: ["短 a [æ]", "長 a [e]"], e: ["短 e [ɛ]", "長 e [i]"], i: ["短 i [ɪ]", "長 i [aɪ]"], o: ["短 o [ɑ]", "長 o [o]"]};
+      var VN = {a: ["短 a [æ]", "長 a [e]"], e: ["短 e [ɛ]", "長 e [i]"], i: ["短 i [ɪ]", "長 i [aɪ]"], o: ["短 o [ɑ]", "長 o [o]"],
+        // 2026-12-18：Howard Unit 5～9（oo、al／au、ou／ow、oi／oy 的 "s"／"l" 是兩種拼法）
+        u: ["短 u [ʌ]", "長 u [u]／[ju]"], oo: ["短 oo [ʊ]", "長 oo [u]"], al: ["al／all", "au／aw"], ou: ["ou", "ow"], oi: ["oi", "oy"]};
       var vRule = function(x, v, want){
         v = v || "i"; var n = VN[v] || VN.i, r = "";
+        if (v === "al") return /al/.test(x) ? "al／all 的 a 唸 [ɔ]" : /aw/.test(x) ? "aw 唸 [ɔ]" : /au/.test(x) ? "au 唸 [ɔ]，後面還有子音" : "";
+        if (v === "ou") return /ow/.test(x) ? "ow 唸 [aʊ]" : /ou/.test(x) ? "ou 唸 [aʊ]，後面還有子音" : "";
+        if (v === "oi") return /oy/.test(x) ? "oy 唸 [ɔɪ]，常在字尾或母音前面" : /oi/.test(x) ? "oi 唸 [ɔɪ]，後面還有子音" : "";
+        if (v === "oo") return want ? (/oo/.test(x) ? "oo 在這個字唸" : "u 在這個字唸") + n[want === "l" ? 1 : 0] : "";
         if (v === "i") r = iRule(x);
         else if (new RegExp(v + "[^aeiouy\\s]e$").test(x)) r = "字尾有 e（" + v + "＋子音＋e），" + v + " 唸" + n[1];
-        else { var m = x.match({a: /ai|ay/, e: /ee|ea/, o: /oa|ow/}[v]); r = m ? m[0] + " 唸" + n[1] : new RegExp(v).test(x) ? v + " 後面是子音、沒有 e，唸" + n[0] : ""; }
+        else { var m = x.match({a: /ai|ay/, e: /ee|ea/, o: /oa|ow/, u: /ui|ue|ew/}[v]); r = m ? m[0] + " 唸" + n[1] : new RegExp(v).test(x) ? v + " 後面是子音、沒有 e，唸" + n[0] : ""; }
         if (want && r && (r.indexOf("長") >= 0) !== (want === "l")) r = "";   // 規則跟這個字不合（例如 maple、frozen）就不寫規則
         return r;
       };

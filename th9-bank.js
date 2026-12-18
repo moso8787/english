@@ -431,7 +431,7 @@ function TH_SETUP(T){
     (u.plan || []).forEach(function(p){
       var nW = (u.words || []).filter(function(w){ return w[4] === p.L; }).length;
       // 這堂沒有新的 Spelling Words（Howard 的 Lesson 4）：考寫＝複習前面教過的字，沒有考唸，考寫＋跟讀兩樣平均
-      H.push({h: H.length + 1, kind: "w", L: p.L, bids: p.wb, noSay: !nW || !!p.noSay, name: (u.review ? "總複習" : "Lesson " + p.L) + " 單字心", desc: p.noSay ? "考寫 Unit 1～3 的字（每次抽 12 個），再跟讀 " + p.w + "（有考的平均 4 星，沒考的不算 0 分）" : nW ? "考寫＋考唸這堂 " + nW + " 個字，再跟讀 " + p.w + "（有考的幾樣平均 4 星，沒考的不算 0 分）" : "這堂沒有新單字：考寫複習前面教過的字，再跟讀 " + p.w + "（有考的平均 4 星，沒考的不算 0 分）"});
+      H.push({h: H.length + 1, kind: "w", L: p.L, bids: p.wb, noSay: !nW || !!p.noSay, name: (u.review ? "總複習" : "Lesson " + p.L) + " 單字心", desc: p.noSay ? "考寫 " + (u.span || "Unit 1～3") + " 的字（每次抽 12 個），再跟讀 " + p.w + "（有考的平均 4 星，沒考的不算 0 分）" : nW ? "考寫＋考唸這堂 " + nW + " 個字，再跟讀 " + p.w + "（有考的幾樣平均 4 星，沒考的不算 0 分）" : "這堂沒有新單字：考寫複習前面教過的字，再跟讀 " + p.w + "（有考的平均 4 星，沒考的不算 0 分）"});
       H.push({h: H.length + 1, kind: "r", L: p.L, bids: p.rb, name: (u.review ? "總複習" : "Lesson " + p.L) + " 跟讀心", desc: "跟讀 " + p.r + "（平均 4 星）"});
     });
     var n = (u.plan || []).length, qL = u.quizL || n + 1;   // quizL：上完第幾堂開小考（Yuna 第 5 堂 Review；Howard 第 4 堂上完，第 5 堂就考 Quiz）
@@ -820,26 +820,343 @@ window.TH5 = {
       {tag: "Now", sit: "這個恐龍模型是泥土做的。", q: "What is the dinosaur model made of?", use: "made of clay", L: 2, ans: "It's made of clay."}
     ]
   };
-  // Review 1（Test 1 複習）：Unit 1～3 全部合起來，全部算第 1 堂
-  var R1 = {
-    no: "R1", key: "r1", title: "Review 1（Test 1 複習）", pages: "p.28–29", review: true, noHw: true,
-    lessons: ["2026-12-11", "2026-12-18"],   // 12/11 Unit 3 Lesson 4 上完就開；12/18（五）Class 16 考 Test 1
-    quizL: 1, quizDay: 2,
-    plan: [{L: 1, w: "Unit 1～3 單字總複習＋p.29 短文 Typhoons", wb: ["r1-a"], r: "p.29 短文 Tunnels", rb: ["r1-b"], noSay: true}],
-    words: [], gram: [], gramLesson: {}, gramName: {}, story: [], snd: [], phon: [], write: []
+  // ── 2026-12-18 家長「Howard 先做完」：Unit 5～9、Review 2（Test 2）、Review 3（Test 3）──
+  //  日期照課程表每週二、五往後推（1/1、春節補習班放假會往後延，看聯絡簿再改）；拼字每堂 7／6／7 個，照課本 p.82–83 拼字表順序，還沒對過聯絡簿
+  //  詞性照課本單字頁的顏色；時間片語（... ago、all day long）只考片語，不考詞性
+  var U5 = {
+    no: 5, key: "u5", title: "Unit 5 Dinosaurs", pages: "p.38–45", vowel: "u",
+    lessons: ["2027-01-08", "2027-01-12", "2027-01-15", "2027-01-19", "2027-01-22"],   // Class 22～26
+    quizL: 4, quizDay: 5,
+    plan: [
+      {L: 1, w: "p.40 句型練習（with、ago、時間片語）", wb: ["u5-L1-pat"], r: "故事讀本 Digging for Fossils Ch.2 pp.18–23 重點重述", rb: ["u5-L1-story"]},
+      {L: 2, w: "p.41 對話", wb: ["u5-conv"], r: "故事讀本 pp.24–27 重點重述", rb: ["u5-L2-story"]},
+      {L: 3, w: "p.44 短文 Dinosaurs to Birds", wb: ["u5-read-1"], r: "故事讀本 pp.28–32 重點重述", rb: ["u5-L3-story"]},
+      {L: 4, w: "p.44 短文 Compsognathus＋發音句子（短 u／長 u）", wb: ["u5-read-2", "u5-L4-phon"], r: "p.45 歌曲（2 段平均）", rb: ["u5-song-1", "u5-song-2"]}
+    ],
+    words: [
+      ["Don't be a chicken!", "別當膽小鬼！", "idiom", "", 1], ["follow the trail", "沿著小路走", "v.", "followed", 1], ["forest", "森林", "n.", "", 1], ["light", "光；燈", "n.", "", 1],
+      ["sharp teeth", "尖銳的牙齒", "n.", "", 1], ["climb up the hill", "爬上山坡", "v.", "climbed", 1], ["crawl into the tunnel", "爬進隧道", "v.", "crawled", 1],
+      ["noise", "噪音；聲音", "n.", "", 2], ["rocks", "石頭", "n.", "", 2], ["understand", "了解", "v.", "understood", 2], ["an hour ago", "一小時前", "idiom", "", 2],
+      ["move", "移動", "v.", "moved", 2], ["thirty seconds ago", "三十秒前", "idiom", "", 2],
+      ["three days ago", "三天前", "idiom", "", 3], ["twenty minutes ago", "二十分鐘前", "idiom", "", 3], ["a long tail", "一條長尾巴", "n.", "", 3], ["a small mouth", "一張小嘴巴", "n.", "", 3],
+      ["big eyes", "大眼睛", "n.", "", 3], ["Hold your horses.", "別急；等一下。", "idiom", "", 3], ["short legs", "短腿", "n.", "", 3]
+    ],
+    gram: [
+      ["m", "with", "The dinosaur ___ a long tail is eating leaves.", ["with", "has", "have", "and"], 0, "名詞 ＋ with ＋（形容詞）名詞：有長尾巴的恐龍。"],
+      ["m", "with", "Which sentence means「有大眼睛的女孩在笑」?", ["The girl with big eyes is laughing.", "The girl has big eyes laughing.", "The big eyes with girl is laughing.", "The girl is big eyes laughing."], 0, "with big eyes 放在 the girl 後面，說明是哪個女孩。"],
+      ["f", "with", "Paul likes the dinosaur ______ sharp teeth.（有）", ["with"], "「有…的」用 with。"],
+      ["o", "with", "Put the words in order.", ["The", "dog", "with", "short", "legs", "ran", "away."], "The dog ＋ with short legs ＋ 動詞。"],
+      ["m", "ago", "Tim ___ a rock three days ago.", ["found", "finds", "will find", "is finding"], 0, "ago 說過去的事，動詞用過去式 found。"],
+      ["m", "ago", "When did the boy crawl into the tunnel? — He crawled into it ___.", ["an hour ago", "in an hour", "tomorrow", "ago an hour"], 0, "時間 ＋ ago：an hour ago（一小時前）。"],
+      ["t", "ago", "It is 3:00 now. \"Twenty minutes ago\" means 3:20.", false, "ago 是「以前」：3:00 的二十分鐘前是 2:40。"],
+      ["f", "ago", "Susie drew a dinosaur two days ______.（兩天前）", ["ago"], "時間放前面，ago 放後面：two days ago。"],
+      ["m", "tphr", "Who played video games ___?", ["last weekend", "next weekend", "tomorrow", "in two days"], 0, "played 是過去式，要配過去的時間 last weekend。"],
+      ["m", "tphr", "What ___ the girl with long hair do this morning?", ["did", "does", "will", "is"], 0, "問過去做了什麼：What did ＋ 主詞 ＋ 原形動詞。"],
+      ["f", "tphr", "The boy ______ up the hill yesterday.（climb）", ["climbed"], "yesterday 是過去，climb → climbed。"]
+    ],
+    gramLesson: {"with": 1, ago: 1, tphr: 1},
+    gramName: {"with": "名詞 ＋ with（有…的）", ago: "過去式 ＋ ago", tphr: "過去式的時間片語"},
+    story: [
+      ["m", "What was the dig site like?", ["hot and rocky, with no trees", "cold and snowy", "full of tall trees", "wet and muddy"], 0, "挖掘地點很熱，沒有樹，地又硬又多石頭。", 1],
+      ["m", "Who came out of the tent?", ["Mr. Allard", "a dinosaur", "Emma's dad", "a guard"], 0, "走出帳篷的是 Allard 老師，他每年暑假都在那裡工作。", 1],
+      ["t", "The first thing Emma found was a real fossil.", false, "Emma 以為找到化石，結果只是一顆石頭，Jennifer 笑了。", 1],
+      ["m", "What came out of the big rock when Emma hit it?", ["some light", "some water", "a small animal", "a fossil"], 0, "石頭裂開，有光從裡面透出來。", 2],
+      ["m", "What did the girls find behind the rock?", ["a tunnel", "a tent", "a lake", "a skeleton"], 0, "洞越敲越大，原來是一條隧道。", 2],
+      ["t", "At first, Jennifer didn't want to go into the tunnel.", true, "Jennifer 覺得看起來不安全，Emma 叫她別當膽小鬼。", 2],
+      ["m", "Where were the girls after they went through the tunnel?", ["at the top of a hill", "in the museum", "under the sea", "in their classroom"], 0, "她們站在山丘頂上，看得到森林和湖。", 3],
+      ["m", "What were the two hungry dinosaurs like?", ["They had sharp teeth and long tails.", "They were as big as a house.", "They had wings.", "They were very friendly."], 0, "那兩隻恐龍牙齒尖、尾巴長，跟狗差不多大。", 3],
+      ["m", "Why couldn't the girls get away?", ["There was a dinosaur in front and one behind.", "They fell into the lake.", "They were too tired to walk.", "They went back into the tunnel."], 0, "一隻在前面、一隻在後面，她們被困住了。", 3]
+    ],
+    snd: [["cut", "cute", 1], ["cute", "cut", 1], ["tub", "tube", 1], ["cub", "cube", 1], ["us", "use", 1], ["hug", "huge", 1], ["duck", "duke", 2], ["mutt", "mute", 2],
+          ["plum", "plume", 2], ["crud", "crude", 2], ["jut", "jute", 3], ["run", "rune", 3], ["luck", "Luke", 3], ["fuss", "fuse", 3]],
+    phon: [["cuff", "s", 1], ["skunk", "s", 1], ["crumb", "s", 1], ["cube", "l", 1], ["tune", "l", 1], ["fruit", "l", 1], ["drummer", "s", 1], ["juice", "l", 1], ["musk", "s", 1], ["screw", "l", 1],
+           ["puddle", "s", 2], ["plume", "l", 2], ["tuft", "s", 2], ["chewy", "l", 2], ["dusty", "s", 2], ["fuel", "l", 2], ["brunt", "s", 2], ["suitor", "l", 2], ["sunny", "s", 2], ["ruler", "l", 2]],
+    write: [
+      {tag: "Past", sit: "一小時前，Wally 爬進了隧道。", q: "What did Wally do an hour ago?", use: "crawled into", L: 1, ans: "He crawled into the tunnel an hour ago."},
+      {tag: "Now", sit: "有長尾巴的恐龍現在正在吃樹葉。", q: "Which dinosaur is eating leaves?", use: "with a long tail", L: 3, ans: "The dinosaur with a long tail is eating leaves."},
+      {tag: "Past", sit: "三天前，Pam 在森林裡發現一顆化石。", q: "When did Pam find a fossil?", use: "three days ago", L: 3, ans: "She found a fossil three days ago."},
+      {tag: "Future", sit: "明天 Emma 和妹妹會沿著小路走。", q: "What will Emma and her sister do tomorrow?", use: "follow the trail", L: 1, ans: "They will follow the trail tomorrow."},
+      {tag: "Past", sit: "昨天下午，有短腿的小狗爬上了山坡。", q: "What did the dog with short legs do yesterday afternoon?", use: "climbed up", L: 3, ans: "It climbed up the hill yesterday afternoon."},
+      {tag: "Past", sit: "二十分鐘前，Tim 聽到很大的聲音。", q: "What did Tim hear twenty minutes ago?", use: "noise", L: 3, ans: "He heard a loud noise twenty minutes ago."},
+      {tag: "Now", sit: "那些石頭很重，Chuck 現在正在搬動它們。", q: "What is Chuck doing now?", use: "moving", L: 2, ans: "He is moving the rocks."},
+      {tag: "Now", sit: "這隻恐龍有尖銳的牙齒。", q: "What does the dinosaur have?", use: "sharp teeth", L: 1, ans: "It has sharp teeth."}
+    ]
   };
-  [U1, U2, U3].forEach(function(u){
-    if (!u) return;
-    (u.words || []).forEach(function(w){ R1.words.push(w.slice(0, 4).concat([1])); });
-    (u.gram || []).forEach(function(g){ R1.gram.push(g); });
-    Object.keys(u.gramName || {}).forEach(function(k){ R1.gramName[k] = u.gramName[k]; R1.gramLesson[k] = 1; });
-    (u.story || []).forEach(function(s){ R1.story.push(s.slice(0, -1).concat([1])); });
-    (u.snd || []).forEach(function(x){ R1.snd.push([x[0], x[1], 1, u.vowel]); });
-    (u.phon || []).forEach(function(x){ R1.phon.push([x[0], x[1], 1, u.vowel]); });
-  });
-  // 寫句子：Unit 1、2、3 輪流排（小考 A、B 各拿 4 題，才不會都是 Unit 1）
-  for (var i = 0; i < 8; i++) [U1, U2, U3].forEach(function(u){ var w = u && (u.write || [])[i]; if (w) R1.write.push(Object.assign({}, w, {L: 1, sit: "（Unit " + u.no + "）" + w.sit})); });
-  T.units = [U1, U2].concat(U3 ? [U3] : [], [R1, U4]);
+  var U6 = {
+    no: 6, key: "u6", title: "Unit 6 Amazing Kids", pages: "p.46–53", vowel: "oo",
+    lessons: ["2027-01-26", "2027-01-29", "2027-02-02", "2027-02-05", "2027-02-09"],   // Class 27～31（2/5、2/9 快過年，多半放假）
+    quizL: 4, quizDay: 5,
+    plan: [
+      {L: 1, w: "p.48 句型練習（as…as、get、be 動詞）", wb: ["u6-L1-pat"], r: "故事讀本 Ch.3 pp.34–39 重點重述", rb: ["u6-L1-story"]},
+      {L: 2, w: "p.49 對話", wb: ["u6-conv"], r: "故事讀本 pp.40–43 重點重述", rb: ["u6-L2-story"]},
+      {L: 3, w: "p.52 短文 Ten-Year-Old Boy Finds a Very Old Tooth!", wb: ["u6-read-1"], r: "故事讀本 pp.44–48 重點重述", rb: ["u6-L3-story"]},
+      {L: 4, w: "p.52 短文 That's a Big Spider!＋發音句子（短 oo／長 oo）", wb: ["u6-read-2", "u6-L4-phon"], r: "p.53 歌曲（2 段平均）", rb: ["u6-song-1", "u6-song-2"]}
+    ],
+    words: [
+      ["famous", "有名的", "adj.", "", 1], ["poor", "貧窮的", "adj.", "", 1], ["pretend", "假裝", "v.", "pretended", 1], ["rich", "有錢的", "adj.", "", 1],
+      ["weak", "虛弱的", "adj.", "", 1], ["bright", "明亮的", "adj.", "", 1], ["confused", "困惑的", "adj.", "", 1],
+      ["dark", "黑暗的", "adj.", "", 2], ["make fun of", "取笑", "v.", "made", 2], ["take pictures", "拍照", "v.", "took", 2], ["different", "不同的", "adj.", "", 2],
+      ["light", "輕的", "adj.", "", 2], ["news", "新聞；消息", "n.", "", 2],
+      ["proud of their child", "以他們的孩子為榮", "adj.", "", 3], ["thick", "厚的；茂密的", "adj.", "", 3], ["classroom", "教室", "n.", "", 3], ["daydream", "做白日夢", "v.", "daydreamed", 3],
+      ["important", "重要的", "adj.", "", 3], ["ready", "準備好的", "adj.", "", 3], ["take a break", "休息片刻", "v.", "took", 3]
+    ],
+    gram: [
+      ["m", "asas", "The boy is as tall ___ the tree.", ["as", "than", "like", "so"], 0, "as ＋ 形容詞 ＋ as＝跟…一樣。"],
+      ["m", "asas", "The hamster was as ___ as a ball.", ["fat", "fatter", "fattest", "more fat"], 0, "as…as 中間放原來的形容詞，不加 -er。"],
+      ["f", "asas", "Becky will be as excited ______ Wally.", ["as"], "as excited as＝跟…一樣興奮。"],
+      ["t", "asas", "\"Jim is as weak as a baby\" means Jim is very strong.", false, "跟小嬰兒一樣虛弱，不是很強壯。"],
+      ["m", "get", "It's late. Alice is ___ tired.", ["getting", "get", "gets", "got"], 0, "is ＋ getting ＋ 形容詞＝變得…。"],
+      ["m", "get", "Pam ___ excited when she watched the news last night.", ["got", "gets", "getting", "will get"], 0, "last night 是過去，get → got。"],
+      ["f", "get", "The boy will ______ confused.（變得）", ["get"], "will 後面用原形動詞 get。"],
+      ["m", "bev", "Where ___ the students yesterday?", ["were", "was", "are", "is"], 0, "複數、過去：were。"],
+      ["m", "bev", "Bob ___ a famous scientist in twenty years.", ["will be", "was", "is", "were"], 0, "未來：will be。"],
+      ["m", "bev", "I ___ ready to take pictures now.", ["am", "is", "are", "was"], 0, "I 配 am。"],
+      ["o", "bev", "Put the words in order.", ["Tim", "and", "Susie", "aren't", "ready", "now."], "兩個人用 are，否定 aren't。"]
+    ],
+    gramLesson: {asas: 1, get: 1, bev: 1},
+    gramName: {asas: "as…as（跟…一樣）", get: "get ＋ 形容詞（變得）", bev: "be 動詞：過去、現在、未來"},
+    story: [
+      ["m", "Were the hungry dinosaurs real?", ["No, Emma was daydreaming.", "Yes, they lived by the lake.", "Yes, they were in the museum.", "No, they were her friends."], 0, "Emma 睜開眼睛，發現自己剛剛好像在做白日夢。", 1],
+      ["m", "What did Jennifer find?", ["a trilobite fossil", "a dinosaur skeleton", "a gold ring", "a mammoth tooth"], 0, "Jennifer 找到的是三葉蟲化石。", 1],
+      ["t", "Mr. Allard said only dinosaur fossils are important.", false, "Allard 老師說每一個化石都很重要。", 1],
+      ["m", "Why did Emma stop before she threw out the rock?", ["It felt different and lighter.", "It was too heavy.", "It was hot.", "Jennifer wanted it."], 0, "那顆「石頭」摸起來不一樣，比較輕，原來是骨頭。", 2],
+      ["m", "What did Mr. Allard tell them to do with the fossils?", ["leave them where they were", "wash them", "take them home", "put them in a bag"], 0, "他說化石要留在原來的地方，不要拿起來。", 2],
+      ["t", "Emma found more than one bone.", true, "她找到第一根，又找到第二根、第三根。", 2],
+      ["m", "Who did Mr. Allard send the pictures to?", ["other scientists", "the students", "a newspaper", "Emma's mom"], 0, "他把照片寄給其他科學家，請他們看是哪一種恐龍。", 3],
+      ["m", "Why did the students walk and roar like dinosaurs?", ["Emma was famous.", "They were angry.", "They were in a play.", "They wanted to scare the teacher."], 0, "學生們不是取笑 Emma，是因為她出名了。", 3],
+      ["m", "What was special about Emma's dinosaur?", ["It was a new kind.", "It was the biggest one.", "It could fly.", "It was made of clay."], 0, "Emma 發現的是一種新的恐龍，爸媽非常以她為榮。", 3]
+    ],
+    // 短 oo [ʊ]／長 oo [u]（課本 p.50–51）
+    snd: [["full", "fool", 1], ["fool", "full", 1], ["pull", "pool", 1], ["pool", "pull", 1], ["foot", "food", 1], ["book", "boot", 1], ["good", "goose", 2], ["cook", "cool", 2],
+          ["stood", "stool", 2], ["shook", "shoot", 2], ["rook", "root", 3], ["hook", "hoop", 3], ["took", "tooth", 3], ["hood", "hoot", 3]],
+    phon: [["hood", "s", 1], ["broom", "l", 1], ["wooden", "s", 1], ["rooster", "l", 1], ["push", "s", 1], ["boost", "l", 1], ["stood", "s", 1], ["scoop", "l", 1], ["shook", "s", 1], ["tooth", "l", 1],
+           ["bully", "s", 2], ["poodle", "l", 2], ["nook", "s", 2], ["droopy", "l", 2], ["bush", "s", 2], ["loosen", "l", 2], ["cookies", "s", 2], ["noodles", "l", 2], ["full", "s", 2], ["bloom", "l", 2]],
+    write: [
+      {tag: "Now", sit: "Howard 跟爸爸一樣高。", q: "How tall is Howard?", use: "as tall as", L: 1, ans: "He is as tall as his dad."},
+      {tag: "Past", sit: "看到新聞的時候，Pam 變得很興奮。", q: "How did Pam feel when she saw the news?", use: "got", L: 2, ans: "She got excited when she saw the news."},
+      {tag: "Future", sit: "Emma 找到新恐龍，她以後會很有名。", q: "Will Emma be famous?", use: "will be", L: 1, ans: "Yes, she will be famous."},
+      {tag: "Past", sit: "昨天在動物園，Tim 幫熊貓拍照。", q: "What did Tim do at the zoo yesterday?", use: "took pictures", L: 2, ans: "He took pictures of the pandas yesterday."},
+      {tag: "Now", sit: "Bob 累了，他現在正在休息。", q: "What is Bob doing now?", use: "taking a break", L: 3, ans: "He is taking a break."},
+      {tag: "Past", sit: "上課的時候，Wally 在做白日夢。", q: "What was Wally doing in class?", use: "daydreaming", L: 3, ans: "He was daydreaming in class."},
+      {tag: "Now", sit: "Susie 比賽得到第一名，爸媽很以她為榮。", q: "How do Susie's parents feel?", use: "proud of", L: 3, ans: "They are proud of her."},
+      {tag: "Past", sit: "萬聖節的時候，小朋友假裝自己是恐龍。", q: "What did the children do on Halloween?", use: "pretended", L: 1, ans: "They pretended to be dinosaurs."}
+    ]
+  };
+  var U7 = {
+    no: 7, key: "u7", title: "Unit 7 In the Woods", pages: "p.56–63", vowel: "al",
+    lessons: ["2027-02-16", "2027-02-19", "2027-02-23", "2027-02-26", "2027-03-02"],   // Class 33～37
+    quizL: 4, quizDay: 5,
+    plan: [
+      {L: 1, w: "p.58 句型練習（across／along…、when、should…if）", wb: ["u7-L1-pat"], r: "故事讀本 Little Cub Ch.1 pp.2–7 重點重述", rb: ["u7-L1-story"]},
+      {L: 2, w: "p.59 對話", wb: ["u7-conv"], r: "故事讀本 pp.8–11 重點重述", rb: ["u7-L2-story"]},
+      {L: 3, w: "p.62 短文 Bears", wb: ["u7-read-1"], r: "故事讀本 pp.12–16 重點重述", rb: ["u7-L3-story"]},
+      {L: 4, w: "p.62 短文 Crows＋發音句子（au／aw、al／all）", wb: ["u7-read-2", "u7-L4-phon"], r: "p.63 歌曲", rb: ["u7-song"]}
+    ],
+    words: [
+      ["around the bushes", "繞過樹叢", "prep.", "", 1], ["first", "第一", "adv.", "", 1], ["last", "最後", "adv.", "", 1], ["second", "第二", "adv.", "", 1],
+      ["third", "第三", "adv.", "", 1], ["across the grass", "穿過草地", "prep.", "", 1], ["along the stream", "沿著小溪", "prep.", "", 1],
+      ["between the rocks", "在岩石之間", "prep.", "", 2], ["hike", "健行", "v.", "hiked", 2], ["through the woods", "穿過樹林", "prep.", "", 2], ["curious", "好奇的", "adj.", "", 2],
+      ["dizzy", "頭暈的", "adj.", "", 2], ["sleepy", "想睡的", "adj.", "", 2],
+      ["tell me the rules", "告訴我規則", "v.", "told", 3], ["try to cheat", "想要作弊", "v.", "tried", 3], ["camp", "露營", "v.", "camped", 3], ["fish", "釣魚", "v.", "fished", 3],
+      ["live", "居住", "v.", "lived", 3], ["make friends", "交朋友", "v.", "made", 3], ["over the mountains", "翻過山頭", "prep.", "", 3]
+    ],
+    gram: [
+      ["m", "pmove", "The snake crawled ___ the grass. (從草地這邊到那邊)", ["across", "between", "under", "during"], 0, "across＝橫越、穿過（一個平面）。"],
+      ["m", "pmove", "They walked ___ the stream. (沿著小溪)", ["along", "over", "through", "between"], 0, "along＝沿著。"],
+      ["m", "pmove", "Who ran ___ the woods? (從樹林裡面穿過去)", ["through", "along", "over", "around"], 0, "through＝從裡面穿過。"],
+      ["f", "pmove", "The rabbit hopped ______ the two rocks.（在兩者之間）", ["between"], "between＝在兩個東西之間。"],
+      ["m", "whenp", "The bear was climbing a tree when it ___.", ["fell", "falls", "was falling", "fall"], 0, "長的動作用 was ＋ Ving，突然發生的用過去式。"],
+      ["m", "whenp", "What ___ you doing when you heard the wolf?", ["were", "are", "did", "was"], 0, "you 配 were ＋ Ving。"],
+      ["f", "whenp", "Pam was ______ when she found some beetles.（hike）", ["hiking"], "was ＋ hiking（hike 去 e 加 ing）。"],
+      ["m", "iff", "What should you do ___ you see a bear?", ["if", "but", "before", "and"], 0, "if＝如果。"],
+      ["m", "iff", "Jimmy should ___ an apple if he is hungry.", ["eat", "eats", "ate", "eating"], 0, "should ＋ 原形動詞。"],
+      ["m", "iff", "Tim will hide if he ___ a bear.", ["sees", "will see", "saw", "seeing"], 0, "if 後面用現在式：he sees。"],
+      ["o", "iff", "Put the words in order.", ["You", "should", "make", "noise", "if", "you", "see", "a", "bear."], "should ＋ 動詞 ＋ if ＋ 主詞 ＋ 動詞。"]
+    ],
+    gramLesson: {pmove: 1, whenp: 1, iff: 1},
+    gramName: {pmove: "移動的介系詞 across／along／through…", whenp: "過去進行式 ＋ when", iff: "should／will…if"},
+    story: [
+      ["m", "What special day was it for Little Cub?", ["her birthday", "New Year's Day", "her first day of school", "Halloween"], 0, "那天是小熊的生日。", 1],
+      ["m", "What did Little Cub have to take to Grandma?", ["berries", "fish", "flowers", "honey"], 0, "媽媽讓她帶莓果去給外婆。", 1],
+      ["m", "What is the last rule?", ["Get away quickly from danger.", "Make new friends.", "Eat all the berries.", "Climb a tree."], 0, "最後一條最重要：發現危險就趕快離開。", 1],
+      ["m", "Where does Grandma live?", ["in a den by the river", "in a tall tree", "at the campground", "on top of a mountain"], 0, "外婆的窩在河邊。", 2],
+      ["m", "What did Little Cub follow?", ["a butterfly", "a rabbit", "a snake", "a boy"], 0, "她跟著一隻漂亮的蝴蝶跑。", 2],
+      ["t", "Little Cub stopped at the stream because she was thirsty.", true, "她口渴了，所以停下來喝水。", 2],
+      ["m", "Who talked to Little Cub from the trees?", ["two black crows", "two owls", "a monkey", "her mother"], 0, "兩隻黑色大烏鴉坐在樹枝上跟她說話。", 3],
+      ["m", "What did the crows say the moving stick was?", ["a magic stick", "a snake", "a toy", "a branch from their nest"], 0, "烏鴉騙她說那是會動的魔法樹枝。", 3],
+      ["t", "The crows were looking at Little Cub's berries.", true, "烏鴉一直盯著她的莓果。", 3]
+    ],
+    // au／aw、al／all（課本 p.60–61）："s"＝al／all、"l"＝au／aw
+    snd: [["hall", "hole", 1], ["ball", "bowl", 1], ["saw", "so", 1], ["lawn", "loan", 1], ["call", "coal", 1], ["bald", "bold", 1], ["stall", "stole", 2], ["walk", "woke", 2],
+          ["tall", "toll", 2], ["raw", "row", 2], ["fall", "foal", 3], ["chalk", "choke", 3], ["law", "low", 3], ["jaw", "Joe", 3]],
+    phon: [["stall", "s", 1], ["yawn", "l", 1], ["fault", "l", 1], ["small", "s", 1], ["awful", "l", 1], ["salty", "s", 1], ["shawl", "l", 1], ["wall", "s", 1], ["crawl", "l", 1], ["halter", "s", 1],
+           ["faucet", "l", 2], ["falter", "s", 2], ["lawful", "l", 2], ["scald", "s", 2], ["straw", "l", 2], ["fallen", "s", 2], ["caution", "l", 2], ["tall", "s", 2], ["thaw", "l", 2], ["salt", "s", 2]],
+    write: [
+      {tag: "Past", sit: "昨天 Susie 和 Becky 沿著小溪走。", q: "Where did Susie and Becky walk yesterday?", use: "along", L: 1, ans: "They walked along the stream yesterday."},
+      {tag: "Past", sit: "Pam 正在健行，這時候她看到一條蛇。", q: "What was Pam doing when she saw a snake?", use: "was hiking", L: 2, ans: "She was hiking when she saw a snake."},
+      {tag: "Now", sit: "在山上看到熊，應該要發出很多聲音。", q: "What should you do if you see a bear?", use: "should", L: 1, ans: "I should make a lot of noise if I see a bear."},
+      {tag: "Future", sit: "下個週末，Tim 一家人會去森林露營。", q: "What will Tim's family do next weekend?", use: "camp", L: 3, ans: "They will camp in the woods next weekend."},
+      {tag: "Past", sit: "昨天，兔子從兩塊岩石中間跑過去。", q: "Where did the rabbit run?", use: "between the rocks", L: 2, ans: "It ran between the rocks."},
+      {tag: "Past", sit: "開學第一天，Kate 交了新朋友。", q: "What did Kate do on the first day of school?", use: "made", L: 3, ans: "She made new friends on the first day of school."},
+      {tag: "Now", sit: "晚上十點了，Jimmy 一直打呵欠。", q: "How does Jimmy feel?", use: "sleepy", L: 2, ans: "He feels sleepy."},
+      {tag: "Future", sit: "如果下雨，我們會待在帳篷裡。", q: "What will you do if it rains?", use: "if", L: 1, ans: "We will stay in the tent if it rains."}
+    ]
+  };
+  // Unit 8：故事讀本 pp.26–35 的照片（IMG_5161）沒有拍到 → 第 2 堂只做 pp.24–25，第 3 堂跟讀心改用課本 p.70 短文；補拍後再換回來
+  var U8 = {
+    no: 8, key: "u8", title: "Unit 8 Around the Campfire", pages: "p.64–71", vowel: "ou",
+    lessons: ["2027-03-05", "2027-03-09", "2027-03-12", "2027-03-16", "2027-03-19"],   // Class 38～42
+    quizL: 4, quizDay: 5,
+    plan: [
+      {L: 1, w: "p.66 句型練習（look／sound like、-er than、see／hear…Ving）", wb: ["u8-L1-pat"], r: "故事讀本 Little Cub Ch.2 pp.18–23 重點重述", rb: ["u8-L1-story"]},
+      {L: 2, w: "p.67 對話", wb: ["u8-conv"], r: "故事讀本 pp.24–25 重點重述", rb: ["u8-L2-story"]},
+      {L: 3, w: "p.70 短文 Crowded Forest", wb: ["u8-read-1"], r: "p.70 短文 The Paw Lake Monster", rb: ["u8-read-2"]},
+      {L: 4, w: "發音句子（ow／ou）", wb: ["u8-L4-phon"], r: "p.71 歌曲", rb: ["u8-song"]}
+    ],
+    words: [
+      ["again", "再一次", "adv.", "", 1], ["close to", "靠近", "adj.", "", 1], ["disappear", "消失", "v.", "disappeared", 1], ["far from", "離…很遠", "adj.", "", 1],
+      ["know how to climb", "知道怎麼爬", "v.", "knew", 1], ["bad", "壞的", "adj.", "", 1], ["good", "好的", "adj.", "", 1],
+      ["remember", "記得", "v.", "remembered", 2], ["round", "圓的", "adj.", "", 2], ["shiny", "閃亮的", "adj.", "", 2], ["exercise", "運動", "v.", "exercised", 2],
+      ["get away from", "從…逃脫；離開", "v.", "got", 2], ["go in and out", "走進走出", "v.", "went", 2],
+      ["leaves", "樹葉", "n.", "", 3], ["turn around", "轉身", "v.", "turned", 3], ["get caught by", "被…抓住", "v.", "got", 3], ["ground", "地面", "n.", "", 3],
+      ["the same", "相同的", "adj.", "", 3], ["voice", "聲音", "n.", "", 3], ["be about to jump", "即將要跳", "v.", "was", 3]
+    ],
+    gram: [
+      ["m", "sense", "The recorder ___ scary.", ["sounds", "sound", "sounds like", "is sound"], 0, "sound ＋ 形容詞；主詞是 it，要加 s。"],
+      ["m", "sense", "The turtle looks ___ a dinosaur.", ["like", "as", "than", "at"], 0, "look like ＋ 名詞＝看起來像…。"],
+      ["f", "sense", "The water tasted ______ chicken.（像）", ["like"], "taste like ＋ 名詞。"],
+      ["t", "sense", "\"The ground smelled terrible\" is correct.", true, "smell ＋ 形容詞 terrible，不用 like。"],
+      ["m", "comp", "The pink butterfly is ___ than the yellow one.", ["bigger", "big", "biggest", "more big"], 0, "比較級：big → bigger ＋ than。"],
+      ["m", "comp", "Kate's hot dog was ___ than Becky's hot dog. (bad)", ["worse", "badder", "worst", "more bad"], 0, "bad 的比較級是 worse。"],
+      ["m", "comp", "The small egg is ___ than the big egg. (colorful)", ["more colorful", "colorfuler", "most colorful", "colorful"], 0, "音節多的形容詞，前面加 more。"],
+      ["f", "comp", "My sandwich is ______ than yours.（good 的比較級）", ["better"], "good 的比較級是 better。"],
+      ["m", "seeing", "Alice sees a mouse ___ a hole.", ["digging", "digs", "dug", "to digging"], 0, "see ＋ 某人／物 ＋ Ving。"],
+      ["f", "seeing", "Tim heard Alice ______ loudly.（talk）", ["talking"], "hear ＋ 某人 ＋ Ving。"],
+      ["o", "seeing", "Put the words in order.", ["Mom", "saw", "Jimmy", "running", "in", "and", "out."], "saw ＋ 人 ＋ Ving。"]
+    ],
+    gramLesson: {sense: 1, comp: 1, seeing: 1},
+    gramName: {sense: "感官動詞 look／sound／smell／taste／feel", comp: "比較級 -er than／more…than", seeing: "see／hear ＋ 人 ＋ Ving"},
+    story: [
+      ["m", "What sound did the \"stick\" make?", ["Sss", "Moo", "Tick-tock", "Ow-ooo"], 0, "小熊仔細聽，聽到嘶嘶聲。", 1],
+      ["m", "What was the \"magic stick\"?", ["a snake", "a worm", "a tail", "a rope"], 0, "聽、看、聞之後，小熊知道那是一條蛇。", 1],
+      ["t", "Little Cub used her mother's rules.", true, "她照著媽媽的規則：仔細聽、仔細看、仔細聞。", 1],
+      ["m", "What did Little Cub follow through the tall grass?", ["a white rabbit", "a butterfly", "a frog", "a crow"], 0, "她跟著一隻跳得很快的小白兔。", 1],
+      ["m", "Where did the rabbit go?", ["into a hole in the ground", "up a tree", "across the river", "behind a tent"], 0, "小熊靠近看，地上有一個洞。", 2],
+      ["m", "Why didn't Little Cub go into the hole?", ["She was too big.", "She was scared of the dark.", "She was hungry.", "Her mother called her."], 0, "洞太小，她太大了，進不去。", 2],
+      ["t", "Little Cub met two new crows she didn't know.", false, "是同樣的那兩隻黑色大烏鴉。", 2],
+      // 第 3 堂：課本 p.70 兩篇營火故事
+      ["m", "In \"Crowded Forest\", what woke the boys up?", ["a sound outside the tent", "the rain", "a bear", "their mothers"], 0, "帳篷外面有聲音，好像有人在小聲叫 Howard 的名字。", 3],
+      ["m", "What happened when Howard turned on his flashlight?", ["The ghosts and Howard disappeared.", "The ghosts danced.", "His friends woke up.", "A monster came."], 0, "鬼不見了，Howard 也不見了！", 3],
+      ["t", "People love to go fishing in Paw Lake.", false, "大家怕湖邊的怪物，沒有人去那裡釣魚。", 3]
+    ],
+    // ow／ou [aʊ]（課本 p.68–69）："s"＝ou、"l"＝ow
+    snd: [["now", "no", 1], ["town", "tone", 1], ["loud", "load", 1], ["couch", "coach", 1], ["noun", "known", 1], ["found", "phoned", 2], ["crown", "crone", 2], ["shout", "short", 2],
+          ["gown", "gone", 2], ["pound", "pond", 3], ["bound", "bond", 3], ["mouse", "moss", 3], ["down", "Don", 3], ["house", "horse", 3]],
+    phon: [["south", "s", 1], ["crown", "l", 1], ["sprout", "s", 1], ["gown", "l", 1], ["cloud", "s", 1], ["towel", "l", 1], ["noun", "s", 1], ["powder", "l", 1], ["pout", "s", 1], ["clown", "l", 1],
+           ["bouncing", "s", 2], ["growl", "l", 2], ["trout", "s", 2], ["scowl", "l", 2], ["proud", "s", 2], ["prowl", "l", 2], ["mouthful", "s", 2], ["drowsy", "l", 2], ["rounded", "s", 2], ["crowded", "l", 2]],
+    write: [
+      {tag: "Now", sit: "那朵雲看起來像一隻兔子。", q: "What does the cloud look like?", use: "looks like", L: 1, ans: "It looks like a rabbit."},
+      {tag: "Now", sit: "紅色的葉子比綠色的葉子大。", q: "Which leaf is bigger?", use: "bigger than", L: 3, ans: "The red leaf is bigger than the green leaf."},
+      {tag: "Past", sit: "昨天晚上，Tim 聽到有人在唱歌。", q: "What did Tim hear last night?", use: "singing", L: 1, ans: "He heard someone singing last night."},
+      {tag: "Past", sit: "手電筒打開以後，鬼就消失了。", q: "What did the ghosts do?", use: "disappeared", L: 1, ans: "They disappeared."},
+      {tag: "Past", sit: "聽到聲音，Kate 就轉過身。", q: "What did Kate do when she heard a voice?", use: "turned around", L: 3, ans: "She turned around when she heard a voice."},
+      {tag: "Future", sit: "明天早上，爸爸會在公園運動。", q: "What will Dad do tomorrow morning?", use: "exercise", L: 2, ans: "He will exercise in the park tomorrow morning."},
+      {tag: "Now", sit: "湖離我們的帳篷很遠。", q: "Is the lake close to our tent? (No)", use: "far from", L: 1, ans: "No, it is far from our tent."},
+      {tag: "Past", sit: "湯嚐起來很可怕。", q: "How did the soup taste?", use: "tasted", L: 1, ans: "It tasted terrible."}
+    ]
+  };
+  var U9 = {
+    no: 9, key: "u9", title: "Unit 9 Getting There", pages: "p.72–79", vowel: "oi",
+    lessons: ["2027-03-23", "2027-03-26", "2027-03-30", "2027-04-02", "2027-04-06"],   // Class 43～47（4/2～4/6 清明連假，可能放假）
+    quizL: 4, quizDay: 5,
+    plan: [
+      {L: 1, w: "p.74 句型練習（as…as he could、最高級、副詞）", wb: ["u9-L1-pat"], r: "故事讀本 Little Cub Ch.3 pp.36–39 重點重述", rb: ["u9-L1-story"]},
+      {L: 2, w: "p.75 對話", wb: ["u9-conv"], r: "故事讀本 pp.40–43 重點重述", rb: ["u9-L2-story"]},
+      {L: 3, w: "p.78 短文 Paul's Postcard", wb: ["u9-read-1"], r: "故事讀本 pp.44–48 重點重述", rb: ["u9-L3-story"]},
+      {L: 4, w: "p.78 短文 Alice's Postcard＋發音句子（oy／oi）", wb: ["u9-read-2", "u9-L4-phon"], r: "p.79 歌曲（3 段平均）", rb: ["u9-song-1", "u9-song-2", "u9-song-3"]}
+    ],
+    words: [
+      ["above", "在…上面", "prep.", "", 1], ["below", "在…下面", "prep.", "", 1], ["Don't worry.", "別擔心。", "idiom", "", 1], ["drop", "掉落", "v.", "dropped", 1],
+      ["show", "給…看；表現", "v.", "showed", 1], ["crazy", "瘋狂的", "adj.", "", 1], ["helpful", "有幫助的", "adj.", "", 1],
+      ["polite", "有禮貌的", "adj.", "", 2], ["rude", "無禮的", "adj.", "", 2], ["strange", "奇怪的", "adj.", "", 2], ["bounce", "彈起", "v.", "bounced", 2],
+      ["burn", "燃燒", "v.", "burned", 2], ["cross the river", "渡河", "v.", "crossed", 2],
+      ["grow", "生長", "v.", "grew", 3], ["wave", "揮動；揮手", "v.", "waved", 3], ["all day long", "一整天", "idiom", "", 3], ["bother", "打擾", "v.", "bothered", 3],
+      ["shake your head", "搖頭", "v.", "shook", 3], ["shortcut", "捷徑", "n.", "", 3], ["snow", "雪", "n.", "", 3]
+    ],
+    gram: [
+      ["m", "asadv", "The goat jumped as high as it ___.", ["could", "can't", "is", "high"], 0, "過去式：as ＋ 副詞 ＋ as ＋ 主詞 ＋ could＝盡全力。"],
+      ["m", "asadv", "They burned the leaves as ___ as they could.", ["carefully", "careful", "more careful", "most careful"], 0, "修飾動詞用副詞 carefully。"],
+      ["f", "asadv", "She ran as fast ______ she could.", ["as"], "as fast as she could＝盡量跑快。"],
+      ["m", "sup", "The blue turtle is ___ of the four.", ["the biggest", "bigger", "the most big", "big"], 0, "最高級：the ＋ 形容詞 est。"],
+      ["m", "sup", "The man with the purple shirt is ___ vendor here. (polite)", ["the most polite", "the politer", "more polite", "polite"], 0, "音節多的：the most ＋ 形容詞。"],
+      ["f", "sup", "The gray eagle was the ______ of all.（fast）", ["fastest"], "fast → fastest。"],
+      ["t", "sup", "\"The pig is the most hungry\" — we usually say \"the hungriest\".", true, "hungry 去 y 加 iest：the hungriest。"],
+      ["m", "advb", "The fox crossed the road ___.", ["quickly", "quick", "quicker", "the quickest"], 0, "修飾動詞 crossed 用副詞 quickly。"],
+      ["m", "advb", "Kate was laughing ___. (happy)", ["happily", "happy", "happyly", "happier"], 0, "happy 去 y 加 ily：happily。"],
+      ["f", "advb", "The driver isn't eating ______.（slow）", ["slowly"], "slow ＋ ly＝slowly。"],
+      ["o", "advb", "Put the words in order.", ["The", "boy", "is", "reading", "carefully."], "動詞後面放副詞。"]
+    ],
+    gramLesson: {asadv: 1, sup: 1, advb: 1},
+    gramName: {asadv: "as…as ＋ 主詞 ＋ could（盡全力）", sup: "最高級 the -est／the most", advb: "副詞 -ly"},
+    story: [
+      ["m", "Where did Little Cub feel like a big bear?", ["on top of a grassy hill", "in a small hole", "at the campground", "in Grandma's den"], 0, "她站在長滿草的山丘上，看得好遠。", 1],
+      ["m", "What did the crows say they knew?", ["a shortcut to the river", "a new song", "Grandma's birthday", "how to swim"], 0, "烏鴉說牠們知道一條到河邊的捷徑。", 1],
+      ["m", "Why did the crows take her to the campground?", ["so she would drop the berries", "so she could play", "so she could find her mother", "so she could sleep"], 0, "牠們想讓她嚇到、丟下莓果逃跑。", 1],
+      ["m", "What did Little Cub smell at the campground?", ["something burning", "flowers", "fish", "her grandmother"], 0, "她聞到有東西在燃燒。", 2],
+      ["m", "What bounced by Little Cub?", ["a small white ball", "a snowball", "a berry", "a rabbit"], 0, "一顆小白球彈過來，烏鴉騙她說是雪。", 2],
+      ["t", "Little Cub believed it was snow.", false, "她搖搖頭說：夏天不會下雪。", 2],
+      ["m", "Who was following Little Cub the whole time?", ["Mother Bear", "Grandma", "a hunter", "the snake"], 0, "熊媽媽一整天都跟在後面，小熊聞得到她的味道。", 3],
+      ["m", "What is rule five?", ["Make yourself look big and growl.", "Run home.", "Climb a tree.", "Share your berries."], 0, "第五條：站高、揮手讓自己看起來很大，再大吼。", 3],
+      ["t", "In the end, Little Cub went to Grandma's by herself.", true, "最後小熊自己把莓果送到外婆家。", 3]
+    ],
+    // oy／oi [ɔɪ]（課本 p.76–77）："s"＝oi、"l"＝oy
+    snd: [["coin", "cone", 1], ["toy", "toe", 1], ["joy", "jaw", 1], ["oil", "all", 1], ["noise", "nose", 1], ["boil", "ball", 2], ["soy", "so", 2], ["point", "paint", 2],
+          ["foil", "fall", 2], ["toil", "tall", 3], ["oink", "ink", 3], ["hoist", "host", 3], ["boy", "bow", 3], ["soil", "soul", 3]],
+    phon: [["coin", "s", 1], ["soy", "l", 1], ["spoil", "s", 1], ["joy", "l", 1], ["point", "s", 1], ["royal", "l", 1], ["oink", "s", 1], ["toy", "l", 1], ["boil", "s", 1], ["ploy", "l", 1],
+           ["poison", "s", 2], ["loyal", "l", 2], ["moist", "s", 2], ["cowboy", "l", 2], ["noisy", "s", 2], ["voyage", "l", 2], ["hoist", "s", 2], ["joyful", "l", 2], ["void", "s", 2], ["coy", "l", 2]],
+    write: [
+      {tag: "Past", sit: "公車要開了，Paul 盡全力快跑。", q: "How fast did Paul run?", use: "as fast as", L: 1, ans: "He ran as fast as he could."},
+      {tag: "Now", sit: "玉山是台灣最高的山。", q: "Which mountain is the highest in Taiwan?", use: "the highest", L: 1, ans: "Yushan is the highest mountain in Taiwan."},
+      {tag: "Past", sit: "昨天農夫們小心地渡河。", q: "How did the farmers cross the river?", use: "carefully", L: 2, ans: "They crossed the river carefully."},
+      {tag: "Past", sit: "校車離開的時候，Becky 對朋友揮手。", q: "What did Becky do when the bus left?", use: "waved", L: 3, ans: "She waved to her friends."},
+      {tag: "Future", sit: "明天爸爸會給我們看一條捷徑。", q: "What will Dad show us tomorrow?", use: "shortcut", L: 3, ans: "He will show us a shortcut tomorrow."},
+      {tag: "Past", sit: "昨天下雨，Jimmy 一整天都在看電視。", q: "What did Jimmy do yesterday?", use: "all day long", L: 3, ans: "He watched TV all day long yesterday."},
+      {tag: "Now", sit: "弟弟在睡覺，Alice 現在正在打擾他。", q: "What is Alice doing to her brother?", use: "bothering", L: 3, ans: "She is bothering him."},
+      {tag: "Past", sit: "Wally 不小心讓杯子掉到地上。", q: "What did Wally drop?", use: "dropped", L: 1, ans: "He dropped a cup."}
+    ]
+  };
+  // Review：把三個單元的題目全部合起來，全部算第 1 堂（Review 1＝Unit 1～3、Review 2＝4～6、Review 3＝7～9）
+  function mkReview(o, us){
+    var R = Object.assign({review: true, noHw: true, quizL: 1, quizDay: 2, words: [], gram: [], gramLesson: {}, gramName: {}, story: [], snd: [], phon: [], write: []}, o);
+    us = us.filter(Boolean);
+    us.forEach(function(u){
+      (u.words || []).forEach(function(w){ R.words.push(w.slice(0, 4).concat([1])); });
+      (u.gram || []).forEach(function(g){ R.gram.push(g); });
+      Object.keys(u.gramName || {}).forEach(function(k){ R.gramName[k] = u.gramName[k]; R.gramLesson[k] = 1; });
+      (u.story || []).forEach(function(s){ R.story.push(s.slice(0, -1).concat([1])); });
+      (u.snd || []).forEach(function(x){ R.snd.push([x[0], x[1], 1, u.vowel]); });
+      (u.phon || []).forEach(function(x){ R.phon.push([x[0], x[1], 1, u.vowel]); });
+    });
+    // 寫句子：三個單元輪流排（小考 A、B 各拿 4 題，才不會都是同一個單元）
+    for (var i = 0; i < 8; i++) us.forEach(function(u){ var w = (u.write || [])[i]; if (w) R.write.push(Object.assign({}, w, {L: 1, sit: "（Unit " + u.no + "）" + w.sit})); });
+    return R;
+  }
+  var R1 = mkReview({
+    no: "R1", key: "r1", title: "Review 1（Test 1 複習）", pages: "p.28–29", span: "Unit 1～3",
+    lessons: ["2026-12-11", "2026-12-18"],   // 12/11 Unit 3 Lesson 4 上完就開；12/18（五）Class 16 考 Test 1
+    plan: [{L: 1, w: "Unit 1～3 單字總複習＋p.29 短文 Typhoons", wb: ["r1-a"], r: "p.29 短文 Tunnels", rb: ["r1-b"], noSay: true}]
+  }, [U1, U2, U3]);
+  var R2 = mkReview({
+    no: "R2", key: "r2", title: "Review 2（Test 2 複習）", pages: "p.54–55", span: "Unit 4～6",
+    lessons: ["2027-02-05", "2027-02-12"],   // Unit 6 Lesson 4 上完就開；Class 32 考 Test 2（春節多半往後延）
+    plan: [{L: 1, w: "Unit 4～6 單字總複習＋p.55 短文 The Dinosaur's World", wb: ["r2-a"], r: "p.55 短文 Triceratops", rb: ["r2-b"], noSay: true}]
+  }, [U4, U5, U6]);
+  var R3 = mkReview({
+    no: "R3", key: "r3", title: "Review 3（Test 3 複習）", pages: "p.80–81", span: "Unit 7～9",
+    lessons: ["2027-04-02", "2027-04-09"],   // Unit 9 Lesson 4 上完就開；Class 48 考 Test 3
+    plan: [{L: 1, w: "Unit 7～9 單字總複習＋p.81 短文 Animal Babies", wb: ["r3-a"], r: "p.81 短文 Susie's Postcard", rb: ["r3-b"], noSay: true}]
+  }, [U7, U8, U9]);
+  T.units = [U1, U2].concat(U3 ? [U3] : [], [R1, U4, U5, U6, R2, U7, U8, U9, R3]);
 })();
 TH_SETUP(window.TH5);
 
