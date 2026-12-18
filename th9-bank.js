@@ -362,6 +362,336 @@ window.TH9 = {
         {tag: "Future", sit: "下週我們要把舊衣服捐出去。", q: "What will we do next week?", use: "donate", L: 3, ans: "We will donate our old clothing next week."},
         {tag: "Now", sit: "一個陌生人在網路上問你的電子郵件地址。", q: "Should you give out your e-mail address to a stranger?", use: "shouldn't", L: 4, ans: "No, I shouldn't give out my e-mail address to a stranger."}
       ]
+    },
+    // ════════ 2026-12-18 家長：Yuna Unit 4～6、感恩節 ════════
+    //  日期照課程表每週三、五往後推（春節、清明放假會延後，看聯絡簿再改）；題目、短文、故事題都是自己出的
+    {
+      no: 4, key: "u4", title: "Unit 4 Adventures", pages: "p.30–37",
+      lessons: ["2027-02-12", "2027-02-17", "2027-02-19", "2027-02-24", "2027-02-26", "2027-03-05"],
+      plan: [
+        {L: 1, w: "p.32 文法句型（被動語態）＋p.34 對話重點", wb: ["u4-L1-w"], r: "故事讀本 Treasure Island Ch.1 pp.4–7 重點重述", rb: ["u4-L1-story"]},
+        {L: 2, w: "p.33 文法句型（used to、Ving／to V）", wb: ["u4-L2-w"], r: "故事讀本 pp.8–11 重點重述", rb: ["u4-L2-story"]},
+        {L: 3, w: "故事讀本 pp.12–13 重點重述", wb: ["u4-L3-w"], r: "故事讀本 pp.14–16 重點重述", rb: ["u4-L3-story"]},
+        {L: 4, w: "p.36 短文 Early Explorers 重點重述", wb: ["u4-L4-w"], r: "p.36 短文 Robinson Crusoe 重點重述", rb: ["u4-L4-r"]}
+      ],
+      words: [
+        ["cheap", "便宜的", "adj.", "", 1], ["a hotel guest", "一位飯店房客", "n.", "", 1], ["a tropical island", "一座熱帶島嶼", "n.", "", 1],
+        ["a wounded pirate", "一位受傷的海盜", "n.", "", 1], ["obey the rules", "遵守規則", "v.", "obeyed", 1], ["read a map", "看一張地圖", "v.", "read", 1],
+        ["a missing sailor", "一位失蹤的船員", "n.", "", 2], ["an old village", "一個古老村落", "n.", "", 2], ["fight in a war", "在戰爭中打鬥", "v.", "fought", 2],
+        ["my favorite trip", "我最喜愛的旅行", "n.", "", 2], ["sail around the world", "航行世界各地", "v.", "sailed", 2], ["the ship's crew", "全體船員", "n.", "", 2],
+        ["a familiar face", "一張熟悉的臉", "n.", "", 3], ["a modern city", "一座現代城市", "n.", "", 3], ["expensive", "昂貴的", "adj.", "", 3],
+        ["explore the jungle", "探索叢林", "v.", "explored", 3], ["pay for the ticket", "付票錢", "v.", "paid", 3], ["search for treasure", "尋找寶藏", "v.", "searched", 3],
+        ["break the rules", "打破規則", "v.", "broke", 4], ["discover an ancient temple", "發現一座古廟", "v.", "discovered", 4], ["get to know (someone)", "逐漸認識（某人）", "v.", "got", 4],
+        ["go on an adventure", "進行一場探險", "v.", "went", 4], ["Keep your lips sealed.", "保守秘密。", "idiom", "", 4], ["receive a letter", "收到一封信", "v.", "received", 4]
+      ],
+      syn: [
+        ["search for treasure", "look for treasure"], ["discover an ancient temple", "find a very old temple"], ["obey the rules", "follow the rules"], ["a missing sailor", "a lost sailor"],
+        ["a wounded pirate", "a hurt pirate"], ["my favorite trip", "the vacation I like best"], ["Keep your lips sealed.", "Don't tell anyone the secret."], ["receive a letter", "get a letter"]
+      ],
+      gram: [
+        // 1. 被動語態 Be V.＋P.P.（p.32）
+        ["m", "pass", "The soldier ___ by the doctor yesterday.", ["was carried", "carried", "is carrying", "will carry"], 0, "被動語態：was ＋ P.P.，士兵「被」醫生抬。"],
+        ["m", "pass", "The map ___ by the hotel guest tomorrow.", ["will be read", "was read", "will read", "is reading"], 0, "未來的被動：will be ＋ P.P.。"],
+        ["m", "pass", "Look! The girl's hair ___ now.", ["is being brushed", "is brushing", "was brushed", "brushes"], 0, "現在進行的被動：is being ＋ P.P.。"],
+        ["m", "pass", "The jungle was explored ___ three scientists.", ["by", "with", "from", "for"], 0, "by ＋ 做這件事的人。"],
+        ["f", "pass", "The rules ______ not obeyed by the pirates last night.（Be 動詞）", ["were"], "rules 是複數、過去：were not obeyed。"],
+        ["o", "pass", "Put the words in order.", ["The", "temple", "was", "discovered", "by", "a", "sailor."], "東西 ＋ was ＋ P.P. ＋ by ＋ 人。"],
+        ["t", "pass", "\"The letter was receive by Jim\" is correct.", false, "要用過去分詞：was received。"],
+        // 2. used to（p.33）
+        ["m", "used", "Jimmy ___ cry a lot when he was a baby.", ["used to", "uses to", "is used to", "use"], 0, "used to ＋ 原形動詞＝以前常常，現在不會了。"],
+        ["m", "used", "The painter used to ___ a pirate.", ["be", "being", "was", "been"], 0, "used to 後面接原形動詞 be。"],
+        ["t", "used", "\"Candy used to be cheap\" means candy is cheap now.", false, "used to 說的是以前，現在不便宜了。"],
+        ["f", "used", "My dad used to ______ in this village.（live）", ["live"], "used to ＋ 原形動詞。"],
+        // 3. Ving 或 to V 都可以（p.33）
+        ["m", "ger", "Which one is NOT correct?", ["Tim likes swim.", "Tim likes swimming.", "Tim likes to swim.", "Tim started to swim."], 0, "like 後面接 Ving 或 to V，不能直接接原形動詞。"],
+        ["m", "ger", "Pam hates ___ the shopping cart.", ["to push", "push", "pushed", "pushes"], 0, "hate ＋ to V 或 Ving。"],
+        ["f", "ger", "I prefer ______ by boat.（travel）", ["to travel", "traveling", "travelling"], "prefer ＋ to V 或 Ving 都可以。"],
+        ["t", "ger", "\"It began to rain\" and \"It began raining\" mean the same thing.", true, "begin 後面接 to V 或 Ving 意思一樣。"],
+        // 4. 字的家族（p.33）
+        ["m", "fam", "Mom is ___ about the trip.", ["worried", "worry", "worrier", "worries"], 0, "Be 動詞後面用形容詞 worried。"],
+        ["m", "fam", "The old captain ___ ten years ago.", ["died", "dead", "death", "dying"], 0, "動詞過去式 died；dead 是形容詞、death 是名詞。"]
+      ],
+      gramLesson: {pass: 1, used: 2, ger: 2, fam: 2},
+      readLesson: 4,
+      gramName: {pass: "被動語態 Be V.＋P.P.", used: "used to（以前常…）", ger: "like／hate／start ＋ Ving 或 to V", fam: "字的家族 worry／die"},
+      read: [
+        {p: "Long ago, people didn't know how big the world was. Explorers sailed across the sea to find out. They didn't have phones or computers, so they looked at the stars to find their way. Columbus wanted to reach Asia, but he found land in the Americas. Trips like this often took many months.",
+         qs: [["m", "How did early explorers find their way?", ["They looked at the stars.", "They used computers.", "They asked the fish.", "They followed roads."], 0, "they looked at the stars to find their way"],
+              ["m", "Where did Columbus want to go?", ["Asia", "the Americas", "Africa", "the moon"], 0, "Columbus wanted to reach Asia."],
+              ["t", "Trips by sea were very quick at that time.", false, "Trips like this often took many months."]]},
+        {p: "Robinson Crusoe is a famous old story. In a terrible storm, Robinson's ship was broken, and he swam to an island. He lived in a cave and learned how to hunt. He stayed there for 28 years! At last, a ship came. Some bad sailors wanted to leave their captain on the island. Robinson helped the captain, and they sailed home together.",
+         qs: [["m", "Why was Robinson on the island?", ["His ship was broken in a storm.", "He was on vacation.", "He was looking for treasure.", "He was a bad sailor."], 0, "In a terrible storm, Robinson's ship was broken."],
+              ["m", "How long did he stay there?", ["28 years", "28 days", "8 years", "20 months"], 0, "He stayed there for 28 years!"],
+              ["t", "Robinson helped the bad sailors.", false, "Robinson helped the captain."]]},
+        {p: "★ BIG ADVENTURE TRIPS ★ Trip A: Ride a boat through the jungle, 5 days, $2,000. Trip B: Stay on a tropical island, 7 days, $3,000. Trip C: Fly in a hot air balloon, 2 days, $1,500. Pay for your ticket on our website and save $100! We only take credit cards.",
+         qs: [["m", "Which trip is the cheapest?", ["Trip C", "Trip A", "Trip B", "They are all the same."], 0, "Trip C 是 $1,500，最便宜。"],
+              ["m", "How much is Trip B if you buy it on the website?", ["$2,900", "$3,000", "$3,100", "$1,900"], 0, "$3,000 − $100 ＝ $2,900。"],
+              ["t", "You can pay with cash.", false, "We only take credit cards.（只收信用卡）"]]}
+      ],
+      story: [
+        ["m", "Who came to the hotel with an old sea chest?", ["Billy Bones", "Long John Silver", "Dr. Livesey", "Ben Gunn"], 0, "Billy Bones 帶著舊水手箱來住旅店，他以前是海盜。", 1],
+        ["m", "What did Billy Bones tell Jim to watch for?", ["a sailor with one leg", "a ship with a red flag", "a man with a parrot", "a doctor"], 0, "他叫 Jim 注意一個只有一條腿的水手。", 1],
+        ["m", "What did Billy give Jim before he died?", ["a map", "a sword", "a gold coin", "a gun"], 0, "他把 Flint 船長的地圖交給 Jim。", 1],
+        ["m", "Why did the pirates come to the hotel?", ["They wanted the map.", "They wanted rooms.", "They wanted to see a doctor.", "They were hungry."], 0, "海盜是來搶 Flint 船長的藏寶圖。", 2],
+        ["t", "Squire Trelawney told everyone in the village about the treasure map.", false, "他叫大家保守祕密（keep your lips sealed）。", 2],
+        ["m", "Who was Long John Silver hired to be?", ["the ship's cook", "the captain", "the doctor", "a guard"], 0, "鄉紳信上說他找到了船上的廚師 Long John Silver。", 2],
+        ["m", "Who ran out of the pub when Jim saw him?", ["Black Dog", "Billy Bones", "Captain Smollett", "Squire Trelawney"], 0, "Jim 認出那張熟悉的臉是黑狗。", 3],
+        ["m", "Why was Captain Smollett worried?", ["The crew knew too much about the trip.", "The ship was too small.", "The weather was bad.", "There was no food."], 0, "船員全都知道要去尋寶，船長覺得不對勁。", 3],
+        ["m", "Where was Jim when he heard Silver talking?", ["in an apple barrel", "in the kitchen", "under the bed", "up on a sail"], 0, "Jim 爬進蘋果桶拿蘋果，剛好聽到 Silver 說話。", 3]
+      ],
+      snd: [["obeyed", "obeys", 1], ["guest", "guess", 1], ["wounded", "wound", 1], ["cheap", "chip", 1],
+            ["sailed", "sails", 2], ["fought", "fight", 2], ["crew", "crow", 2], ["village", "villages", 2],
+            ["explored", "explores", 3], ["paid", "pays", 3], ["searched", "searches", 3], ["modern", "model", 3],
+            ["broke", "break", 4], ["received", "receives", 4], ["discovered", "discovers", 4], ["sealed", "sealing", 4]],
+      write: [
+        {tag: "Past", sit: "受傷的海盜被醫生抬走了。（被動語態）", q: "What happened to the wounded pirate?", use: "was carried", L: 1, ans: "The wounded pirate was carried by the doctor."},
+        {tag: "Now", sit: "爺爺以前常常航行世界各地，現在不會了。", q: "What did Grandpa use to do?", use: "used to", L: 2, ans: "He used to sail around the world."},
+        {tag: "Future", sit: "明年夏天，Tim 一家人要去探險。", q: "What will Tim's family do next summer?", use: "go on an adventure", L: 4, ans: "They will go on an adventure next summer."},
+        {tag: "Past", sit: "昨天 Jim 收到一封朋友的信。", q: "What did Jim receive yesterday?", use: "received a letter", L: 4, ans: "He received a letter from his friend yesterday."},
+        {tag: "Now", sit: "兩位科學家現在正在探索叢林。", q: "What are the scientists doing now?", use: "exploring the jungle", L: 3, ans: "They are exploring the jungle."},
+        {tag: "Past", sit: "在公園裡，Chuck 騎腳踏車，違反了規則。", q: "What did Chuck do in the park?", use: "broke the rules", L: 4, ans: "He broke the rules in the park."},
+        {tag: "Future", sit: "明天媽媽會付票錢。", q: "Who will pay for the ticket tomorrow?", use: "pay for", L: 3, ans: "Mom will pay for the ticket tomorrow."},
+        {tag: "Past", sit: "水手們發現了一座古廟。（被動語態）", q: "Who discovered the ancient temple?", use: "was discovered by", L: 4, ans: "The ancient temple was discovered by the sailors."}
+      ]
+    },
+    // ════════ Unit 5 Pirates! ════════
+    {
+      no: 5, key: "u5", title: "Unit 5 Pirates!", pages: "p.38–45",
+      lessons: ["2027-03-10", "2027-03-12", "2027-03-17", "2027-03-19", "2027-03-24", "2027-03-31"],
+      plan: [
+        {L: 1, w: "p.40 文法句型（現在完成式）＋p.42 對話重點", wb: ["u5-L1-w"], r: "故事讀本 Treasure Island Ch.2 pp.20–25 重點重述", rb: ["u5-L1-story"]},
+        {L: 2, w: "p.41 文法句型（none of／most of、get・have＋P.P.、take）", wb: ["u5-L2-w"], r: "故事讀本 pp.26–29 重點重述", rb: ["u5-L2-story"]},
+        {L: 3, w: "故事讀本 pp.30–31 重點重述", wb: ["u5-L3-w"], r: "故事讀本 p.32 重點重述", rb: ["u5-L3-story"]},
+        {L: 4, w: "p.44 短文 Treasure Island 重點重述", wb: ["u5-L4-w"], r: "p.44 短文 Blackbeard 重點重述", rb: ["u5-L4-r"]}
+      ],
+      words: [
+        ["draw a sword", "拔劍", "v.", "drew", 1], ["fire a gun", "開槍", "v.", "fired", 1], ["greedy", "貪婪的", "adj.", "", 1],
+        ["impatient", "無耐心的", "adj.", "", 1], ["patient", "有耐心的", "adj.", "", 1], ["refuse to join", "拒絕參加", "v.", "refused", 1],
+        ["appear in the sky", "出現在天空", "v.", "appeared", 2], ["rotten", "腐爛的；惡劣的", "adj.", "", 2], ["ruin the captain's diary", "毀壞船長的日記", "v.", "ruined", 2],
+        ["sneak out", "偷溜出去", "v.", "sneaked", 2], ["spill most of the beer", "濺出大部分的啤酒", "v.", "spilled", 2], ["trade places", "交換地方", "v.", "traded", 2],
+        ["bury the treasure", "埋寶藏", "v.", "buried", 3], ["eat the rest of the food", "吃剩餘的食物", "v.", "ate", 3], ["give up", "放棄", "v.", "gave", 3],
+        ["put up a flag", "升旗", "v.", "put", 3], ["reach the shore", "抵達岸邊", "v.", "reached", 3], ["take down a flag", "降旗", "v.", "took", 3],
+        ["share none of the money", "不分享金錢", "v.", "shared", 4], ["shoot at the enemy", "向敵人射擊", "v.", "shot", 4], ["steal all of the gold coins", "偷取所有的金幣", "v.", "stole", 4],
+        ["take over the fort", "接管堡壘", "v.", "took", 4], ["throw a knife (knives)", "擲刀", "v.", "threw", 4], ["tie a knot", "打結", "v.", "tied", 4]
+      ],
+      syn: [
+        ["refuse to join", "say you will not join"], ["give up", "quit"], ["take over the fort", "capture the fort"], ["put up a flag", "raise a flag"],
+        ["trade places", "change places"], ["sneak out", "leave quietly"], ["reach the shore", "get to the shore"], ["draw a sword", "pull out a sword"]
+      ],
+      gram: [
+        // 1. 現在完成式 have／has ＋ P.P.（p.40）
+        ["m", "perf", "I ___ a dragon boat before.", ["have rowed", "am rowing", "row", "has rowed"], 0, "說經驗用現在完成式：have ＋ P.P.。"],
+        ["m", "perf", "Pam has ___ eaten dinner. She isn't hungry.", ["just", "yet", "ever", "since"], 0, "just＝剛剛。"],
+        ["m", "perf", "Chuck has been at school ___ 7:00.", ["since", "for", "ago", "from"], 0, "since ＋ 開始的時間點。"],
+        ["m", "perf", "The man has been a fruit vendor ___ twenty-one years.", ["for", "since", "ago", "in"], 0, "for ＋ 一段時間。"],
+        ["m", "perf", "Which sentence is NOT correct?", ["I have seen a pirate last year.", "I have seen a pirate before.", "I have never seen a pirate.", "I saw a pirate last year."], 0, "last year 是過去明確的時間，不能用現在完成式。"],
+        ["f", "perf", "The cat has never ______ rotten fruit before.（eat）", ["eaten"], "eat – ate – eaten。"],
+        ["o", "perf", "Put the words in order.", ["Have", "you", "finished", "your", "homework", "yet?"], "yet 放在問句最後。"],
+        // 2. none of／most of…（p.41）
+        ["m", "amt", "___ the apples are yellow. They are all red.", ["None of", "All of", "Most of", "One of"], 0, "全部都是紅的 → 沒有一顆是黃的：None of。"],
+        ["m", "amt", "The photographer spilled ___ his beer. Only a little is left.", ["most of", "none of", "one of", "several of"], 0, "只剩一點點 → 大部分都灑了：most of。"],
+        ["m", "amt", "We ate half of the pizza. Dad ate ___ it.", ["the rest of", "none of", "one of", "several of"], 0, "剩下的全部＝the rest of。"],
+        ["t", "amt", "\"One of the pirates sneaked out\" means only one pirate left.", true, "one of＝其中一個。"],
+        // 3. get／have ＋ 東西 ＋ P.P.（p.41）
+        ["m", "gh", "Chuck will get his hair ___ at 3:40.", ["cut", "cutting", "to cut", "cuts"], 0, "get ＋ 東西 ＋ P.P.＝請別人做（cut 的 P.P. 還是 cut）。"],
+        ["m", "gh", "Becky's dad is having his car ___.", ["repaired", "repairing", "repair", "repairs"], 0, "have ＋ 東西 ＋ P.P.＝請別人修車。"],
+        ["t", "gh", "\"I had my hair cut\" means I cut my own hair.", false, "是請別人幫我剪頭髮。"],
+        // 4. take 片語動詞（p.41）
+        ["m", "take", "It's hot. Please ___ your coat.", ["take off", "take over", "take down", "take care of"], 0, "take off＝脫下。"],
+        ["m", "take", "Who will ___ the baby tonight?", ["take care of", "take off", "take over", "take down"], 0, "take care of＝照顧。"],
+        ["m", "take", "The pirates want to ___ the fort.", ["take over", "take off", "take a trip", "take care"], 0, "take over＝接管、佔領。"]
+      ],
+      gramLesson: {perf: 1, amt: 2, gh: 2, take: 2},
+      readLesson: 4,
+      gramName: {perf: "現在完成式 have／has ＋ P.P.", amt: "none of／most of／the rest of", gh: "get／have ＋ 東西 ＋ P.P.", take: "take 片語動詞"},
+      read: [
+        {p: "Treasure Island is a book by Robert Louis Stevenson. At first, children read it in a magazine, a little every week. Later, it was made into a book with 34 chapters. Many ideas about pirates come from this story, like treasure maps with an X and pirates with parrots. The most famous pirate in the book is Long John Silver.",
+         qs: [["m", "Where did children first read Treasure Island?", ["in a magazine", "on the Internet", "in a newspaper", "at the museum"], 0, "At first, children read it in a magazine."],
+              ["m", "Who is Long John Silver?", ["a pirate in the book", "the writer", "a parrot", "a real king"], 0, "The most famous pirate in the book is Long John Silver."],
+              ["t", "The book has 34 chapters.", true, "It was made into a book with 34 chapters."]]},
+        {p: "Blackbeard was a real pirate from England. His real name was Edward Teach. He stole a big ship and became its captain. He had a long, black beard, and he used it to scare his enemies. He took gold and food from other ships near America. In the end, sailors from England found him, and he died in the fight.",
+         qs: [["m", "How did Blackbeard scare people?", ["with his long, black beard", "with a parrot", "with a loud song", "with a mask"], 0, "He had a long, black beard, and he used it to scare his enemies."],
+              ["m", "What was his real name?", ["Edward Teach", "Robert Stevenson", "John Silver", "Henry Dunant"], 0, "His real name was Edward Teach."],
+              ["t", "Blackbeard is only a person in a book.", false, "Blackbeard was a real pirate."]]},
+        {p: "Pete's Treasure Map: Start at Parrot Forest and walk west. When you reach the beach, turn right. Most of the treasure is under the big rock. The rest of it is at the bottom of Rotten River. All of the gold coins are in the desert, behind the dead tree. Don't share the map with greedy pirates!",
+         qs: [["m", "Where is most of the treasure?", ["under the big rock", "in the river", "in the forest", "in the desert"], 0, "Most of the treasure is under the big rock."],
+              ["m", "What is behind the dead tree?", ["all of the gold coins", "the rest of the food", "a parrot", "none of the treasure"], 0, "All of the gold coins are in the desert, behind the dead tree."],
+              ["t", "You should turn left at the beach.", false, "When you reach the beach, turn right."]]}
+      ],
+      story: [
+        ["m", "What did Jim learn about Silver?", ["He was the one-legged pirate.", "He was a doctor.", "He was Jim's father.", "He couldn't cook."], 0, "Jim 聽到 Silver 說的話，知道他就是那個單腿海盜。", 1],
+        ["m", "When did the pirates plan to take over the ship?", ["when Silver told them to", "right away", "before breakfast", "after they got home"], 0, "Silver 叫他們要有耐心，等他下令。", 1],
+        ["t", "All of the sailors on the ship were pirates.", false, "有些船員是正直的水手，所以還有希望。", 1],
+        ["m", "Who did Jim meet in the forest?", ["Ben Gunn", "Billy Bones", "Black Dog", "his mother"], 0, "Jim 遇到在島上待了三年的 Ben Gunn。", 2],
+        ["m", "What did Ben Gunn make?", ["a canoe", "a fort", "a map", "a flag"], 0, "Ben 做了一艘獨木舟，藏在白石後面。", 2],
+        ["t", "Ben Gunn was afraid of Silver.", true, "Ben 很怕 Silver，所以 Jim 覺得他是朋友。", 2],
+        ["m", "Why did Jim's friends choose the old fort?", ["It had fresh water.", "It was near the hotel.", "It had gold in it.", "It was new."], 0, "堡壘裡有淡水，所以他們選那裡。", 3],
+        ["m", "What did Silver and Captain Smollett both refuse to do?", ["give up", "eat lunch", "talk", "leave England"], 0, "兩邊都要對方投降，但兩邊都拒絕放棄。", 3],
+        ["m", "What was Jim's second crazy decision?", ["He sneaked out of the fort.", "He joined the pirates.", "He burned the map.", "He climbed a tree."], 0, "他帶了麵包和槍，偷偷溜出堡壘。", 3]
+      ],
+      snd: [["drew", "draw", 1], ["fired", "fires", 1], ["patient", "patients", 1], ["refused", "refuses", 1],
+            ["appeared", "appears", 2], ["ruined", "ruins", 2], ["spilled", "spills", 2], ["sneaked", "sneaks", 2],
+            ["buried", "buries", 3], ["reached", "reaches", 3], ["flag", "flags", 3], ["shore", "shark", 3],
+            ["stole", "steal", 4], ["threw", "throw", 4], ["tied", "ties", 4], ["shot", "shut", 4]],
+      write: [
+        {tag: "Now", sit: "Pam 剛剛吃完晚餐。（現在完成式）", q: "Is Pam hungry?", use: "has just eaten", L: 1, ans: "No, she has just eaten dinner."},
+        {tag: "Past", sit: "昨天晚上，海盜們把寶藏埋在島上。", q: "What did the pirates do last night?", use: "buried", L: 3, ans: "They buried the treasure on the island last night."},
+        {tag: "Future", sit: "明天下午三點，Chuck 會去剪頭髮。", q: "What will Chuck do at 3:00 tomorrow?", use: "get his hair cut", L: 2, ans: "He will get his hair cut at 3:00 tomorrow."},
+        {tag: "Past", sit: "Jimmy 偷溜出去，沒有跟媽媽說。", q: "What did Jimmy do?", use: "sneaked out", L: 2, ans: "He sneaked out without telling his mom."},
+        {tag: "Now", sit: "那位老先生從 2000 年開始住在這裡。", q: "How long has the old man lived here?", use: "since", L: 1, ans: "He has lived here since 2000."},
+        {tag: "Past", sit: "貪心的海盜偷了所有的金幣。", q: "What did the greedy pirate do?", use: "all of the gold coins", L: 4, ans: "He stole all of the gold coins."},
+        {tag: "Now", sit: "水手們現在正在升旗。", q: "What are the sailors doing now?", use: "putting up", L: 3, ans: "They are putting up a flag."},
+        {tag: "Past", sit: "Wally 請 Paul 一起玩，可是 Paul 拒絕參加。", q: "Did Paul play with Wally?", use: "refused to join", L: 1, ans: "No, he refused to join."}
+      ]
+    },
+    // ════════ Unit 6 The Island ════════
+    {
+      no: 6, key: "u6", title: "Unit 6 The Island", pages: "p.46–53",
+      lessons: ["2027-04-02", "2027-04-07", "2027-04-09", "2027-04-14", "2027-04-16", "2027-04-23"],
+      plan: [
+        {L: 1, w: "p.48 文法句型（without Ving、keep…from、What a…!）＋p.50 對話重點", wb: ["u6-L1-w"], r: "故事讀本 Treasure Island Ch.3 pp.36–39 重點重述", rb: ["u6-L1-story"]},
+        {L: 2, w: "p.49 文法句型（-ing／-ed、get）", wb: ["u6-L2-w"], r: "故事讀本 pp.40–43 重點重述", rb: ["u6-L2-story"]},
+        {L: 3, w: "故事讀本 pp.44–45 重點重述", wb: ["u6-L3-w"], r: "故事讀本 pp.46–48 重點重述", rb: ["u6-L3-story"]},
+        {L: 4, w: "p.52 短文 Islands 重點重述", wb: ["u6-L4-w"], r: "p.52 短文 Coral Reefs 重點重述", rb: ["u6-L4-r"]}
+      ],
+      words: [
+        ["a low hill", "一座低丘", "n.", "", 1], ["free the prisoner", "釋放囚犯", "v.", "freed", 1], ["have a meeting", "開會", "v.", "had", 1],
+        ["make a deal", "達成協議", "v.", "made", 1], ["steer a ship", "駕船", "v.", "steered", 1], ["vote for a leader", "投票選出領導者", "v.", "voted", 1],
+        ["a rough sea", "波濤洶湧的海面", "n.", "", 2], ["a wild animal", "一隻野生動物", "n.", "", 2], ["enjoy hiking along the coast", "享受沿著海岸健行", "v.", "enjoyed", 2],
+        ["nature", "自然", "n.", "", 2], ["sunset", "日落", "n.", "", 2], ["turn a rowboat over", "把划艇翻轉過來", "v.", "turned", 2],
+        ["fresh water", "淡水", "n.", "", 3], ["keep your word", "遵守你的承諾", "v.", "kept", 3], ["out of the corner of my eye", "從我的眼角餘光", "adj.", "", 3],
+        ["paddle a canoe", "划獨木舟", "v.", "paddled", 3], ["sunrise", "日出", "n.", "", 3], ["wander around", "四處漫遊", "v.", "wandered", 3],
+        ["a high waterfall", "一道高的瀑布", "n.", "", 4], ["do your best", "盡你的全力", "v.", "did", 4], ["dry land", "陸地", "n.", "", 4],
+        ["give (someone) your word", "給（某人）你的承諾", "v.", "gave", 4], ["make a list of names", "列一張名字清單", "v.", "made", 4], ["relax on the beach", "在沙灘上輕鬆一下", "v.", "relaxed", 4]
+      ],
+      syn: [
+        ["do your best", "try hard"], ["give (someone) your word", "make a promise"], ["keep your word", "keep your promise"], ["relax on the beach", "rest on the beach"],
+        ["a rough sea", "an ocean with big waves"], ["have a meeting", "get together to discuss things"], ["enjoy hiking along the coast", "like hiking by the sea"]
+      ],
+      gram: [
+        // 1. without Ving／keep…from Ving（p.48）
+        ["m", "wo", "The girl ate the apple without ___ it.", ["washing", "wash", "washed", "to wash"], 0, "without ＋ Ving＝沒有做…就…。"],
+        ["m", "wo", "Mom kept Kate ___ video games.", ["from playing", "to play", "play", "for playing"], 0, "keep ＋ 人 ＋ from ＋ Ving＝不讓人做…。"],
+        ["f", "wo", "The worker spoke to her without ______ at her.（look）", ["looking"], "without ＋ Ving。"],
+        ["o", "wo", "Put the words in order.", ["Dad", "left", "without", "saying", "goodbye."], "without ＋ Ving。"],
+        ["t", "wo", "\"Becky kept Jimmy from standing up\" means Jimmy didn't stand up.", true, "keep…from＝阻止，所以他沒站起來。"],
+        // 2. 感嘆句（p.48）
+        ["m", "wow", "___ a high waterfall!", ["What", "How", "Which", "Who"], 0, "What a ＋ 形容詞 ＋ 名詞!"],
+        ["m", "wow", "___ beautiful!", ["How", "What", "What a", "So a"], 0, "How ＋ 形容詞!（後面沒有名詞）"],
+        ["m", "wow", "___ interesting animal!", ["What an", "What a", "How", "How an"], 0, "interesting 是母音開頭，用 an。"],
+        // 3. -ing／-ed（p.48–49）
+        ["m", "ingd", "This movie is so ___. I want to sleep.", ["boring", "bored", "bore", "bores"], 0, "讓人覺得無聊的東西用 -ing：boring。"],
+        ["m", "ingd", "Pam is ___ because she can't open the bag.", ["frustrated", "frustrating", "frustrate", "frustrates"], 0, "人的感覺用 -ed：frustrated。"],
+        ["m", "ingd", "Paddling all day was ___.", ["exhausting", "exhausted", "exhaust", "exhausts"], 0, "讓人累壞的事用 -ing。"],
+        ["f", "ingd", "Tim is ______ in wild animals.（interest）", ["interested"], "人感到有興趣：interested in。"],
+        ["t", "ingd", "\"Bob is boring\" and \"Bob is bored\" mean the same thing.", false, "boring＝Bob 很無趣；bored＝Bob 覺得無聊。"],
+        // 4. get 片語動詞（p.49）
+        ["m", "getv", "We need to ___ the bus at the next stop.", ["get off", "get in", "get up", "get back"], 0, "下公車＝get off。"],
+        ["m", "getv", "Hurry! ___ the car. We're late!", ["Get in", "Get on", "Get up", "Get to"], 0, "上汽車＝get in；上公車、船、飛機用 get on。"],
+        ["m", "getv", "When will they ___ from the island?", ["get back", "get up", "get on", "get in"], 0, "get back＝回來。"]
+      ],
+      gramLesson: {wo: 1, wow: 1, ingd: 2, getv: 2},
+      readLesson: 4,
+      gramName: {wo: "without Ving／keep…from Ving", wow: "感嘆句 What a…!／How…!", ingd: "分詞 -ing／-ed", getv: "get 片語動詞"},
+      read: [
+        {p: "An island is land with water all around it. Some islands come from volcanoes under the sea. Hot lava comes out, gets cold, and becomes rock. The volcano gets bigger and bigger until it comes out of the water. Hawaii was made this way. Very small islands are called islets.",
+         qs: [["m", "What is an island?", ["land with water all around it", "a lake with trees", "a very high mountain", "a kind of boat"], 0, "An island is land with water all around it."],
+              ["m", "What happens when lava gets cold?", ["It becomes rock.", "It becomes water.", "It disappears.", "It becomes sand."], 0, "Hot lava comes out, gets cold, and becomes rock."],
+              ["t", "Islets are very big islands.", false, "Very small islands are called islets."]]},
+        {p: "A coral reef looks like colorful rocks, but it is made by tiny animals. These animals make hard shells, and many of them live together. Coral reefs grow in warm water that is not very deep. More than 25% of the animals in the sea live near them. If we don't take care of the sea, the reefs will die.",
+         qs: [["m", "What makes coral reefs?", ["tiny animals", "big fish", "people", "plants"], 0, "it is made by tiny animals"],
+              ["m", "Where do coral reefs grow?", ["in warm water that is not very deep", "in cold, deep water", "in rivers", "on dry land"], 0, "Coral reefs grow in warm water that is not very deep."],
+              ["t", "Few sea animals live near coral reefs.", false, "More than 25% of the animals in the sea live near them."]]},
+        {p: "Welcome to Sunny Island Hotel! Breakfast starts at 6:00 a.m. Canoe class is at 9:30. You must be 10 or older. Nature Walk is at 10:00. Wear good shoes and bring fresh water. Swimming class is at 10:00 in the hotel pool, for all ages. Please take your key card with you. If you lose it, tell the front desk.",
+         qs: [["m", "Jimmy is five. Which class can he take?", ["swimming class", "canoe class", "both canoe class and swimming class", "none of them"], 0, "游泳課所有年齡都可以；獨木舟要 10 歲以上。"],
+              ["m", "What should you bring on the Nature Walk?", ["fresh water", "a canoe", "a swimsuit", "breakfast"], 0, "Wear good shoes and bring fresh water."],
+              ["t", "You should tell the front desk if you lose your key card.", true, "If you lose it, tell the front desk."]]}
+      ],
+      story: [
+        ["m", "Why did Jim cut the ship free?", ["so the pirates couldn't escape", "so he could go home alone", "so Silver could use it", "because it was broken"], 0, "他割斷船錨，讓海盜沒有船可以逃走。", 1],
+        ["m", "What did Jim give the pirate on the ship?", ["some bread", "a map", "a gold coin", "his gun"], 0, "受傷的海盜要食物才肯幫忙，Jim 給他麵包。", 1],
+        ["m", "What did Jim see out of the corner of his eye?", ["The pirate had a knife.", "A shark was near the ship.", "Silver was on the beach.", "The flag was on fire."], 0, "他從眼角餘光看到海盜拿著刀。", 1],
+        ["m", "Who was in the fort when Jim came back?", ["Silver and his men", "Dr. Livesey", "nobody", "Ben Gunn"], 0, "Jim 溜進堡壘，裡面卻是 Silver 和海盜。", 2],
+        ["t", "Dr. Livesey traded the fort and the food for his friends' freedom.", true, "醫生用堡壘和食物換大家的自由。", 2],
+        ["m", "What deal did Jim and Silver make?", ["They would help each other.", "They would sell the ship.", "They would share the treasure.", "They would fight the doctor."], 0, "Silver 保護 Jim，Jim 幫 Silver 不被處罰。", 2],
+        ["m", "Why didn't Jim escape with Dr. Livesey?", ["He gave Silver his word.", "He was too tired.", "He wanted the treasure.", "He couldn't walk."], 0, "Jim 已經答應 Silver，要遵守承諾。", 3],
+        ["m", "Why was the treasure gone?", ["Ben Gunn had already found it.", "Silver had moved it.", "It was under the sea.", "It was never there."], 0, "Ben Gunn 早就找到寶藏了。", 3],
+        ["m", "What happened to Silver at the end?", ["He escaped with some gold.", "He became the captain.", "He stayed on the island.", "He went home with Jim."], 0, "快到英國的時候，他偷了一袋金幣和划艇逃走了。", 3]
+      ],
+      snd: [["freed", "frees", 1], ["voted", "votes", 1], ["steered", "steers", 1], ["hill", "heel", 1],
+            ["enjoyed", "enjoys", 2], ["turned", "turns", 2], ["rough", "row", 2], ["wild", "while", 2],
+            ["kept", "keep", 3], ["paddled", "paddles", 3], ["wandered", "wanders", 3], ["word", "world", 3],
+            ["relaxed", "relaxes", 4], ["list", "lists", 4], ["land", "lend", 4], ["gave", "give", 4]],
+      write: [
+        {tag: "Past", sit: "Kate 沒有洗蘋果就吃掉了。", q: "What did Kate do?", use: "without washing", L: 1, ans: "She ate the apple without washing it."},
+        {tag: "Past", sit: "Becky 不讓 Jimmy 在獨木舟上站起來。", q: "What did Becky do in the canoe?", use: "kept", L: 3, ans: "She kept Jimmy from standing up in the canoe."},
+        {tag: "Future", sit: "明天全班要投票選領導者。", q: "What will the class do tomorrow?", use: "vote for", L: 1, ans: "They will vote for a leader tomorrow."},
+        {tag: "Now", sit: "爸爸媽媽現在正在沙灘上放鬆。", q: "What are Mom and Dad doing now?", use: "relaxing", L: 4, ans: "They are relaxing on the beach."},
+        {tag: "Now", sit: "這本書很有趣，Tim 對它很有興趣。", q: "Does Tim like the book?", use: "interested", L: 2, ans: "Yes, he is interested in it."},
+        {tag: "Past", sit: "Jim 答應 Silver 以後，遵守了他的承諾。", q: "Did Jim keep his promise?", use: "kept his word", L: 3, ans: "Yes, he kept his word."},
+        {tag: "Future", sit: "下個週末，我們會划獨木舟去看瀑布。", q: "What will you do next weekend?", use: "paddle a canoe", L: 4, ans: "We will paddle a canoe to see the waterfall next weekend."},
+        {tag: "Past", sit: "比賽的時候，Susie 盡了全力。", q: "What did Susie do in the race?", use: "did her best", L: 4, ans: "She did her best in the race."}
+      ]
+    },
+    // ════════ Holiday Unit Thanksgiving（2 堂、12 個字，補習班沒有 Quiz → 4 顆心＋單元小考 A、B） ════════
+    {
+      no: "H", key: "hol", title: "Holiday Thanksgiving", pages: "p.56–63",
+      lessons: ["2027-05-07", "2027-05-12"], quizL: 2, quizDay: 2, noQuiz: true,
+      plan: [
+        {L: 1, w: "p.58 文法句型（look forward to、Have you tried…?）＋p.59 對話重點", wb: ["hol-L1-w"], r: "p.61 短文 The Pilgrims 重點重述", rb: ["hol-L1-r"]},
+        {L: 2, w: "p.62 清教徒女孩的日記 重點重述", wb: ["hol-L2-w"], r: "p.63 Wampanoag 男孩的故事 重點重述", rb: ["hol-L2-r"]}
+      ],
+      words: [
+        ["a long holiday", "長假", "n.", "", 1], ["autumn", "秋天", "n.", "", 1], ["make cranberry sauce", "做小紅莓醬", "v.", "made", 1],
+        ["play a board game", "玩棋盤遊戲", "v.", "played", 1], ["play football", "打橄欖球", "v.", "played", 1], ["watch a Thanksgiving Day parade", "觀賞感恩節遊行", "v.", "watched", 1],
+        ["bake a pumpkin pie", "烤南瓜派", "v.", "baked", 2], ["boil peas", "煮熟豌豆", "v.", "boiled", 2], ["corn on the cob", "玉米", "n.", "", 2],
+        ["enjoy dessert", "享用甜點", "v.", "enjoyed", 2], ["mashed potatoes and gravy", "馬鈴薯泥和肉汁", "n.", "", 2], ["turkey and stuffing", "火雞和餡料", "n.", "", 2]
+      ],
+      syn: [["autumn", "fall"], ["a long holiday", "many days with no school"]],
+      gram: [
+        ["m", "lft", "I'm looking forward to ___ my grandparents.", ["seeing", "see", "saw", "seen"], 0, "look forward to ＋ Ving（或名詞）。"],
+        ["m", "lft", "Becky's family looks forward ___ Thanksgiving every year.", ["to", "for", "at", "of"], 0, "look forward to＝期待。"],
+        ["f", "lft", "He is looking forward to ______ football.（play）", ["playing"], "to 後面接 Ving：playing。"],
+        ["o", "lft", "Put the words in order.", ["We", "are", "looking", "forward", "to", "the", "long", "holiday."], "look forward to ＋ 名詞。"],
+        ["t", "lft", "\"I look forward to eat turkey\" is correct.", false, "要說 look forward to eating。"],
+        ["m", "try", "Have you ___ Mom's cranberry sauce yet?", ["tried", "try", "trying", "tries"], 0, "Have you ＋ P.P.：tried。"],
+        ["m", "try", "Has Grandpa tried my pie yet? — Yes, he ___.", ["has", "have", "did", "is"], 0, "Has…? → Yes, he has."],
+        ["f", "try", "______ you tried the turkey yet?（現在完成式）", ["Have", "have"], "you 用 Have。"],
+        ["m", "try", "Have you tried the peas yet? — ___ Could you pass them to me?", ["No, I haven't.", "Yes, I have.", "No, I don't.", "Yes, I did."], 0, "請對方傳過來，表示還沒吃過：No, I haven't."]
+      ],
+      gramLesson: {lft: 1, "try": 1},
+      readLesson: 2,
+      gramName: {lft: "look forward to ＋ Ving／名詞", "try": "Have you tried…?"},
+      read: [
+        {p: "In 1620, people called Pilgrims sailed from England to America on a ship called the Mayflower. The trip took two months. Winter was very hard, and there wasn't enough food. In spring, the Wampanoag people taught them how to grow corn and where to fish. In autumn, they had a big feast together to say thank you.",
+         qs: [["m", "What was the Mayflower?", ["a ship", "a flower", "a village", "a holiday"], 0, "a ship called the Mayflower"],
+              ["m", "Who taught the Pilgrims how to grow corn?", ["the Wampanoag people", "the sailors", "the king of England", "their children"], 0, "the Wampanoag people taught them how to grow corn"],
+              ["t", "The Pilgrims had a lot of food in their first winter.", false, "There wasn't enough food."]]},
+        {p: "In the USA, Thanksgiving is on the fourth Thursday in November. Many people have a four-day holiday. Families get together and eat turkey and stuffing, mashed potatoes and gravy, and pumpkin pie. Some people watch a parade on TV, and others play football outside. Before they eat, many families say what they are thankful for.",
+         qs: [["m", "When is Thanksgiving in the USA?", ["on the fourth Thursday in November", "on the first Monday in October", "on December 25", "in spring"], 0, "Thanksgiving is on the fourth Thursday in November."],
+              ["m", "How long is the holiday for many people?", ["four days", "one day", "two weeks", "a month"], 0, "Many people have a four-day holiday."],
+              ["t", "People only stay inside on Thanksgiving.", false, "others play football outside"]]}
+      ],
+      story: [
+        ["m", "Why did the Pilgrims leave England?", ["They were unhappy there.", "They wanted to find gold.", "They were lost.", "They were on vacation."], 0, "他們在英國過得不快樂，想去美洲開始新生活。", 1],
+        ["m", "Where did the Pilgrims live in their first winter in America?", ["on the crowded ship", "in big houses", "in a hotel", "in tents in the forest"], 0, "天氣太冷來不及蓋房子，只好住在擁擠的船上。", 1],
+        ["m", "How could Squanto help the Pilgrims talk to his people?", ["He could speak English.", "He had a book.", "He drew pictures.", "He used a computer."], 0, "Squanto 去過英國，會說英文。", 1],
+        ["m", "Why was the Pilgrim girl worried at first?", ["There might not be enough food.", "It was raining.", "She lost her shoes.", "The turkey ran away."], 0, "來了九十多人，她擔心食物不夠。", 2],
+        ["m", "What did some Wampanoag men do to help?", ["They went hunting.", "They went home.", "They built a ship.", "They bought food."], 0, "他們去打獵，帶回鹿、火雞和海鮮。", 2],
+        ["t", "The Wampanoag boy thought shoes made the Pilgrim children slow.", true, "他覺得清教徒小孩的腳因為穿鞋太重，所以跑不快。", 2]
+      ],
+      snd: [["made", "make", 1], ["played", "plays", 1], ["watched", "watches", 1], ["autumn", "often", 1], ["holiday", "holidays", 1], ["parade", "parades", 1],
+            ["baked", "bakes", 2], ["boiled", "boils", 2], ["peas", "peace", 2], ["dessert", "desert", 2], ["corn", "cone", 2], ["pie", "pies", 2]],
+      write: [
+        {tag: "Now", sit: "Becky 很期待見到外公外婆。", q: "What is Becky looking forward to?", use: "looking forward to", L: 1, ans: "She is looking forward to seeing her grandparents."},
+        {tag: "Past", sit: "昨天奶奶烤了一個南瓜派。", q: "What did Grandma do yesterday?", use: "baked", L: 2, ans: "She baked a pumpkin pie yesterday."},
+        {tag: "Future", sit: "星期五，孩子們會玩棋盤遊戲。", q: "What will the children do on Friday?", use: "play a board game", L: 1, ans: "They will play a board game on Friday."},
+        {tag: "Now", sit: "爸爸現在正在煮豌豆。", q: "What is Dad doing now?", use: "boiling", L: 2, ans: "He is boiling peas."},
+        {tag: "Past", sit: "感恩節那天，Jimmy 一家人看了遊行。", q: "What did Jimmy's family do on Thanksgiving?", use: "watched", L: 1, ans: "They watched a Thanksgiving Day parade."},
+        {tag: "Now", sit: "Tim 還沒吃過小紅莓醬。（現在完成式）", q: "Has Tim tried the cranberry sauce yet?", use: "hasn't", L: 1, ans: "No, he hasn't tried it yet."},
+        {tag: "Future", sit: "晚餐後，我們會享用甜點。", q: "What will you do after dinner?", use: "enjoy dessert", L: 2, ans: "We will enjoy dessert after dinner."},
+        {tag: "Past", sit: "星期六早上，Paul 和 Wally 打橄欖球。", q: "What did Paul and Wally do on Saturday morning?", use: "played football", L: 1, ans: "They played football on Saturday morning."}
+      ]
     }
   ]
 };
