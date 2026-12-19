@@ -505,7 +505,7 @@ html{scroll-padding-bottom:230px}
 /* ✍️ 手寫板（2026-12-01：Yuna 的手寫筆到了；寫在畫布上，不經過 iPad 的手寫輸入，不會自動校正） */
 #voPadBox{margin:12px 0}
 #voPadBox .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-#voPad{display:block;width:100%;height:170px;transition:height .2s;background:#fff repeating-linear-gradient(to bottom,transparent 0 41px,#dbe4f0 41px 42px);border:2px solid var(--line);border-radius:14px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:crosshair}
+#voPad{display:block;width:100%;height:170px;transition:height .2s;background:#fff repeating-linear-gradient(to bottom,transparent 0 9px,#c3d3ea 9px 10px,transparent 10px 31px,#e3ebf6 31px 32px,transparent 32px 53px,#e58a8a 53px 54px,transparent 54px 75px,#c3d3ea 75px 76px,transparent 76px 84px);border:2px solid var(--line);border-radius:14px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:crosshair}
 .voq-res{min-height:56px;margin:10px 0;font-size:18px}
 .voq-res .big{font-size:34px}
 .voq-res .diff{font-size:30px;font-weight:800;letter-spacing:2px;font-family:ui-monospace,Menlo,monospace}
@@ -1337,7 +1337,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
         <div class="voq-en" id="voQEn"></div>
         <div class="voq-hint" id="voQHint"></div>
         <div id="voPadBox" hidden>
-          <div class="tools"><button class="b" id="voPadUndo">↩️ 復原</button><button class="b" id="voPadClear">🗑️ 全部擦掉</button><button class="b" id="voPadMore">⬇️ 加長</button><button class="b" id="voPadLess" hidden>⬆️ 縮短</button><span class="muted" id="voPadNote">✍️ 用筆寫在下面，不會自動校正，寫錯可以復原或擦掉</span></div>
+          <div class="tools"><button class="b" id="voPadUndo">↩️ 復原</button><button class="b" id="voPadClear">🗑️ 全部擦掉</button><button class="b" id="voPadMore">⬇️ 加長</button><button class="b" id="voPadLess" hidden>⬆️ 縮短</button><span class="muted" id="voPadNote">✍️ 寫在四線格裡（小寫字母站在紅線上），不會自動校正，寫錯可以復原或擦掉</span></div>
           <canvas id="voPad"></canvas>
         </div>
         <div id="voSpellBox" class="vospell" hidden>
@@ -1484,7 +1484,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/19 第 103 版";
+  const APP_VER = "12/19 第 104 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },

@@ -2458,12 +2458,15 @@
     };
   }
   // ── 畫圖題、國語聽寫（2026-11-28）：用寫字板（Apple Pencil）畫，AI 老師看圖批改 ──
+  function hzN(t){ return Math.max(1, (String(t || "").match(/[\u3400-\u9fff]/g) || []).length); }
   function renderDraw(q, box){
     $("workArea").classList.remove("hide");
     [".modes", ".ansrow", "#keys", "#submitW", "#photoBox"].forEach(function(sel){ var el = document.querySelector("#workArea " + sel); if (el) el.classList.add("hide"); });
     Array.prototype.forEach.call(document.querySelectorAll("#workArea > .note"), function(el){ el.classList.add("hide"); });
     $("padBox").classList.remove("hide"); pad.reset();
-    var note = document.querySelector("#padBox > .note"); if (note) note.textContent = q.zy ? "第一行寫國字（一格一個字），下面一行寫注音（每個字的注音分開寫，聲調要標）。寫大一點、寫清楚。" : q.sayZh ? "聽到的詞語寫在格子裡，一格寫一個字，寫大一點、寫清楚。" : "用筆在方格上畫，畫好按「交出」。畫錯可以用橡皮擦或復原。";
+    if (q.sayZh) pad.guide(/^en:/.test(q.sayZh) ? {t: "en"} : {t: "zh", n: hzN(q.ans), hz: true, zy: !!q.zy});
+    $("tMore").style.display = q.sayZh ? "none" : "";
+    var note = document.querySelector("#padBox > .note"); if (note) note.textContent = /^en:/.test(q.sayZh || "") ? "寫在四線格裡，一個字母一個字母寫清楚。" : q.zy ? "大格寫國字，右邊黃色小格寫注音，聲調寫在虛線右邊。一格寫一個字。" : q.sayZh ? "聽到的詞語寫在格子裡，一格寫一個字，寫大一點、寫清楚。" : "用筆在方格上畫，畫好按「交出」。畫錯可以用橡皮擦或復原。";
     if (q.sayZh){
       var sb = document.createElement("button"); sb.className = "b"; sb.textContent = "🔊 再聽一次"; sb.style.cssText = "margin-bottom:8px;background:#e3f2fd;border:2px solid #64b5f6;color:#0d47a1";
       sb.onclick = function(){ sayZh(q.sayZh); }; box.appendChild(sb); setTimeout(function(){ sayZh(q.sayZh); }, 300);
@@ -2488,7 +2491,10 @@
     [".modes", ".ansrow", "#keys", "#submitW", "#photoBox"].forEach(function(sel){ var el = document.querySelector("#workArea " + sel); if (el) el.classList.add("hide"); });
     Array.prototype.forEach.call(document.querySelectorAll("#workArea > .note"), function(el){ el.classList.add("hide"); });
     $("padBox").classList.remove("hide"); pad.reset();
-    var NOTE = {zy: "把國字寫在格子裡，一格寫一個字，寫大一點、寫清楚。", py: "把注音一個字一個字寫下來，聲調也要寫（一聲不用標）。", rad: "把部首寫在格子裡，寫大一點。", ci: "寫兩個詞語，中間空一格或換一行。", sent: "把整個句子寫下來，標點符號也要寫。", fill: isEn ? "用英文字母寫答案，寫清楚。" : "把答案寫在格子裡，一格寫一個字。", en: "用英文字母寫，一個字母一個字母寫清楚。", ens: "寫一個完整的英文句子：開頭大寫，最後加句點。"};
+    pad.guide(isEn ? {t: "en", long: md === "ens" || q.type === "sent"} : md === "zy" ? {t: "zh", n: hzN((q.acc || [])[0]), hz: true} : md === "py" ? {t: "zh", n: hzN(q.show), zy: true} : md === "rad" ? {t: "zh", n: 1, hz: true}
+      : cur.unit && cur.unit.subject === "chi" ? {t: "ms", long: md === "sent"} : null);
+    $("tMore").style.display = /^(zy|py|rad)$/.test(md) ? "none" : "";
+    var NOTE = {zy: "把國字寫在格子裡，一格寫一個字，寫大一點、寫清楚。", py: "一格寫一個字的注音，聲調寫在虛線右邊（一聲不用標）。", rad: "把部首寫在格子裡，寫大一點。", ci: "寫兩個詞語，中間空一格或換一行。", sent: "把整個句子寫下來，標點符號也要寫。", fill: isEn ? "寫在四線格裡，紅線是小寫字母站的地方。" : "把答案寫在格子裡，一格寫一個字。", en: "用英文字母寫，一個字母一個字母寫清楚。", ens: "寫一個完整的英文句子：開頭大寫，最後加句點。"};
     var note = document.querySelector("#padBox > .note"); if (note) note.textContent = "✍️ " + (NOTE[md] || "") + (canSwitchIn(q) ? "（手指或觸控筆都可以寫；不會自動校正，寫錯可以用橡皮擦或復原）" : "（這題只能手寫，不會自動校正，寫錯可以用橡皮擦或復原）");
     if (canSwitchIn(q)) box.appendChild(inSwitchBtn(false));
     if (q.type === "sent" && md === "sent"){ var tip = document.createElement("div"); tip.className = "muted"; tip.style.cssText = "font-size:18px;margin-bottom:6px"; tip.textContent = "句子裡一定要用到「" + (q.words || [q.word]).join("」「") + "」"; box.appendChild(tip); }
@@ -2512,7 +2518,7 @@
   function zyNorm(x){ return String(x || "").replace(/[`｀‵﹨＼\\]/g, "ˋ").replace(/[´′’']/g, "ˊ").replace(/[˘∨]/g, "ˇ").replace(/[•·．]/g, "˙").replace(/一(?=[ㄚ-ㄩˊˇˋ˙])/g, "ㄧ").replace(/[^\u3400-\u9fff\u3105-\u312fˊˇˋ˙]/g, ""); }
   function gradeHand(q, md, img, skip){
     var g = (cur.unit && cur.unit.grade) || 4, en = md === "en" || md === "ens" || (md === "fill" && cur.unit && cur.unit.subject === "eng");
-    var READ = "圖片是學生在 iPad 方格紙上用筆手寫的答案。請「照筆跡」辨識，看到什麼就寫什麼：不要幫學生改正錯字或拼字、不要猜他本來想寫什麼、不要補上漏掉的字、筆畫或字母；真的完全看不出來的地方才用 ？ 表示。\n" + EASY;
+    var READ = pad.desc() + "圖片是學生在 iPad 方格紙上用筆手寫的答案。請「照筆跡」辨識，看到什麼就寫什麼：不要幫學生改正錯字或拼字、不要猜他本來想寫什麼、不要補上漏掉的字、筆畫或字母；真的完全看不出來的地方才用 ？ 表示。\n" + EASY;
     var JS = "只回傳 JSON：{\"seen\":\"照筆跡辨識出來、學生實際寫的內容\",\"sc\":1,\"comment\":\"1～2 句講評，用小學生看得懂的字；寫錯要指出正確寫法\"";
     var acc = q.acc || [], words = q.words || (q.word ? [q.word] : []), p;
     if (md === "zy") p = "你是台灣國小" + g + "年級的國語老師。題目給注音「" + q.show + "」，學生要寫出國字，正確答案是「" + acc.join("」或「") + "」（繁體字）。\n" + READ + "給分：1＝每個字都寫對；0.5＝一半以上的字寫對；0＝大部分寫錯或看不出來。寫成別的字、同音字、簡體字、少筆畫或多筆畫都算錯。\n" + JS + "}";
@@ -2559,12 +2565,12 @@
       ? "你是台灣國小英語老師，在批改英文單字聽寫。正確單字是「" + q.ans + "」。圖片是學生在 iPad 上手寫的字母。" + EASY + "請辨識學生寫的字母，拼字完全正確給 1（大小寫不拘）；錯一個字母給 0.5；錯更多或看不出來給 0。\n只回傳 JSON：{\"seen\":\"你看到學生寫的\",\"sc\":1,\"comment\":\"1 句講評，拼錯要寫出正確拼法\"}"
       : q.zy
       ? "你是台灣國小" + g + "年級的國語老師，在批改生詞聽寫。老師唸的是「" + q.sayZh + "」，學生要寫出國字和注音。\n正確國字：「" + q.ans + "」（繁體字）\n正確注音：「" + q.zy + "」（一聲不標；「不」寫原調ㄅㄨˋ或變調ㄅㄨˊ都算對）\n" +
-        "圖片是學生在 iPad 方格上手寫的：上面是國字，下面是注音（也可能寫在國字旁邊）。\n" +
+        "圖片是學生在 iPad 上手寫的。" + pad.desc() +
         EASY + "國字很明確寫成別的字、簡體字或少一個部件算錯；注音很明確寫成別的符號、別的聲調，或完全沒有聲調記號才算錯。\n" +
         "給分：1＝國字和注音全部寫對；0.5＝國字全對但注音有錯，或注音全對但國字有錯；0＝國字和注音都有錯，或看不出來／沒寫。\n" +
         "只回傳 JSON：{\"seen\":\"你看到學生寫的國字和注音\",\"sc\":1,\"comment\":\"1～2 句講評，寫錯的地方要指出正確寫法（國字或注音哪一個錯）\"}"
       : q.sayZh
-      ? "你是台灣國小" + g + "年級的國語老師，在批改聽寫。老師唸的詞語是「" + q.sayZh + "」，正確寫法是「" + q.ans + "」（繁體字）。圖片是學生在 iPad 方格上手寫的字。\n" +
+      ? "你是台灣國小" + g + "年級的國語老師，在批改聽寫。老師唸的詞語是「" + q.sayZh + "」，正確寫法是「" + q.ans + "」（繁體字）。圖片是學生在 iPad 上手寫的字。" + pad.desc() +
         EASY + "很明確寫成別的字、簡體字或少一個部件才算錯。\n" +
         "給分：1＝全部寫對；0.5＝一半以上的字寫對；0＝大部分錯或看不出來。\n只回傳 JSON：{\"seen\":\"你看到學生寫的字\",\"sc\":1,\"comment\":\"1～2 句講評，寫錯的字要指出正確寫法\"}"
       : "你是台灣國小" + g + "年級的" + ((cur.unit && cur.unit.subjName) || "數學") + "老師，在批改學生在 iPad 方格紙上畫的圖（方格每一格大小一樣，可以用來數格數）。\n題目：" + q.q + "\n批改標準：" + q.rubric + "\n" +
@@ -2908,7 +2914,7 @@
         "\n只回傳 JSON：{\"say\":\"要說給小朋友聽的話\"}";
       // 2026-12-19：手寫題問 AI 老師時，把他寫的圖一起給老師看；寫對了就改分數（以前沒給圖，老師只能用猜的）
       var rs = cur.res[cur.i] || {}, q0 = cur.qs[cur.i], pic = kind === "ask" && rs.ink && rs.img && rs.sc < 1 ? rs.img : "";
-      if (pic) p = p.replace(/\n只回傳 JSON：[\s\S]*$/, "") + "\n附上的圖片是小朋友自己手寫的答案，上一次給 " + rs.sc + " 分，可能改錯了。請你自己重新看圖，不要相信上一次的辨識。" + EASY +
+      if (pic) p = p.replace(/\n只回傳 JSON：[\s\S]*$/, "") + "\n附上的圖片是小朋友自己手寫的答案，上一次給 " + rs.sc + " 分，可能改錯了。請你自己重新看圖，不要相信上一次的辨識。" + pad.desc() + EASY +
         "圖片上寫對了就 right 填 true，跟他說是老師看錯了、他寫對了；很確定有錯才填 false，並說清楚錯在圖片的哪裡。只看圖片，不可以只因為他說自己沒寫錯就改。" +
         "不可以說「要寫成甲、不是甲」這種兩邊一樣的話。\n只回傳 JSON：{\"right\":true 或 false,\"say\":\"要說給小朋友聽的話\"}";
       (pic ? twice(function(who){ return callGemini([{inlineData: {mimeType: "image/jpeg", data: pic}}, {text: p}], {think: "low", temp: 0.1, timeout: 30000, skip: who}).then(function(x){ return {sc: x.right === true ? 1 : 0, tch: tchOf(x) || "gemini", j: x}; }); }, true, function(){}).then(function(v){ v.j.note = v.note; return v.j; })
@@ -3031,7 +3037,7 @@
     var penSeen = store.get("subPenSeen", false), finger = store.get("subFinger", null);
     function allowTouch(){ return finger === null ? !penSeen : finger; }
     function updFinger(){ $("tFinger").textContent = allowTouch() ? "✋ 手指可以寫" : "🖊️ 只用筆寫"; }
-    function size(){ W = wrap.clientWidth || 600; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; redraw(); }
+    function size(){ W = wrap.clientWidth || 600; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; if (guide && guide.t !== "en" && !strokes.length) { var h0 = H; guideBox(); if (H !== h0){ cv.height = Math.round(H * dpr); cv.style.height = H + "px"; } } guideShow(); redraw(); }
     function seg(c, s, k, from){
       c.save();
       c.globalCompositeOperation = s.tool === "eraser" ? "destination-out" : "source-over";
@@ -3073,11 +3079,64 @@
     $("tEraser").onclick = function(){ setTool("eraser"); };
     $("tUndo").onclick = function(){ strokes.pop(); redraw(); };
     $("tClear").onclick = function(){ if (!strokes.length || confirm("全部擦掉？")){ strokes = []; redraw(); } };
-    $("tMore").onclick = function(){ H += 300; size(); };
+    $("tMore").onclick = function(){ H += 300; if (guide && guide.t === "ms") guideBox(); size(); };
     $("tFinger").onclick = function(){ finger = !allowTouch(); store.set("subFinger", finger); updFinger(); };
     addEventListener("resize", function(){ if (!$("workArea").classList.contains("hide")) size(); });
     updFinger();
+    // ▦ 2026-12-19 家長：寫字板預先畫好格子，讓 AI 老師知道哪一格是哪個字
+    //   {t:"zh", n 幾個字, hz 有國字格, zy 有注音格}：一個字一大格，右邊小格寫注音（虛線右邊寫聲調）
+    //   {t:"ms"}：稿紙（造句、填空、造詞，不知道要寫幾個字）　{t:"en"}：英文四線格
+    var guide = null, cells = [];
+    function guideBox(){   // 排格子。寫了字以後就不再重排，免得轉 iPad 方向時字跟格子對不上
+      cells = []; var g = guide, M = 12, i;
+      if (g.t === "zh"){
+        var r = (g.hz ? 1 : 0) + (g.zy ? (g.hz ? 0.62 : 0.8) : 0), gap = 12, room = W - M * 2;
+        var fit = Math.max(1, Math.floor((room + gap) / (124 * r + gap))), per = Math.min(g.n, fit); if (g.n === 4 && per === 3) per = 2;
+        var S = Math.min(g.hz ? 168 : 190, Math.floor((room + gap) / per - gap) / r), y = M;
+        for (i = 0; i < g.n; i++){
+          var x = M + (i % per) * (S * r + gap); y = M + Math.floor(i / per) * (S + 16);
+          if (g.hz) cells.push({k: "hz", x: x, y: y, w: S, h: S});
+          if (g.zy) cells.push({k: "zy", x: x + (g.hz ? S : 0), y: y, w: S * (r - (g.hz ? 1 : 0)), h: S});
+        }
+        H = Math.round(y + S + M);
+      } else if (g.t === "ms"){
+        var n = Math.max(4, Math.floor((W - M * 2) / 84)), s = Math.floor((W - M * 2) / n), row;
+        for (row = 0; M + (row + 1) * (s + 14) <= H + 14; row++) for (i = 0; i < n; i++) cells.push({k: "hz", x: M + i * s, y: M + row * (s + 14), w: s, h: s});
+      }
+    }
+    function guideDraw(c, k, forAI){   // forAI：只畫淡淡的外框，不畫虛線，才不會被當成筆畫
+      c.save(); c.scale(k, k); c.lineWidth = 1.5;
+      var ln = function(x0, y0, x1, y1, col, dash){ c.strokeStyle = col; c.setLineDash(dash ? [6, 6] : []); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+      cells.forEach(function(b){
+        if (!forAI && b.k === "zy"){ c.fillStyle = "#fff8ea"; c.fillRect(b.x, b.y, b.w, b.h); }
+        if (!forAI && b.k === "hz"){ ln(b.x + b.w / 2, b.y, b.x + b.w / 2, b.y + b.h, "#dfe7f2", 1); ln(b.x, b.y + b.h / 2, b.x + b.w, b.y + b.h / 2, "#dfe7f2", 1); }
+        if (!forAI && b.k === "zy") ln(b.x + b.w * 0.64, b.y, b.x + b.w * 0.64, b.y + b.h, "#ecd3a2", 1);
+        c.setLineDash([]); c.strokeStyle = forAI ? "#cfe0f5" : b.k === "zy" ? "#e0b566" : "#8fb0dc"; c.strokeRect(b.x, b.y, b.w, b.h);
+      });
+      if (!forAI && guide.t === "en") for (var y = 14; y + 78 <= H; y += 104){
+        ln(8, y, W - 8, y, "#c3d3ea"); ln(8, y + 26, W - 8, y + 26, "#c3d3ea", 1); ln(8, y + 52, W - 8, y + 52, "#e58a8a"); ln(8, y + 78, W - 8, y + 78, "#c3d3ea");
+      }
+      c.restore();
+    }
+    function guideShow(){
+      if (!guide){ cv.style.background = ""; return; }
+      var g = document.createElement("canvas"); g.width = Math.round(W * dpr); g.height = Math.round(H * dpr); guideDraw(g.getContext("2d"), dpr);
+      cv.style.background = "#fff url(" + g.toDataURL() + ") 0 0 / " + W + "px " + H + "px no-repeat";
+    }
     return {
+      guide: function(g){
+        guide = g; cells = []; if (!g){ guideShow(); return; }
+        W = wrap.clientWidth || 600; H = g.t === "en" ? (g.long ? 430 : 222) : g.t === "ms" ? (g.long ? 420 : 220) : H0;
+        guideBox(); size();
+      },
+      // 告訴 AI 老師格子怎麼看
+      desc: function(){
+        var g = guide; if (!g || g.t === "en") return "";
+        if (g.t === "ms") return "圖片裡淡藍色的框是稿紙格子（不是筆畫），一格寫一個字，由左到右、由上到下。\n";
+        return "圖片裡淡藍色的框是預先印好的格子（不是筆畫），共 " + g.n + " 組，由左到右、由上到下，第 1 組就是第 1 個字。" +
+          (g.hz && g.zy ? "每一組左邊大格寫國字，右邊窄格寫這個字的注音：注音符號由上往下寫，聲調在注音的右邊或上面。請一組一組看，窄格裡的小撇、小點就是聲調。"
+            : g.zy ? "每一格寫一個字的注音：注音符號由上往下寫，聲調在注音的右邊或上面。請一格一格看，格子裡的小撇、小點就是聲調。" : "每一格寫一個國字。") + "稍微寫到格子外面沒關係。\n";
+      },
       // 畫圖題：整張畫布連方格一起輸出（方格每格 32px，AI 才數得出格數）
       exportFull: function(){
         if (!strokes.some(function(s){ return s.tool === "pen"; })) return null;
@@ -3090,7 +3149,7 @@
         strokes.forEach(function(s){ seg(off.getContext("2d"), s, k, 0); }); c2.drawImage(off, 0, 0);
         return out.toDataURL("image/jpeg", 0.85).split(",")[1];
       },
-      reset: function(){ strokes = []; curS = null; H = H0; setTool("pen"); size(); },
+      reset: function(){ strokes = []; curS = null; H = H0; guide = null; cells = []; setTool("pen"); size(); },
       hasInk: function(){ return strokes.some(function(s){ return s.tool === "pen"; }); },
       // 輸出成白底 JPEG（只裁有寫字的範圍），回傳 base64
       exportJPEG: function(){
@@ -3098,14 +3157,17 @@
         if (!pens.length) return null;
         var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
         pens.forEach(function(s){ s.pts.forEach(function(p){ x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }); });
-        var m = 30; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W, x1 + m); y1 = Math.min(H, y1 + m);
+        if (guide && guide.t === "zh") cells.forEach(function(b){ x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); });   // 整排格子都給 AI 看，空格才看得出來
+        var m = cells.length ? 10 : 30; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W, x1 + m); y1 = Math.min(H, y1 + m);
         var bw = Math.max(60, x1 - x0), bh = Math.max(60, y1 - y0);
         var k = Math.max(1, Math.min(2, 1600 / Math.max(bw, bh)));
         var off = document.createElement("canvas"); off.width = Math.round(bw * k); off.height = Math.round(bh * k);
         var oc = off.getContext("2d"); oc.translate(-x0 * k, -y0 * k);
         strokes.forEach(function(s){ seg(oc, s, k, 0); });
         var out = document.createElement("canvas"); out.width = off.width; out.height = off.height;
-        var c2 = out.getContext("2d"); c2.fillStyle = "#fff"; c2.fillRect(0, 0, out.width, out.height); c2.drawImage(off, 0, 0);
+        var c2 = out.getContext("2d"); c2.fillStyle = "#fff"; c2.fillRect(0, 0, out.width, out.height);
+        if (cells.length){ c2.save(); c2.translate(-x0 * k, -y0 * k); guideDraw(c2, k, true); c2.restore(); }
+        c2.drawImage(off, 0, 0);
         return out.toDataURL("image/jpeg", 0.85).split(",")[1];
       }
     };
@@ -3171,6 +3233,7 @@
     photo.b64 = null; $("photoPrev").classList.add("hide"); $("photoBtn").textContent = "📷 拍照 / 選照片";
     $("submitW").disabled = false; $("submitW").classList.remove("hide"); $("wNote").textContent = "";
     $("keys").style.pointerEvents = "";
+    $("tMore").style.display = "";
     setMode(mode);
   }
 
