@@ -114,6 +114,9 @@
   .starRow{display:flex; align-items:center; gap:10px; margin:8px 0}
   .starRow span{width:110px; color:#f0b400; font-size:22px}
   .starRow input,.starRow select{font:inherit; font-size:19px; padding:8px; border:2px solid var(--line); border-radius:10px; width:110px}
+  .myHand{background:#fff; border:2px solid var(--line); border-radius:12px; padding:8px 10px; margin:8px 0; color:#1d2a44}
+  .myHand img{display:block; max-width:100%; max-height:240px; object-fit:contain; margin-top:4px}
+  .ckNote{font-size:16px; color:#5b6b82; margin-top:4px}
   .apImg{max-width:100%; border:2px solid var(--line); border-radius:10px; margin:6px 0}
 </style>
 </head>
@@ -370,7 +373,7 @@
 
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
-<script src="ai-router.js?v=4"></script>
+<script src="ai-router.js?v=5"></script>
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
@@ -2471,7 +2474,7 @@
       var img = pad.exportFull(); if (!img){ go.textContent = "⚠️ 先畫（寫）在上面的格子裡"; return; }
       go.remove(); $("qExp").innerHTML = '<div class="exp">' + botLine("think", 56, "<b>AI 老師正在看你" + (q.sayZh ? "寫的字" : "畫的圖") + "…</b>") + "</div>";
       var tok = cur.token, idx = cur.i;
-      gradeDraw(q, img).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; $("workArea").classList.add("hide"); finishText(q, r.sc, r.seen || "（畫圖）", tBh(r.tch) + r.comment); });
+      twice(function(skip){ return gradeDraw(q, img, skip); }).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; $("workArea").classList.add("hide"); finishText(q, r.sc, r.seen || "（畫圖）", tBh(r.tch) + r.comment + ckNote(r.note), true, {img: img, seen: r.seen, label: q.sayZh ? "你寫的" : "你畫的"}); });
     };
   }
   // ── ✍️ 手寫題（2026-12-01 家長：Yuna 的手寫筆到了）──
@@ -2493,12 +2496,13 @@
     $("workArea").appendChild(go);
     go.onclick = function(){
       var img = pad.exportFull(); if (!img){ go.textContent = "⚠️ 先用筆寫在上面的格子裡"; return; }
+      var shot = pad.exportJPEG() || img;   // 只裁有寫字的範圍，等一下放在批改結果裡
       go.remove(); $("qExp").innerHTML = '<div class="exp">' + botLine("think", 56, "<b>AI 老師正在看你寫的" + (isEn ? "英文" : "字") + "…</b>") + "</div>";
       var tok = cur.token, idx = cur.i;
-      gradeHand(q, md, img).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; $("workArea").classList.add("hide"); finishText(q, r.sc, r.seen || "（手寫）", tBh(r.tch) + r.comment + (r.better ? "<br>💡 可以這樣寫：" + esc(r.better) : ""), true); });
+      twice(function(skip){ return gradeHand(q, md, img, skip); }).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; $("workArea").classList.add("hide"); finishText(q, r.sc, r.seen || "（手寫）", tBh(r.tch) + r.comment + (r.better ? "<br>💡 可以這樣寫：" + esc(r.better) : "") + ckNote(r.note), true, {img: shot, seen: r.seen}); });
     };
   }
-  function gradeHand(q, md, img){
+  function gradeHand(q, md, img, skip){
     var g = (cur.unit && cur.unit.grade) || 4, en = md === "en" || md === "ens" || (md === "fill" && cur.unit && cur.unit.subject === "eng");
     var READ = "圖片是學生在 iPad 方格紙上用筆手寫的答案。請「照筆跡」辨識，看到什麼就寫什麼：不要幫學生改正錯字或拼字、不要猜他本來想寫什麼、不要補上漏掉的字、筆畫或字母；看不清楚的地方用 ？ 表示。字醜沒關係，只要看得出來是哪個字就好。\n";
     var JS = "只回傳 JSON：{\"seen\":\"照筆跡辨識出來、學生實際寫的內容\",\"sc\":1,\"comment\":\"1～2 句講評，用小學生看得懂的字；寫錯要指出正確寫法\"";
@@ -2515,7 +2519,7 @@
       "給分：1＝和可以接受的答案之一完全一樣" + (en ? "（拼字完全正確）" : "（每個字都寫對，錯字、別字、同音字、簡體字、用注音代替都算錯）") + "；0.5＝答案有兩個字以上，一半以上寫對；0＝其他。\n" + JS + "}";
     if (q.spellPOS) p = "你是台灣補習班的英語老師。學生看中文「" + q.q.split("\n")[0].replace(/^Write it in English：/, "") + "」，要寫出英文片語，後面用括號寫詞性和動詞過去式（格式：" + (q.spellPOS.ex || "例如 put on a play (v.)(put)") + "）。\n" + READ + "請把學生寫的內容（包括括號和裡面的字）一字不漏照抄在 seen。\n只回傳 JSON：{\"seen\":\"學生寫的內容\",\"sc\":0,\"comment\":\"\"}";
     var norm = function(x){ return en ? String(x || "").toLowerCase().replace(/[^a-z]/g, "") : normTxt(x); };
-    return callGemini([{inlineData:{mimeType:"image/jpeg", data: img}}, {text: p}], {think: "low", temp: 0.1, timeout: 40000}).then(function(j){
+    return callGemini([{inlineData:{mimeType:"image/jpeg", data: img}}, {text: p}], {think: "low", temp: 0.1, timeout: 40000, skip: skip}).then(function(j){
       if (q.spellPOS){ var sp0 = String(j.seen || "").slice(0, 120), g0 = th9Spell(q, sp0); return {sc: g0.sc, seen: sp0, comment: g0.comment.replace(/<br>/g, "　"), better: g0.sc < 1 ? q.ans : "", tch: tchOf(j)}; }
       var sc = +j.sc; if (!(sc === 0 || sc === 0.5 || sc === 1)) sc = sc >= 0.75 ? 1 : sc >= 0.25 ? 0.5 : 0;
       var seen = String(j.seen || "").slice(0, 120);
@@ -2539,7 +2543,7 @@
     try{ var sy = window.speechSynthesis; if (!sy) return; sy.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "zh-TW"; u.rate = 0.75;
       var v = (sy.getVoices() || []).filter(function(x){ return /zh[-_]TW/i.test(x.lang); })[0]; if (v) u.voice = v; sy.speak(u); }catch(_){}
   }
-  function gradeDraw(q, img){
+  function gradeDraw(q, img, skip){
     var g = (cur.unit && cur.unit.grade) || 4;
     var prompt = /^en:/.test(q.sayZh || "")
       ? "你是台灣國小英語老師，在批改英文單字聽寫。正確單字是「" + q.ans + "」。圖片是學生在 iPad 上手寫的字母。請辨識學生寫的字母，拼字完全正確給 1（大小寫不拘）；錯一個字母給 0.5；錯更多或看不出來給 0。\n只回傳 JSON：{\"seen\":\"你看到學生寫的\",\"sc\":1,\"comment\":\"1 句講評，拼錯要寫出正確拼法\"}"
@@ -2556,7 +2560,7 @@
       : "你是台灣國小" + g + "年級的" + ((cur.unit && cur.unit.subjName) || "數學") + "老師，在批改學生在 iPad 方格紙上畫的圖（方格每一格大小一樣，可以用來數格數）。\n題目：" + q.q + "\n批改標準：" + q.rubric + "\n" +
         "手畫的線不會很直、角度和長度有一點誤差（大約 10% 或 10 度以內）都算對。看得出來符合標準就給分。\n" +
         "給分：1＝符合標準；0.5＝大致對但有一個明顯的小錯；0＝不符合或看不出來。\n只回傳 JSON：{\"seen\":\"你看到學生畫了什麼，簡短\",\"sc\":1,\"comment\":\"1～2 句具體講評，用小學生看得懂的字\"}";
-    return callGemini([{inlineData:{mimeType:"image/jpeg", data: img}}, {text: prompt}], {think: "low", temp: 0.2, timeout: 40000}).then(function(j){
+    return callGemini([{inlineData:{mimeType:"image/jpeg", data: img}}, {text: prompt}], {think: "low", temp: 0.2, timeout: 40000, skip: skip}).then(function(j){
       var sc = +j.sc; if (!(sc === 0 || sc === 0.5 || sc === 1)) sc = sc >= 0.75 ? 1 : sc >= 0.25 ? 0.5 : 0;
       return {sc: sc, seen: String(j.seen || "").slice(0, 60), comment: String(j.comment || "").slice(0, 200), tch: tchOf(j)};
     }).catch(function(){ return {sc: 0.5, seen: "（AI 沒連上）", comment: "AI 老師這次沒連上，沒辦法看你的" + (q.sayZh ? "字" : "圖") + "，先給 0.5 分。請拿給爸爸媽媽看看對不對喔！"}; });
@@ -2629,10 +2633,10 @@
       }
       $("qExp").innerHTML = '<div class="exp">' + botLine("think", 56, "<b>AI 老師正在看你的句子…</b>") + "</div>";
       var tok = cur.token, idx = cur.i;
-      gradeSentence(q, v).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; finishText(q, r.sc, v, tBh(r.tch) + r.comment + (r.better ? "<br>💡 可以這樣寫：" + esc(r.better) : ""), r.ai); });
+      twice(function(skip){ return gradeSentence(q, v, skip); }).then(function(r){ if (tok !== cur.token || idx !== cur.i) return; finishText(q, r.sc, v, tBh(r.tch) + r.comment + (r.better ? "<br>💡 可以這樣寫：" + esc(r.better) : "") + ckNote(r.note), r.ai); });
     };
   }
-  function gradeSentence(q, v){
+  function gradeSentence(q, v, skip){
     var local = function(){   // 沒有 AI：有用到詞語、夠長、有結尾就先算對
       var has = (q.words || [q.word]).every(function(w){ return !w || v.toLowerCase().indexOf(String(w).toLowerCase()) >= 0; }), len = normTxt(v).length;
       var sc = has && len >= q.word.length + 4 ? 1 : has ? 0.5 : 0;
@@ -2647,19 +2651,20 @@
       "時態：" + q.enW.tag + "（Past＝過去式、Now＝現在式或現在進行式、Future＝未來式 will）\n情境：" + q.enW.sit + "\n問題：" + q.enW.q + "\n" + (q.enW.use ? "一定要用到：「" + q.enW.use + "」（可以變化時態，例如 put on → put on、gave a big hand）\n" : "") + "參考答案：" + q.ans + "\n學生的句子：「" + v + "」\n" +
       "評分：1＝回答到問題、時態對、文法和拼字都對（開頭沒大寫或少句點這種小地方不扣分）；0.5＝意思對但有 1～2 個小錯（時態錯、少 s／ed、拼錯一個字、漏一個小字）；0＝答非所問、不是完整句子、錯很多、沒用到指定的字、寫成中文。不一定要跟參考答案一樣，意思合理就可以。講評用中文，溫和具體，指出錯在哪裡。\n" +
       "只回傳 JSON：{\"sc\":1,\"comment\":\"1～2 句中文講評\",\"better\":\"不是滿分時，給一個改好的英文句子\"}";
-    return callGemini(prompt, {think: "low", temp: 0.2, timeout: 25000}).then(function(j){
+    return callGemini(prompt, {think: "low", temp: 0.2, timeout: 25000, skip: skip}).then(function(j){
       var sc = +j.sc; if (!(sc === 0 || sc === 0.5 || sc === 1)) sc = sc >= 0.75 ? 1 : sc >= 0.25 ? 0.5 : 0;
       if (!(q.words || [q.word]).every(has)) sc = isEn && q.enW ? Math.min(sc, 0.5) : 0;
       return {sc: sc, comment: String(j.comment || "").slice(0, 200), better: sc < 1 ? String(j.better || "").slice(0, 80) : "", ai: true, tch: tchOf(j)};
     }).catch(local);
   }
-  function finishText(q, sc, v, msg, ai){
+  function finishText(q, sc, v, msg, ai, shot){   // shot：{img 手寫的圖, seen AI 看到的字, label}
     var ok = sc >= 1, wasAI = !!$("qExp").querySelector(".aibot");   // AI 老師剛看過：換成開心／沮喪的表情
     var body = "<b>" + (ok ? "✅ 答對了！" : sc > 0 ? "👍 得 " + sc + " 分，差一點點" : "😅 再想想") + "</b>" + (msg ? "<br>" + msg : "");
-    $("qExp").innerHTML = '<div class="exp ' + (ok ? "ok" : "no") + '">' + (wasAI ? botLine(ok ? "happy" : sc > 0 ? "idle" : "sad", 56, body) : body) + "<br>" + fmt(q.exp || "") + "</div>";
+    $("qExp").innerHTML = '<div class="exp ' + (ok ? "ok" : "no") + '">' + (shot ? myHand(shot.img, shot.seen, shot.label) : "") + (wasAI ? botLine(ok ? "happy" : sc > 0 ? "idle" : "sad", 56, body) : body) + "<br>" + fmt(q.exp || "") + "</div>";
+    if (ai && !ok) $("qExp").appendChild(toParentBtn(q, v, sc, shot && shot.img, $("qExp").textContent.slice(0, 200)));
     cur.res[cur.i] = {done: true, sc: sc, pick: v};
     logStat(q, sc, ok ? "none" : "", "quiz");
-    record(q, sc, {pick: v});
+    record(q, sc, {pick: v, img: shot && shot.img});   // img 只留在這一回（續考存檔會拿掉）
     renderDots();
     showNext();
   }
@@ -2798,7 +2803,7 @@
   }, true);
   function teachText(){
     var box = $("qExp").cloneNode(true);
-    Array.prototype.forEach.call(box.querySelectorAll(".aibot, button, svg, img, canvas, .helpbox"), function(x){ x.remove(); });
+    Array.prototype.forEach.call(box.querySelectorAll(".aibot, button, svg, img, canvas, .helpbox, .myHand, .ckNote"), function(x){ x.remove(); });
     Array.prototype.forEach.call(box.querySelectorAll(".abline"), function(x){ if (/在背景|正在看|等一下/.test(x.textContent)) x.remove(); });
     Array.prototype.forEach.call(box.querySelectorAll("br, p, div, li"), function(x){ x.insertAdjacentText(x.tagName === "BR" ? "afterend" : "beforeend", "。"); });
     var t = (box.innerText || box.textContent || "").replace(/\s*\n\s*/g, "。");
@@ -2885,8 +2890,26 @@
         if (idx !== cur.i) return;
         tries.push(t);
         out.innerHTML = botLine("talk", 56, tBh(j) + (kind === "ask" ? "<div class=\"muted\">🙋 你問：" + esc(text) + "</div>" : "<div class=\"muted\">🤔 換個講法：</div>") + esc(t));
+        out.appendChild(checkBtn(t, tchOf(j)));
         say(t);
       }).catch(function(){ if (idx === cur.i) out.innerHTML = botLine("sad", 56, "AI 老師這次沒連上，等一下再按一次。"); }).then(function(){ busy = false; });
+    };
+    // 🔍 覺得 AI 老師講錯了：請另一位 AI 老師檢查這段講解
+    var checkBtn = function(t, who){
+      var b = document.createElement("button"); b.className = "btn2"; b.type = "button"; b.textContent = "🔍 請別的 AI 老師檢查對不對"; b.style.marginTop = "8px";
+      b.onclick = function(){
+        b.disabled = true; b.textContent = "🔍 另一位 AI 老師檢查中…";
+        var p = "你是很仔細的" + kidLv() + "老師。另一位 AI 老師對小朋友講解了下面這一題，請你自己先重新想一遍，再檢查他的講解有沒有錯（答案、計算、字詞意思、文法、事實）。\n" + qCtx() + "\n另一位老師的講解：「" + t + "」\n" +
+          "如果題目給的正確答案本身有問題，也要說出來。" + KID_STYLE.replace("{LV}", kidLv()) + "\n只回傳 JSON：{\"ok\":true 或 false（講解有沒有錯，沒錯是 true）,\"say\":\"沒錯：一句話說明為什麼對；有錯：哪裡錯、正確的是什麼，40～120 字\"}";
+        callGemini(p, {think: "low", temp: 0.2, timeout: 30000, skip: [who || "gemini"], limitMs: 25000}).then(function(j){
+          var s2 = String((j && j.say) || "").trim(); if (!s2 || typeof j.ok !== "boolean") throw new Error("empty");
+          if (idx !== cur.i) return;
+          var d = document.createElement("div"); d.className = "exp " + (j.ok ? "ok" : "mid"); d.style.marginTop = "8px";
+          d.innerHTML = tBh(j) + "<b>" + (j.ok ? "✅ 這段講解沒有錯" : "⚠️ 這段講解有問題") + "</b><br>" + esc(s2) + (j.ok ? "" : '<div class="ckNote">兩位 AI 老師說的不一樣，可以拿給爸爸媽媽看喔。</div>');
+          b.replaceWith(d); if (!j.ok) say(s2);
+        }).catch(function(er){ b.disabled = false; b.textContent = er && er.message === "noother" ? "現在沒有別的 AI 老師有空，等一下再按" : "⚠️ 沒連上，再按一次"; });
+      };
+      return b;
     };
     $("hlpAgain").onclick = function(){ if (!tries.length) tries.push(teachText()); ask("again"); };
     $("hlpAsk").onclick = function(){ $("hlpQ").classList.toggle("hide"); if (!$("hlpQ").classList.contains("hide")) setTimeout(function(){ try{ $("hlpIn").focus(); }catch(_){} }, 50); };
@@ -3133,7 +3156,7 @@
     cur.res[cur.i] = e;
     var tok = cur.token;
     if (!img){ e.r = {method:"none", feedback:"這題沒有寫算式喔，下次把過程寫出來，才拿得到滿分。"}; settle(e, tok); }
-    else gradeWork(q, ans, e.chk.ok, img).then(function(r){ e.r = r; }, function(err){ e.err = err.message; }).then(function(){ settle(e, tok); });
+    else gradeWork2(e, img).then(function(r){ e.r = r; }, function(err){ e.err = err.message; }).then(function(){ settle(e, tok); });
     renderWork(e);
     renderDots();
     if (!e.chk.ok) cur.lastSc = 0;   // 答案算錯：一樣要先聽 AI 老師唸解答
@@ -3164,6 +3187,7 @@
       h += "<p>" + tBh(r) + "<b>" + (r.readable === false ? "🔍 字有點看不清楚" : (!e.chk.ok && r.method === "right") ? "🟡 過程對，但答案格填錯了" : (METHOD_TXT[r.method] || "")) + "</b>　本題 " + e.sc + " 分</p>";
       if (r.errorStep) h += "<p>👉 " + esc(r.errorStep) + "</p>";
       if (r.feedback) h += "<p>💬 " + esc(r.feedback) + "</p>";
+      h += ckNote(r.note);
       h += "</div></div>";
     } else h += "<p>本題 " + e.sc + " 分（" + esc(e.err || "AI 暫時沒辦法看算式") + "，這題只看答案）</p>";
     return h;
@@ -3171,7 +3195,7 @@
   function renderWork(e){
     var q = e.q, ok = e.chk.ok;
     var cls = e.done ? (e.sc >= 1 ? "ok" : e.sc > 0 ? "mid" : "no") : (ok ? "ok" : "no");
-    var h = '<p><b>' + (ok ? "✅ 答案正確！" : "😅 答案不對") + "</b>" + (e.chk.msg ? "（" + esc(e.chk.msg) + "）" : "") + "</p>" + aiHTML(e);
+    var h = '<p><b>' + (ok ? "✅ 答案正確！" : "😅 答案不對") + "</b>" + (e.chk.msg ? "（" + esc(e.chk.msg) + "）" : "") + "</p>" + myHand(e.img, "", "你的算式") + aiHTML(e);
     if (!ok || (e.done && e.sc < 1)) h += "<p><b>正確答案：</b>" + fmt(q.ans) + " " + esc(q.u || "") + "</p><p class=\"muted\">📘 " + fmt(q.sol || "") + "</p>";
     $("qExp").innerHTML = '<div class="exp ' + cls + '">' + h + "</div>";
   }
@@ -3234,7 +3258,7 @@
       var row = document.createElement("div"); row.className = "row";
       var give = document.createElement("button"); give.className = "btn"; give.textContent = "補 0.5 點";
       give.onclick = function(){
-        send({action:"earn", name: a.kid, amt: 0.5, why: "數學申訴補分 📐", ref: "sub:math:appeal:" + a.id});
+        send({action:"earn", name: a.kid, amt: 0.5, why: "學科測驗申訴補分 🙋", ref: "sub:math:appeal:" + a.id});
         drop(a.id); alert(cloudOn() ? "已補 0.5 點" : "這台沒有設定雲端，點數沒有送出");
       };
       var keep = document.createElement("button"); keep.className = "btn2"; keep.textContent = "AI 沒看錯，刪除";
@@ -3925,11 +3949,11 @@
     var q = w.q, d = document.createElement("div"); d.className = "rev";
     if (q.type !== "w"){
       var a = correctTxt(q);
-      d.innerHTML = "<b>" + fmt(q.q) + "</b>" + (w.pick != null && /^(fill|sent|multi|order|match|draw|hand)$/.test(q.type) ? '<div class="muted">你寫：' + esc(String(w.pick)) + "</div>" : "") + '<div style="color:var(--ok)">' + (q.type === "sent" ? "參考" : "正確：") + fmt(a) + '</div><div class="muted">' + fmt(q.exp || "") + "</div>";
+      d.innerHTML = "<b>" + fmt(q.q) + "</b>" + myHand(w.img) + (w.pick != null && /^(fill|sent|multi|order|match|draw|hand)$/.test(q.type) ? '<div class="muted">你寫：' + esc(String(w.pick)) + "</div>" : "") + '<div style="color:var(--ok)">' + (q.type === "sent" ? "參考" : "正確：") + fmt(a) + '</div><div class="muted">' + fmt(q.exp || "") + "</div>";
       return d;
     }
     var e = w.e;
-    d.innerHTML = "<b>" + fmt(q.q) + "</b><div>你的答案：" + fmt(w.pick || "") + (e && e.chk.ok ? " ✅" : " ❌") + '</div><div style="color:var(--ok)">正確：' + fmt(q.ans) + " " + esc(q.u || "") + "</div>" +
+    d.innerHTML = "<b>" + fmt(q.q) + "</b><div>你的答案：" + fmt(w.pick || "") + (e && e.chk.ok ? " ✅" : " ❌") + "</div>" + myHand(e && e.img, "", "你的算式") + '<div style="color:var(--ok)">正確：' + fmt(q.ans) + " " + esc(q.u || "") + "</div>" +
       (e ? '<div class="exp ' + (e.sc >= 1 ? "ok" : e.sc > 0 ? "mid" : "no") + '">' + aiHTML(e, 1) + (e.reply ? "<p>" + tBh(e.replyTch) + "🧑‍🏫 " + esc(e.reply) + "</p>" : "") + "</div>" : "") +
       '<div class="muted">📘 ' + fmt(q.sol || "") + "</div>";
     if (e && e.img && e.r && e.sc < 1){
@@ -4001,7 +4025,9 @@
       (cur.ai ? "這題是 AI 出的，標準答案也可能算錯。請自己算兩次；如果標準答案錯了，keyWrong 填 true，rightAns 填正確答案（格式：整數、小數、最簡分數 3/4、帶分數 1又3/4、最簡整數比 3:4）。\n" : "標準答案已經人工確認是對的。\n") +
       "只回傳 JSON：{\"accept\":true或false,\"method\":\"right|slip|wrong|none\",\"errorStep\":\"重新判斷後第一個錯誤，沒有就空字串\",\"keyWrong\":false,\"rightAns\":\"\",\"reply\":\"回覆學生，1～2 句，說明為什麼接受或不接受，語氣溫和、具體\"}\n" +
       "method 定義：right=方法和計算都對；slip=方法對但計算有錯；wrong=方法或列式錯；none=沒有過程。accept=true 代表第一次批改確實有誤。";
-    return callGemini([{inlineData:{mimeType:"image/jpeg", data: e.img}}, {text: prompt}], {think:"high", temp:0.1, timeout:90000})
+    // 2026-12-19：申訴先找「不是第一次改的那位」AI 老師；沒有別的老師才請原來的再看
+    var ps = [{inlineData:{mimeType:"image/jpeg", data: e.img}}, {text: prompt}], o = {think:"high", temp:0.1, timeout:90000}, was = tchOf(e.r);
+    return (was ? callGemini(ps, Object.assign({skip: [was], limitMs: 60000}, o)).catch(function(){ return callGemini(ps, o); }) : callGemini(ps, o))
       .then(function(j){
         if (!j || typeof j.accept !== "boolean") throw new Error("AI 回覆格式不對，再試一次");
         if (j.method && ["right","slip","wrong","none"].indexOf(j.method) < 0) j.method = "";
@@ -4089,6 +4115,23 @@
   // 🏷️ 2026-12-12 家長：AI 老師的回答上面標是哪一家（Gemini／Groq／DeepSeek），圖示在 ai-icons/
   function tBh(x){ try{ return window.AIRouter && AIRouter.badge ? AIRouter.badge(x) : ""; }catch(_){ return ""; } }
   function tchOf(j){ return j && j.__teacher || ""; }
+  // 🔍 2026-12-19 家長：不是滿分時自動請別的 AI 老師再看一次（規則在 ai-router.js 的 second）；✍️ 批改結果放上小朋友自己寫的字
+  function twice(ask){
+    return ask().then(function(r){
+      if (!window.AIRouter || !AIRouter.second) return r;
+      return AIRouter.second(r, ask, function(n){ var b = document.querySelector("#qExp .abline b"); if (b && /正在看/.test(b.textContent)) b.textContent = "為了公平，請第 " + n + " 位 AI 老師也看一次…"; });
+    });
+  }
+  function ckNote(t){ return t ? '<div class="ckNote">' + esc(t) + "</div>" : ""; }
+  function myHand(img, seen, label){
+    return img ? '<div class="myHand"><b>✍️ ' + (label || "你寫的") + '</b><img alt="小朋友寫的" src="data:image/jpeg;base64,' + img + '">' + (seen ? '<div class="ckNote">AI 老師看到的是：「' + esc(seen) + "」</div>" : "") + "</div>" : "";
+  }
+  // 兩、三位 AI 老師都看過還是覺得不對：送給爸媽（家長區「小朋友的申訴」）
+  function toParentBtn(q, pick, sc, img, fb){
+    var b = document.createElement("button"); b.className = "appeal"; b.type = "button"; b.textContent = "🙋 還是覺得 AI 改錯了？請爸媽看";
+    b.onclick = function(){ b.disabled = true; saveAppeal(q, pick, sc, {feedback: fb || ""}, img || "", "").then(function(ok){ b.textContent = ok ? "✅ 已經送給家長了" : "⚠️ 存不下來，直接拿給家長看吧"; }); };
+    return b;
+  }
   function callGemini(parts, opt){
     opt = opt || {};
     if (!window.AIRouter) return callGeminiCore(parts, opt).then(function(j){ try{ if (j && typeof j === "object" && !j.__teacher) Object.defineProperty(j, "__teacher", {value: "gemini"}); }catch(_){} return j; });
@@ -4099,7 +4142,7 @@
     var kind = opt.kind || (images.length ? (deep || subj === "chi" || subj === "math" ? "visionThink" : "vision")
                                           : (deep || (opt.timeout || 0) >= 60000 ? "think" : subj === "chi" ? "chinese" : "teach"));
     var hasG = !!(String(store.get("gkey", "") || "").trim() || String(store.get("gkey2", "") || "").trim());
-    return AIRouter.run({kind: kind, text: text, images: images, temp: opt.temp, think: opt.think,
+    return AIRouter.run({kind: kind, text: text, images: images, temp: opt.temp, think: opt.think, skip: opt.skip, limitMs: opt.skip ? (opt.limitMs || 15000) : undefined, quiet: !!opt.skip,
       gemini: hasG ? function(){ return callGeminiCore(parts, opt); } : null});
   }
   function callGeminiCore(parts, opt){
@@ -4139,7 +4182,16 @@
   }
 
   // AI 看算式
-  function gradeWork(q, a, ansOk, img){
+  // 過程沒拿到滿分：請別的 AI 老師再看一次。第一位的結果先記在 e.r，等太久時就用它
+  function gradeWork2(e, img){
+    var top = e.chk.ok ? 1 : 0.5;   // 答案錯的最多 0.5 分
+    var ask = function(skip){ return gradeWork(e.q, e.pick, e.chk.ok, img, skip).then(function(r){ if (!skip) e.r = r; return {sc: scoreOf({chk: e.chk, r: r}) / top, tch: tchOf(r), r: r}; }); };
+    return ask().then(function(a){
+      if (!window.AIRouter || !AIRouter.second) return a.r;
+      return AIRouter.second(a, ask).then(function(x){ if (x.note) x.r.note = /一樣/.test(x.note) ? x.note : "🔍 好幾位 AI 老師一起看過你的算式"; return x.r; });
+    });
+  }
+  function gradeWork(q, a, ansOk, img, skip){
     var prompt = "你是台灣國小" + cur.unit.grade + "年級的數學老師，正在批改學生的手寫計算過程。\n" +
       "題目：" + q.q + "\n標準答案：" + q.ans + (q.u ? " " + q.u : "") + "\n參考解法：" + (q.sol || "（無）") + "\n" +
       "學生在答案格填的是：" + a + "（系統比對：" + (ansOk ? "正確" : "錯誤") + "）\n" +
@@ -4152,7 +4204,7 @@
       "只回傳 JSON：{\"readable\":true,\"seen\":\"你看到的算式，簡短\",\"method\":\"right|slip|wrong|none\",\"errorStep\":\"第一個錯在哪一步、為什麼錯；全對就空字串\",\"feedback\":\"給學生的話，1～2 句，具體、鼓勵，用六年級看得懂的字\",\"errType\":\"none|calc|concept|setup|unit|simplify|copy\"}\n" +
       "errType（主要錯誤類型）：none=沒錯；calc=計算粗心（加減乘除、進位借位、小數點）；concept=觀念不懂（例如除法沒有乘倒數、公式用錯）；setup=應用題列式錯；unit=單位換算或單位錯；simplify=沒約分或沒化簡；copy=抄錯題目或數字。\n" +
       "method：right=方法和計算都對；slip=方法對但計算有錯（粗心）；wrong=方法或列式錯；none=沒有過程或看不出來。字太亂真的看不出來時 readable 填 false。";
-    return callGemini([{inlineData:{mimeType:"image/jpeg", data: img}}, {text: prompt}], {think: ansOk ? "low" : "medium", temp:0.2, timeout:45000})
+    return callGemini([{inlineData:{mimeType:"image/jpeg", data: img}}, {text: prompt}], {think: ansOk ? "low" : "medium", temp:0.2, timeout:45000, skip: skip, limitMs: 30000})
       .then(function(j){
         if (!j || ["right","slip","wrong","none"].indexOf(j.method) < 0) throw new Error("AI 回覆格式不對");
         return j;

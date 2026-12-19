@@ -145,6 +145,11 @@
     var order = (job.order || ROUTES[kind]).slice();
     if (job.images && job.images.length) order = order.filter(function(id){ return T[id] && T[id].vision && !(job.images.length > 3 && T[id].prov === "groq"); });   // Groq 一次最多 3 張圖
     if (!job.gemini) order = order.filter(function(id){ return id !== "gemini"; });
+    // 🔍 2026-12-19 複查：不要找已經看過的老師，也不找休息中的；沒有別的老師就直接說沒有
+    if (job.skip && job.skip.length){
+      order = order.filter(function(id){ return job.skip.indexOf(id) < 0 && !cooling(id) && !cooling(provId(id)) && (!T[id] || T[id].prov === "gemini" || keyOf(T[id].prov)); });
+      if (!order.length) return Promise.reject(new Error("noother"));
+    }
     // 沒有金鑰的老師（這台裝置沒設定 Groq／DeepSeek）不排班，免得「換代課老師」按了也沒人
     var noKey = [];
     order = order.filter(function(id){ if (!T[id] || T[id].prov === "gemini" || keyOf(T[id].prov)) return true; if (noKey.indexOf(T[id].prov) < 0) noKey.push(T[id].prov); return false; });
@@ -275,5 +280,25 @@
   // 回傳的物件不是排班來的（直接打 Gemini）時，標成 Gemini
   function mark(obj, id){ try{ if (obj && typeof obj === "object" && !obj.__teacher) Object.defineProperty(obj, "__teacher", {value: id || "gemini"}); }catch(_){} return obj; }
   function current(){ var m = live[live.length - 1]; return m && m.cur || ""; }
-  window.AIRouter = {current: current, badge: badge, badgeEl: badgeEl, mark: mark, teacherOf: teacherOf, run: run, test: test, status: status, resetCool: resetCool, cancelAll: cancelAll, ROUTES: ROUTES, TEACHERS: T, TW: TW};
+  // ── 🔍 複查（2026-12-19 家長：AI 老師有時候會改錯，有問題就找別的 AI 老師確認）──
+  //   first：第一位老師的結果 {sc, tch, …}；ask(skip)：請不在 skip 裡的老師重看一次 → Promise<{sc, tch, …}>
+  //   滿分或第一位沒連上：不複查。兩位分數一樣：確定。不一樣：請第三位，取中間的分數；沒有第三位就採用對小朋友有利的。
+  //   回傳選中的那個結果，多了 note（給小朋友看的說明）和 votes（每位老師給幾分）
+  function nameOf(id){ return T[id] ? T[id].name : id; }
+  function second(first, ask, onStage){
+    if (!first || !first.tch || first.sc >= 1) return Promise.resolve(first);
+    var votes = [first], stage = function(){ try{ onStage && onStage(votes.length + 1); }catch(_){} };
+    var more = function(){ return Promise.resolve().then(function(){ stage(); return ask(votes.map(function(v){ return v.tch; })); }).then(function(r){ if (!r || !r.tch) return null; votes.push(r); return r; }, function(){ return null; }); };
+    var out = function(r, note){ r.note = note; r.votes = votes.map(function(v){ return nameOf(v.tch) + " " + v.sc + " 分"; }); return r; };
+    return more().then(function(b){
+      if (!b) return first;
+      if (b.sc === first.sc) return out(first, "🔍 " + nameOf(b.tch) + "也看過了，結果一樣");
+      return more().then(function(c){
+        if (!c){ var hi = b.sc > first.sc ? b : first; return out(hi, "🔍 兩位 AI 老師看法不一樣，採用分數比較高的（" + nameOf(hi.tch) + "）"); }
+        var mid = votes.slice().sort(function(x, y){ return x.sc - y.sc; })[1];
+        return out(mid, "🔍 三位 AI 老師一起看過，" + (mid.sc > first.sc ? "分數改成 " + mid.sc + " 分" : mid.sc < first.sc ? "最後是 " + mid.sc + " 分" : "維持 " + mid.sc + " 分"));
+      });
+    });
+  }
+  window.AIRouter = {second: second, nameOf: nameOf, current: current, badge: badge, badgeEl: badgeEl, mark: mark, teacherOf: teacherOf, run: run, test: test, status: status, resetCool: resetCool, cancelAll: cancelAll, ROUTES: ROUTES, TEACHERS: T, TW: TW};
 })();
