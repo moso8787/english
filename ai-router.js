@@ -111,7 +111,7 @@
   }
   function refreshBar(){
     // 2026-12-09 家長：沒有代課老師可以換時也要說清楚，不要讓小朋友空等
-    var now = Date.now(), slow = live.filter(function(j){ return j.cur && now - j.curAt >= j.slowMs; });
+    var now = Date.now(), slow = live.filter(function(j){ return !j.quiet && j.cur && now - j.curAt >= j.slowMs; });
     slow.sort(function(a, b){ return (b.hasNext() ? 1 : 0) - (a.hasNext() ? 1 : 0); });
     if (!slow.length){ if (bar){ bar.remove(); bar = null; } return; }
     if (!document.body) return;
@@ -156,7 +156,7 @@
     // 冷卻中的排到最後（全部都在冷卻時還是會試，不會直接放棄）
     var ready = order.filter(function(id){ return !cooling(id) && !cooling(provId(id)); }), resting = order.filter(function(id){ return ready.indexOf(id) < 0; });
     order = ready.concat(resting);
-    var me = {cur: null, curAt: 0, slowMs: job.slowMs || SLOW[kind], skip: null, hasNext: null, cancel: null, noKey: noKey};
+    var me = {cur: null, curAt: 0, slowMs: job.slowMs || SLOW[kind], skip: null, hasNext: null, cancel: null, noKey: noKey, quiet: !!job.quiet};
     live.push(me);
     var errs = [], first = order[0], gemErr = null;
     function done(){ var i = live.indexOf(me); if (i >= 0) live.splice(i, 1); refreshBar(); }
@@ -280,27 +280,37 @@
   // 回傳的物件不是排班來的（直接打 Gemini）時，標成 Gemini
   function mark(obj, id){ try{ if (obj && typeof obj === "object" && !obj.__teacher) Object.defineProperty(obj, "__teacher", {value: id || "gemini"}); }catch(_){} return obj; }
   function current(){ var m = live[live.length - 1]; return m && m.cur || ""; }
-  // ── 🔍 複查（2026-12-19 家長：AI 老師有時候會改錯，有問題就找別的 AI 老師確認）──
-  //   first：第一位老師的結果 {sc, tch, …}；ask(skip)：請不在 skip 裡的老師重看一次 → Promise<{sc, tch, …}>
-  //   滿分或第一位沒連上：不複查。兩位分數一樣：確定。不一樣：請第三位，取中間的分數；沒有第三位就採用對小朋友有利的。
-  //   回傳選中的那個結果，多了 note（給小朋友看的說明）和 votes（每位老師給幾分）
   function nameOf(id){ return T[id] ? T[id].name : id; }
-  //   easy（手寫辨識用，12/19 家長：不要太靈敏）：只要有一位老師看得出是對的，就採用分數高的，不用投票
-  function second(first, ask, onStage, easy){
-    if (!first || !first.tch || first.sc >= 1) return Promise.resolve(first);
-    var votes = [first], stage = function(){ try{ onStage && onStage(votes.length + 1); }catch(_){} };
-    var more = function(){ return Promise.resolve().then(function(){ stage(); return ask(votes.map(function(v){ return v.tch; })); }).then(function(r){ if (!r || !r.tch) return null; votes.push(r); return r; }, function(){ return null; }); };
+  // ── 🤝 兩位 AI 老師同時看（2026-12-19 家長：一次用兩個 AI 看，沒辦法決定再用第三個）──
+  //   ids：ready() 給的老師順序；ask(id)：請那一位看 → Promise<{sc, tch, …}>；ask()：照一般排班
+  //   兩位分數一樣→確定；不一樣→請第三位，取中間的分數；沒有第三位→採用分數高的。有人沒連上就換下一位補。
+  //   回傳選中的結果，多了 note（給小朋友看的說明）和 votes
+  function ready(kind, hasImg, hasGemini){
+    return (ROUTES[kind] || ROUTES.fast).filter(function(id){
+      var t = T[id]; return t && (!hasImg || t.vision) && (t.prov === "gemini" ? hasGemini : !!keyOf(t.prov)) && !cooling(id) && !cooling(t.prov);
+    });
+  }
+  function panel(ids, ask, onStage){
+    if (!ids || ids.length < 2) return ask();   // 只有一位老師可以用：照以前的方式
+    var left = ids.slice(), votes = [], stage = function(n){ try{ onStage && onStage(n); }catch(_){} };
+    var one = function(){   // 請下一位；沒連上就再換下一位，都沒有就 null
+      var id = left.shift(); if (!id) return Promise.resolve(null);
+      return Promise.resolve().then(function(){ return ask(id); }).then(function(r){ if (!r || !r.tch) throw new Error("none"); r.ord = ids.indexOf(id); votes.push(r); return r; }).catch(function(){ return one(); });
+    };
     var out = function(r, note){ r.note = note; r.votes = votes.map(function(v){ return nameOf(v.tch) + " " + v.sc + " 分"; }); return r; };
-    return more().then(function(b){
-      if (!b) return first;
-      if (b.sc === first.sc) return out(first, "🔍 " + nameOf(b.tch) + "也看過了，結果一樣");
-      if (easy){ var top = b.sc > first.sc ? b : first; return out(top, "🔍 兩位 AI 老師一起看過，採用分數比較高的（" + nameOf(top.tch) + "）"); }
-      return more().then(function(c){
-        if (!c){ var hi = b.sc > first.sc ? b : first; return out(hi, "🔍 兩位 AI 老師看法不一樣，採用分數比較高的（" + nameOf(hi.tch) + "）"); }
-        var mid = votes.slice().sort(function(x, y){ return x.sc - y.sc; })[1];
-        return out(mid, "🔍 三位 AI 老師一起看過，" + (mid.sc > first.sc ? "分數改成 " + mid.sc + " 分" : mid.sc < first.sc ? "最後是 " + mid.sc + " 分" : "維持 " + mid.sc + " 分"));
+    stage(2);
+    return Promise.all([one(), one()]).then(function(){
+      votes.sort(function(x, y){ return x.ord - y.ord; });
+      if (!votes.length) return ask();
+      if (votes.length < 2) return votes[0];
+      var a = votes[0], b = votes[1], hi = b.sc > a.sc ? b : a;
+      if (a.sc === b.sc) return out(a, "🤝 " + nameOf(a.tch) + "和" + nameOf(b.tch) + "都看過了，結果一樣");
+      stage(3);
+      return one().then(function(c){
+        if (!c) return out(hi, "🤝 兩位 AI 老師看法不一樣，採用分數比較高的（" + nameOf(hi.tch) + "）");
+        return out(votes.slice().sort(function(x, y){ return x.sc - y.sc; })[1], "🤝 前兩位 AI 老師看法不一樣，請" + nameOf(c.tch) + "一起決定");
       });
     });
   }
-  window.AIRouter = {second: second, nameOf: nameOf, current: current, badge: badge, badgeEl: badgeEl, mark: mark, teacherOf: teacherOf, run: run, test: test, status: status, resetCool: resetCool, cancelAll: cancelAll, ROUTES: ROUTES, TEACHERS: T, TW: TW};
+  window.AIRouter = {panel: panel, ready: ready, nameOf: nameOf, current: current, badge: badge, badgeEl: badgeEl, mark: mark, teacherOf: teacherOf, run: run, test: test, status: status, resetCool: resetCool, cancelAll: cancelAll, ROUTES: ROUTES, TEACHERS: T, TW: TW};
 })();

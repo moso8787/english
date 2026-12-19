@@ -373,7 +373,7 @@
 
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
-<script src="ai-router.js?v=6"></script>
+<script src="ai-router.js?v=7"></script>
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
@@ -2911,11 +2911,13 @@
       if (pic) p = p.replace(/\n只回傳 JSON：[\s\S]*$/, "") + "\n附上的圖片是小朋友自己手寫的答案，上一次給 " + rs.sc + " 分，可能改錯了。請你自己重新看圖，不要相信上一次的辨識。" + EASY +
         "圖片上寫對了就 right 填 true，跟他說是老師看錯了、他寫對了；很確定有錯才填 false，並說清楚錯在圖片的哪裡。只看圖片，不可以只因為他說自己沒寫錯就改。" +
         "不可以說「要寫成甲、不是甲」這種兩邊一樣的話。\n只回傳 JSON：{\"right\":true 或 false,\"say\":\"要說給小朋友聽的話\"}";
-      callGemini(pic ? [{inlineData: {mimeType: "image/jpeg", data: pic}}, {text: p}] : p, {think: "low", temp: pic ? 0.1 : kind === "again" ? 0.8 : 0.4, timeout: 30000}).then(function(j){
+      (pic ? twice(function(who){ return callGemini([{inlineData: {mimeType: "image/jpeg", data: pic}}, {text: p}], {think: "low", temp: 0.1, timeout: 30000, skip: who}).then(function(x){ return {sc: x.right === true ? 1 : 0, tch: tchOf(x) || "gemini", j: x}; }); }, true, function(){}).then(function(v){ v.j.note = v.note; return v.j; })
+        : callGemini(p, {think: "low", temp: kind === "again" ? 0.8 : 0.4, timeout: 30000})).then(function(j){
         var t = String((j && (j.say || j.text)) || "").trim(); if (!t) throw new Error("empty");
         if (idx !== cur.i) return;
         tries.push(t);
-        out.innerHTML = botLine("talk", 56, tBh(j) + (kind === "ask" ? "<div class=\"muted\">🙋 你問：" + esc(text) + "</div>" : "<div class=\"muted\">🤔 換個講法：</div>") + esc(t));
+        out.innerHTML = botLine("talk", 56, tBh(j) + (kind === "ask" ? "<div class=\"muted\">🙋 你問：" + esc(text) + "</div>" : "<div class=\"muted\">🤔 換個講法：</div>") + esc(t) + ckNote(j.note));
+        if (rs.ink && rs.img) out.insertAdjacentHTML("afterbegin", myHand(rs.img, ""));   // 解答的時候也放上他寫的字
         if (pic && j.right === true && reScore(q0, idx, 1)) out.insertAdjacentHTML("beforeend", '<div class="ckNote"><b>✅ 分數改成 1 分了！</b></div>');
         else out.appendChild(checkBtn(t, tchOf(j)));
         say(t);
@@ -4142,12 +4144,11 @@
   // 🏷️ 2026-12-12 家長：AI 老師的回答上面標是哪一家（Gemini／Groq／DeepSeek），圖示在 ai-icons/
   function tBh(x){ try{ return window.AIRouter && AIRouter.badge ? AIRouter.badge(x) : ""; }catch(_){ return ""; } }
   function tchOf(j){ return j && j.__teacher || ""; }
-  // 🔍 2026-12-19 家長：不是滿分時自動請別的 AI 老師再看一次（規則在 ai-router.js 的 second）；✍️ 批改結果放上小朋友自己寫的字
-  function twice(ask, easy){
-    return ask().then(function(r){
-      if (!window.AIRouter || !AIRouter.second) return r;
-      return AIRouter.second(r, ask, function(n){ var b = document.querySelector("#qExp .abline b"); if (b && /正在看/.test(b.textContent)) b.textContent = "為了公平，請第 " + n + " 位 AI 老師也看一次…"; }, easy);
-    });
+  // 🤝 2026-12-19 家長：一次請兩位 AI 老師看，分不出來再請第三位（規則在 ai-router.js 的 panel）；✍️ 批改結果放上小朋友自己寫的字
+  function twice(ask, isImg, onStage){
+    if (!window.AIRouter || !AIRouter.panel) return ask();
+    return AIRouter.panel(AIRouter.ready(aiKind(isImg ? 1 : 0, {think: "low"}), !!isImg, hasGem()), ask, onStage || function(n){
+      var b = document.querySelector("#qExp .abline b"); if (b && /正在/.test(b.textContent)) b.textContent = n === 2 ? "兩位 AI 老師正在看你的答案…" : "兩位老師看法不一樣，第三位 AI 老師正在看…"; });
   }
   function ckNote(t){ return t ? '<div class="ckNote">' + esc(t) + "</div>" : ""; }
   function myHand(img, seen, label){
@@ -4165,12 +4166,16 @@
     var ps = typeof parts === "string" ? [{text: parts}] : parts;
     var images = ps.filter(function(p){ return p.inlineData; }).map(function(p){ return p.inlineData.data; });
     var text = ps.filter(function(p){ return p.text; }).map(function(p){ return p.text; }).join("\n");
+    var only = typeof opt.skip === "string" ? opt.skip : "";   // skip 是字串＝指定這一位老師；陣列＝不要找這幾位
+    return AIRouter.run({kind: aiKind(images.length, opt), text: text, images: images, temp: opt.temp, think: opt.think,
+      order: only ? [only] : undefined, skip: only ? undefined : opt.skip, limitMs: opt.skip ? (opt.limitMs || 20000) : undefined, quiet: !!opt.skip,
+      gemini: hasGem() ? function(){ return callGeminiCore(parts, opt); } : null});
+  }
+  function hasGem(){ return !!(String(store.get("gkey", "") || "").trim() || String(store.get("gkey2", "") || "").trim()); }
+  function aiKind(nImg, opt){
     var deep = opt.think === "medium" || opt.think === "high", subj = (cur && cur.unit && cur.unit.subject) || "";
-    var kind = opt.kind || (images.length ? (deep || subj === "chi" || subj === "math" ? "visionThink" : "vision")
-                                          : (deep || (opt.timeout || 0) >= 60000 ? "think" : subj === "chi" ? "chinese" : "teach"));
-    var hasG = !!(String(store.get("gkey", "") || "").trim() || String(store.get("gkey2", "") || "").trim());
-    return AIRouter.run({kind: kind, text: text, images: images, temp: opt.temp, think: opt.think, skip: opt.skip, limitMs: opt.skip ? (opt.limitMs || 15000) : undefined, quiet: !!opt.skip,
-      gemini: hasG ? function(){ return callGeminiCore(parts, opt); } : null});
+    return opt.kind || (nImg ? (deep || subj === "chi" || subj === "math" ? "visionThink" : "vision")
+                             : (deep || (opt.timeout || 0) >= 60000 ? "think" : subj === "chi" ? "chinese" : "teach"));
   }
   function callGeminiCore(parts, opt){
     opt = opt || {};
@@ -4209,14 +4214,10 @@
   }
 
   // AI 看算式
-  // 過程沒拿到滿分：請別的 AI 老師再看一次。第一位的結果先記在 e.r，等太久時就用它
+  // 算式也是兩位 AI 老師一起看。先看完的先記在 e.r，等太久時就用它
   function gradeWork2(e, img){
-    var top = e.chk.ok ? 1 : 0.5;   // 答案錯的最多 0.5 分
-    var ask = function(skip){ return gradeWork(e.q, e.pick, e.chk.ok, img, skip).then(function(r){ if (!skip) e.r = r; return {sc: scoreOf({chk: e.chk, r: r}) / top, tch: tchOf(r), r: r}; }); };
-    return ask().then(function(a){
-      if (!window.AIRouter || !AIRouter.second) return a.r;
-      return AIRouter.second(a, ask).then(function(x){ if (x.note) x.r.note = /一樣/.test(x.note) ? x.note : "🔍 好幾位 AI 老師一起看過你的算式"; return x.r; });
-    });
+    return twice(function(who){ return gradeWork(e.q, e.pick, e.chk.ok, img, who).then(function(r){ if (!e.r) e.r = r; return {sc: scoreOf({chk: e.chk, r: r}), tch: tchOf(r), r: r}; }); }, true, function(){})
+      .then(function(x){ if (x.note) x.r.note = x.note; return x.r; });
   }
   function gradeWork(q, a, ansOk, img, skip){
     var prompt = "你是台灣國小" + cur.unit.grade + "年級的數學老師，正在批改學生的手寫計算過程。\n" +

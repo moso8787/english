@@ -1456,7 +1456,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
 </div>
 
 <script src="ai-bot.js"></script>
-<script src="ai-router.js?v=6"></script>
+<script src="ai-router.js?v=7"></script>
 <script src="use-time.js"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
@@ -1484,7 +1484,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/19 第 102 版";
+  const APP_VER = "12/19 第 103 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -2648,7 +2648,7 @@ ${c.context || ""}
     const images = parts.filter(p => p.inlineData).map(p => p.inlineData.data);
     const text = typeof prompt === "string" ? prompt : prompt.text;
     const hasG = !!($("gkey").value.trim() || $("gkey2").value.trim());
-    return AIRouter.run({kind: images.length ? "vision" : "fast", text, images, temp: 0.6, skip: prompt.skip, limitMs: prompt.skip ? 15000 : undefined, quiet: !!prompt.skip,
+    return AIRouter.run({kind: images.length ? "vision" : "fast", text, images, temp: 0.6, order: prompt.skip ? [prompt.skip] : undefined, limitMs: prompt.skip ? 20000 : undefined, quiet: !!prompt.skip,
       onText: onText ? (t => { try{ onText(t); }catch(_){} }) : null,
       gemini: hasG ? (isLive => geminiCore(prompt, onText ? (t => { if (isLive()) onText(t); }) : null, onModel)) : null});
   }
@@ -8578,12 +8578,10 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
   })();
   const HAND_READ = "圖片是國小學生在 iPad 上用筆手寫的英文。請「照筆跡」一個字母一個字母辨識，看到什麼就寫什麼：不要自動把拼錯的字改成正確的單字、不要猜他想寫什麼、不要補上漏掉的字母；真的完全看不出來的字母才用 ? 表示。大小寫照他寫的。辨識要寬鬆：線條歪、抖、黏在一起、沒接好都沒關係；一個字母模稜兩可（例如 a／o、n／r、u／v、i／l）時，選能拼成正確英文單字的那一個；只有很確定是別的字母才照錯的寫。";
   async function voReadHand(img, skip){ const r = await gemini({parts: [{inlineData: {mimeType: "image/jpeg", data: img}}], skip, text: HAND_READ + "\n只回傳 JSON：{\"seen\":\"學生實際寫的英文\"}"}); return {seen: String((r && r.seen) || "").trim(), tch: (r && r.__teacher) || ""}; }
-  // 🔍 2026-12-19 家長：AI 老師有時候會看錯字 → 跟答案不一樣時，請別的 AI 老師再讀一次（不告訴他答案，規則在 ai-router.js 的 second）
-  async function voReadTwice(img, en){
-    const ask = async skip => { const r = await voReadHand(img, skip); r.sc = r.seen && voNorm(r.seen) === voNorm(en) ? 1 : 0; return r; };
-    const a = await ask(); if (!a.seen || !window.AIRouter || !AIRouter.second) return a;
-    return AIRouter.second(a, ask, n => voQ && voW().en === en && !voQ.answered && thinkIn($("voQRes"), "為了公平，請第 " + n + " 位 AI 老師也看一次…"), true);
-  }
+  // 🤝 2026-12-19 家長：一次請兩位 AI 老師看，分不出來再請第三位（規則在 ai-router.js 的 panel；讀字時不告訴老師答案）
+  const voTwo = (w, ask) => !window.AIRouter || !AIRouter.panel ? ask() : AIRouter.panel(AIRouter.ready("vision", true, !!($("gkey").value.trim() || $("gkey2").value.trim())), ask,
+    n => voQ && voW() === w && !voQ.answered && thinkIn($("voQRes"), n === 2 ? "兩位 AI 老師正在看你寫的…" : "兩位老師看法不一樣，第三位 AI 老師正在看…"));
+  const voReadTwice = (img, w) => voTwo(w, async who => { const r = await voReadHand(img, who); r.sc = r.seen && voNorm(r.seen) === voNorm(w.en) ? 1 : 0; if (!r.seen) r.tch = ""; return r; });
   function voStart(st, kind, only){
     if (kind === "sent" && !only){   // ✍️ 造句：從這本挑 5 個字（沒考過造句的優先），每天最多 dayMax 次
       const mx = dayMax(), n = runsToday((st.scores || {})[curReader], "runs_sent"); if (mx && n >= mx){ limitPop("✍️ 造句「" + st.title + "」", n); return; }
@@ -8689,7 +8687,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
     if (!$("voPadBox").hidden){   // ✍️ 手寫：AI 老師照筆跡讀出字母，再照原本的方式對答案（AI 不會幫忙拼對）
       const img = voPad.jpeg(); if (!img){ $("voQRes").textContent = "⚠️ 先用筆寫在格子裡"; return; }
       voQ.busy = true; $("voCheck").disabled = true; thinkIn($("voQRes"), "AI 老師在看你寫的字母…");
-      let rd = null; try{ rd = await voReadTwice(img, w.en); }catch(e){}
+      let rd = null; try{ rd = await voReadTwice(img, w); }catch(e){}
       typed = rd ? rd.seen : ""; voQ.ckNote = rd && rd.note || "";
       voQ.busy = false; $("voCheck").disabled = false;
       if (!voQ || voW() !== w) return;
@@ -8730,7 +8728,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
     const fixSc = x => { let c = +x.sc; if (!(c === 0 || c === 0.5 || c === 1)) c = c >= 0.75 ? 1 : c >= 0.25 ? 0.5 : 0; if (c > 0 && !voNorm(String(x.seen || "")).includes(voNorm(w.en).split(" ")[0])) c = 0; return c; };   // 句子裡要看得到這個字
     const ask = async skip => { const x = await gemini({parts: [{inlineData: {mimeType: "image/jpeg", data: img}}], skip, text: HAND_READ + "\n你是台灣國小英語老師。學生要用「" + w.en + "」（" + (w.zh || "") + "）寫一個英文句子。先照筆跡讀出句子，再評分：1＝有用到、文法大致正確、拼字正確、意思合理；0.5＝有用到但有小錯（拼錯 1～2 個字、少 s、開頭沒大寫、少句點）；0＝沒用到、看不懂或寫成中文。不要因為句子簡單就扣分。\n只回傳 JSON：{\"seen\":\"學生實際寫的句子\",\"sc\":1,\"comment\":\"1～2 句中文講評，拼錯的字要寫出正確拼法\",\"better\":\"不是滿分時，給一個改好的句子\"}"}); return {sc: fixSc(x), tch: x.__teacher || "", r: x}; };
     let ck = null;
-    try{ ck = await ask(); if (window.AIRouter && AIRouter.second) ck = await AIRouter.second(ck, ask, n => voQ && voW() === w && !voQ.answered && thinkIn(res, "為了公平，請第 " + n + " 位 AI 老師也看一次…"), true); r = ck.r; }catch(e){}
+    try{ ck = await voTwo(w, ask); r = ck.r; }catch(e){}
     voQ.busy = false; $("voCheck").disabled = false;
     if (!voQ || voW() !== w) return;
     if (!r){ res.textContent = "😵 AI 老師這次沒連上，等一下再按一次「交出句子」"; return; }
