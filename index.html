@@ -1484,7 +1484,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/18 第 99 版";
+  const APP_VER = "12/19 第 100 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -3933,11 +3933,35 @@ AI 扮演：${$("cAiRole").value.trim() || "請你決定"}；學生扮演：${$(
     box.append(stale, again);
   }
   $("makeBrief").onclick = () => makeBrief();
+  // 2026-12-19 家長：隨機開始優先挑「沒開始過」的，再來才是練過次數最少的
+  // 開始過但沒完成的對話不會進 chatHist，另外記在 topicStart（只存在這台，分人）
+  const startWho = () => { let me; try{ me = curReader; }catch(_){ me = store.get("reader", ""); } return String(me || "_"); };
+  function markTopicStart(t){
+    const all = store.get("topicStart", {}) || {}, w = startWho();
+    (all[w] = all[w] || {})[topicNorm(t)] = Date.now(); store.set("topicStart", all);
+  }
+  function pickRandomTopic(){
+    const cnt = {}; Object.entries(practiceCounts()).forEach(([t, n]) => { const k = topicNorm(t); cnt[k] = (cnt[k] || 0) + n; });
+    const begun = (store.get("topicStart", {}) || {})[startWho()] || {};
+    const rank = x => { const k = topicNorm(x.t); return cnt[k] ? cnt[k] * 2 : begun[k] ? 1 : 0; };   // 0 沒開始過、1 開始過沒完成、2 練過 1 次、4 練過 2 次…
+    const least = list => { const m = Math.min(...list.map(rank)); return list.filter(x => rank(x) === m); };
+    // 畫面上有沒開始過的就從裡面挑；都開始過了，大人改從整個分類找（小朋友只挑畫面上的：最近單元）
+    let pool = shownTopics.filter(x => rank(x) === 0);
+    if (!pool.length){
+      const all = kidCatOf() ? shownTopics : adultTopics().filter(x => topicCat === "全部" || x.c === topicCat);
+      pool = least(all.length ? all : shownTopics.length ? shownTopics : adultTopics());
+    }
+    // 同樣少的：練得比較少的分類機會比較大
+    const catN = {}; allTopics().forEach(x => { catN[x.c] = (catN[x.c] || 0) + (cnt[topicNorm(x.t)] || 0); });
+    const w = pool.map(x => 1 / (1 + (catN[x.c] || 0)));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0);
+    return pool.find((x, i) => (r -= w[i]) < 0) || pool[pool.length - 1];
+  }
   // 隨機挑一個情境，產生說明後直接開始對話
   $("randomStart").onclick = async () => {
     if (briefBusy) return;
-    const pool = shownTopics.length ? shownTopics : allTopics();
-    const tp = pool[Math.floor(Math.random() * pool.length)];
+    const tp = pickRandomTopic();
+    if (!shownTopics.some(x => x.t === tp.t)) renderTopicChips([tp, ...shownTopics.slice(0, 14)], false);
     const chips = [...$("topicChips").querySelectorAll(".topic")];
     chips.forEach(x => x.classList.toggle("on", x.firstChild && x.firstChild.textContent === tp.t));
     $("cTopic").value = tp.t; $("cAiRole").value = tp.ai || ""; $("cMeRole").value = tp.me || "";
@@ -4146,6 +4170,7 @@ ${historyText()}
     chat = { topic: brief.topic, aiRole: $("cAiRole").value.trim() || "對話夥伴 Partner", meRole: $("cMeRole").value.trim() || "你自己 Yourself",
              level: $("cLevel").value, brief: {...brief, goals: brief.goals.slice(), kw: (brief.kw || []).slice()}, goalsDone: new Set(), turns: [], hints: [], target: null, practiceOnly: false,
              stats: [], aiDoneAt: null, origGoals: brief.goals.length, hintUsed: false, finished: false, startAt: Date.now() };
+    markTopicStart(chat.topic);
     $("cTitle").textContent = "💬 " + chat.topic;
     $("cRoles").textContent = "AI：" + chat.aiRole + "　｜　你：" + chat.meRole;
     $("chatLog").innerHTML = ""; $("hintBox").hidden = true; $("cTarget").hidden = true;
