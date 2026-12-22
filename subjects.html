@@ -373,7 +373,8 @@
 
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
-<script src="ai-router.js?v=7"></script>
+<script src="ai-router.js?v=8"></script>
+<script src="paper-check.js?v=1"></script>
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
@@ -1191,6 +1192,12 @@
       d.innerHTML = '<div style="font-size:34px;min-width:44px;text-align:center">' + (got ? (o.c === "y" ? "💛" : "❤️") : "🤍") + '<div style="font-size:14px;font-weight:800">' + H.h + "</div></div>";
       d.appendChild(right); sb.appendChild(d);
     });
+    if (window.PaperCheck && PaperCheck.on(kidName(), u.id)){   // 📄 評量測驗卷（2026-12-22 家長，paper-check.js）
+      var pre = u.id.replace(/\d+$/, "");
+      sb.appendChild(PaperCheck.row({name: kidName(), uid: u.id, title: u.title, book: u.book, grade: u.grade, subjName: u.subjName, lock: lock,
+        siblings: UNITS.filter(function(x){ return x.id.indexOf(pre) === 0 && /-\d+$/.test(x.id); }).map(function(x){ return x.title; }),
+        hasGem: hasGem, gemini: callGeminiCore, askPin: askPin, checkin: subCheckin, sync: function(){ syncSoon(500); }}));
+    }
     $("ruleNote").textContent = "點數照" + (u.subjName || "國語") + "的規則：每答對 1 題有點數（每一關每天第一次考完才給）。同一顆心每天最多考 2 次。";
   }
 
@@ -4133,9 +4140,9 @@
   // 跟英文 App 同一套：ref "ck:名字小寫:日期"（雲端靠它擋重複，兩邊不會重複簽到）、點數表 ptRules.ck、連續 chestDay 天得到 chestTier 寶箱（放進 🎒 背包）
   var CK_DEF = "5,5,10,5,10,10,30", ckBusy = false;
   function dkOf(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
-  function subCheckin(){
-    if (!cloudOn() || ckBusy || !cur.kid) return;
-    var name = kidName(), nk = nameKey(name), d = today(), mark = store.get("subCkDone", {}) || {};
+  function subCheckin(who){   // who：指定小朋友（📄 評量改完時可能已經換到別頁）
+    if (!cloudOn() || ckBusy || (!cur.kid && !who)) return;
+    var name = who || kidName(), nk = nameKey(name), d = today(), mark = store.get("subCkDone", {}) || {};
     if (!name || mark[nk] === d) return;
     ckBusy = true;
     fetch(cloud.url + (cloud.url.indexOf("?") >= 0 ? "&" : "?") + "key=" + encodeURIComponent(cloud.key) + "&_=" + Date.now())
@@ -4251,7 +4258,7 @@
     function next(i){
       if (i >= tries.length) return Promise.reject(new Error(last || "AI 暫時沒有回應，等一下再試"));
       var t = tries[i], think = opt.think || "low";
-      var gen = {responseMimeType:"application/json", temperature: opt.temp == null ? 0.8 : opt.temp, maxOutputTokens:8192};
+      var gen = {responseMimeType:"application/json", temperature: opt.temp == null ? 0.8 : opt.temp, maxOutputTokens: opt.maxTok || 8192};
       gen.thinkingConfig = /2\.5/.test(t.m) ? {thinkingBudget: think === "low" ? 0 : think === "high" ? 8192 : 2048} : {thinkingLevel: think};
       var ctl = window.AbortController ? new AbortController() : null;
       var timer = setTimeout(function(){ ctl && ctl.abort(); }, opt.timeout || 30000);

@@ -115,9 +115,21 @@
       });
       o.write = wr;
     }
+    if (a.paper || b.paper) o.paper = mergePaper(a.paper, b.paper);
     if (a.v2 || b.v2) o.v2 = 1;
     var HN = o.heartN || 10;
     return Object.assign(o, {best: best, paid: Math.max(a.paid || 0, b.paid || 0), hearts: H.slice(), passN: H.length, pass: H.length >= HN, chest: H.length >= 5, chest2: H.length >= HN, hist: hist.slice(-40), last: last});
+  }
+  // 📄 評量測驗卷（2026-12-22）：最高分取大的（爸媽往下改過的以比較晚改的那份為準），歷史合在一起，最近一次和「等爸媽確認」用比較新的
+  function mergePaper(a, b){
+    if (!a || !b) return a || b;
+    var seen = {}, hist = (a.hist || []).concat(b.hist || []).filter(function(h){ if (seen[h.t]) return false; seen[h.t] = 1; return true; }).sort(function(x, y){ return x.t - y.t; });
+    var la = a.last || {}, lb = b.last || {}, pn = (b.pendAt || 0) > (a.pendAt || 0) ? b : a, ba = a.bestAt || 0, bb = b.bestAt || 0, bn = bb > ba ? b : a;
+    var best = ba === bb ? Math.max(a.best || 0, b.best || 0) : Math.max.apply(null, [bn.best || 0].concat(hist.filter(function(h){ return h.t > (bn.bestAt || 0); }).map(function(h){ return h.s; })));
+    var o = {best: best, n: Math.max(a.n || 0, b.n || 0, hist.length), hist: hist.slice(-15)}, d = [a.d, b.d].filter(Boolean).sort()[0];
+    if (la.t || lb.t) o.last = (lb.t || 0) > (la.t || 0) ? lb : la;
+    if (d && best >= 80) o.d = d; if (pn.pend) o.pend = pn.pend; if (pn.pendAt) o.pendAt = pn.pendAt; if (bn.bestAt) o.bestAt = bn.bestAt;
+    return o;
   }
   function mergeStats(a, b){
     if (!a) return b; if (!b) return a;

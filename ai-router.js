@@ -68,7 +68,7 @@
       content = [{type: "text", text: job.text}].concat(imgs.map(function(b){ return {type: "image_url", image_url: {url: /^data:/.test(b) ? b : "data:image/jpeg;base64," + b}}; }));
     }
     var deep = job.think === "medium" || job.think === "high";
-    var body = {model: t.model, messages: [{role: "system", content: TW}, {role: "user", content: content}], temperature: job.temp == null ? 0.6 : job.temp, max_tokens: 8192};
+    var body = {model: t.model, messages: [{role: "system", content: TW}, {role: "user", content: content}], temperature: job.temp == null ? 0.6 : job.temp, max_tokens: job.maxTokens || 8192};
     if (!plain){
       body.response_format = {type: "json_object"};
       if (t.prov === "groq" && t.reason) body.reasoning_effort = deep ? job.think : "low";
