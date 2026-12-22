@@ -374,7 +374,7 @@
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
 <script src="ai-router.js?v=8"></script>
-<script src="paper-check.js?v=1"></script>
+<script src="paper-check.js?v=2"></script>
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
@@ -1196,7 +1196,7 @@
       var pre = u.id.replace(/\d+$/, "");
       sb.appendChild(PaperCheck.row({name: kidName(), uid: u.id, title: u.title, book: u.book, grade: u.grade, subjName: u.subjName, lock: lock,
         siblings: UNITS.filter(function(x){ return x.id.indexOf(pre) === 0 && /-\d+$/.test(x.id); }).map(function(x){ return x.title; }),
-        hasGem: hasGem, gemini: callGeminiCore, askPin: askPin, checkin: subCheckin, sync: function(){ syncSoon(500); }}));
+        hasGem: hasGem, gemini: callGeminiCore, askPin: askPin, checkin: subCheckin, send: send, cloudOn: cloudOn, sync: function(){ syncSoon(500); }}));
     }
     $("ruleNote").textContent = "點數照" + (u.subjName || "國語") + "的規則：每答對 1 題有點數（每一關每天第一次考完才給）。同一顆心每天最多考 2 次。";
   }

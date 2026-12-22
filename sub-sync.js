@@ -128,6 +128,7 @@
     var best = ba === bb ? Math.max(a.best || 0, b.best || 0) : Math.max.apply(null, [bn.best || 0].concat(hist.filter(function(h){ return h.t > (bn.bestAt || 0); }).map(function(h){ return h.s; })));
     var o = {best: best, n: Math.max(a.n || 0, b.n || 0, hist.length), hist: hist.slice(-15)}, d = [a.d, b.d].filter(Boolean).sort()[0];
     if (la.t || lb.t) o.last = (lb.t || 0) > (la.t || 0) ? lb : la;
+    var fx = [a.fix, b.fix].filter(Boolean).sort()[0]; if (fx) o.fix = fx;
     if (d && best >= 80) o.d = d; if (pn.pend) o.pend = pn.pend; if (pn.pendAt) o.pendAt = pn.pendAt; if (bn.bestAt) o.bestAt = bn.bestAt;
     return o;
   }
