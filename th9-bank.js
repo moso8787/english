@@ -767,6 +767,7 @@ function TH_SETUP(T){
     var n = (u.plan || []).length, qL = u.quizL || n + 1;   // quizL：上完第幾堂開小考（Yuna 第 5 堂 Review；Howard 第 4 堂上完，第 5 堂就考 Quiz）
     H.push({h: H.length + 1, kind: "q", quiz: 0, L: qL, name: u.review ? "Test 模擬考 A" : "單元小考 A", desc: "照補習班考卷：聽力 3 題 12 分、拼寫 8 題 48 分、寫句子 4 題 40 分"});
     H.push({h: H.length + 1, kind: "q", quiz: 1, L: qL, name: u.review ? "Test 模擬考 B" : "單元小考 B", desc: "換一份，小考 A 和前面錯過的優先"});
+    (u.pastSets || []).forEach(function(p, i){ H.push({h: H.length + 1, kind: "p", pset: i, L: 1, name: p.name, desc: p.desc}); });   // 動詞過去式：接在最後面，前面的心號碼不變
     return H;
   };
   var star = function(p){ return p >= 1 ? 5 : p >= 0.85 ? 4 : p >= 0.7 ? 3 : p >= 0.5 ? 2 : p > 0 ? 1 : 0; };
@@ -796,7 +797,7 @@ function TH_SETUP(T){
       });
       var wr = rec.write || {};
       T.hearts(u).forEach(function(H){
-        if (H.kind === "q") return;
+        if (H.kind === "q" || H.kind === "p") return;
         // 跟讀的課文：Yuna 是家長上傳的 th9-u1-L1-w；Howard 用英文 App 內建的課本課文（plan 的 wb／rb，可以好幾份，取平均）
         var keys = H.bids && H.bids.length ? H.bids : [T.bid + "-" + u.key + "-L" + H.L + "-" + H.kind];
         // 2026-12-15：拆成「跟讀 1、2、3…」的（splitOf＝原本的 bookId）就用拆好的那幾份，每份都算
@@ -1471,7 +1472,46 @@ window.TH5 = {
     for (var i = 0; i < 8; i++) us.forEach(function(u){ var w = (u.write || [])[i]; if (w) R.write.push(Object.assign({}, w, {L: 1, sit: "（Unit " + u.no + "）" + w.sit})); });
     return R;
   }
+  // 2026-12-24 家長：老師說 Howard 動詞過去式不太會 → Review 1 加 2 顆「過去式」心（課本 p.84 顏色標 Unit 1～3 的 30 個動詞，句子自己出的）
+  //   [原形, 中文, 過去式, 記法, 句子, 另外兩個錯的選項]
+  var PAST1 = [
+    {name: "過去式心 ①不規則", desc: "Unit 1～3 不規則動詞 15 個：看原形寫過去式，再做 5 題句子（要背起來的）", verbs: [
+      ["put", "放", "put", "put 的過去式跟原形一樣，不用變", "Dad ___ the box down an hour ago.", ["putted", "puts"]],
+      ["go", "去", "went", "go 整個字換成 went", "We ___ outside yesterday afternoon.", ["goed", "goes"]],
+      ["give", "給", "gave", "i 變 a：give → gave", "Becky ___ a gift to Wally last night.", ["gived", "gives"]],
+      ["take", "拿；帶", "took", "take → took，跟 shake → shook 一樣變 -ook", "Pam ___ off her boots an hour ago.", ["taked", "takes"]],
+      ["run", "跑", "ran", "u 變 a：run → ran", "Tim ___ upstairs last night.", ["runned", "runs"]],
+      ["shake", "搖", "shook", "shake → shook，跟 take → took 一樣變 -ook", "Paul ___ the gift yesterday.", ["shaked", "shakes"]],
+      ["wake", "醒來", "woke", "a 變 o：wake → woke，跟 drive → drove 一樣有 o_e", "I ___ up at six yesterday morning.", ["waked", "wakes"]],
+      ["blow", "吹", "blew", "ow 變 ew：blow → blew", "The wind ___ my hat away yesterday.", ["blowed", "blows"]],
+      ["fall", "掉落；跌倒", "fell", "a 變 e：fall → fell", "The boy ___ down in the park yesterday.", ["falled", "falls"]],
+      ["get", "得到；（get up 起床）", "got", "e 變 o：get → got", "Mom ___ up early yesterday.", ["getted", "gets"]],
+      ["meet", "碰面", "met", "兩個 e 變一個 e：meet → met", "They ___ at the bus stop last Friday.", ["meeted", "meets"]],
+      ["drive", "開車", "drove", "i 變 o：drive → drove，不是 drived", "Grandpa ___ a truck last year.", ["drived", "drives"]],
+      ["make", "做", "made", "k 變 d：make → made", "The baby ___ a mess last night.", ["maked", "makes"]],
+      ["bring", "帶來", "brought", "bring → brought，後面是 -ought，gh 不發音", "Susie ___ some cookies to school yesterday.", ["bringed", "brings"]],
+      ["cut", "切；剪", "cut", "cut 的過去式跟原形一樣，不用變", "Dad ___ up the wood last Sunday.", ["cutted", "cuts"]]
+    ]},
+    {name: "過去式心 ②規則 -ed", desc: "Unit 1～3 規則動詞 15 個：看原形寫過去式，再做 5 題句子（加 -ed、-d，或 y 變 i 加 -ed）", verbs: [
+      ["stay", "停留；待在", "stayed", "y 前面是母音 a，直接加 -ed", "We ___ inside yesterday.", ["staied", "stays"]],
+      ["turn", "轉；（turn on 打開）", "turned", "直接加 -ed", "Paul ___ on the TV an hour ago.", ["turnd", "turns"]],
+      ["close", "關", "closed", "字尾有 e，只加 -d", "Mom ___ the door last night.", ["closeed", "closes"]],
+      ["open", "打開", "opened", "直接加 -ed，n 不用重複", "Tim ___ the window this morning. It is closed now.", ["openned", "opens"]],
+      ["pick", "撿；（pick up 撿起）", "picked", "直接加 -ed", "Wally ___ up the toys last night.", ["pickd", "picks"]],
+      ["answer", "回答；接（電話）", "answered", "直接加 -ed，r 不用重複", "Dad ___ the telephone two minutes ago.", ["answerred", "answers"]],
+      ["hurry", "趕快", "hurried", "y 前面是子音 r，把 y 變 i 再加 -ed", "The girl ___ to school yesterday.", ["hurryed", "hurries"]],
+      ["pull", "拉", "pulled", "直接加 -ed", "The dog ___ the rope yesterday.", ["puled", "pulls"]],
+      ["push", "推", "pushed", "直接加 -ed", "The men ___ the car last night.", ["pushd", "pushes"]],
+      ["cheer", "歡呼", "cheered", "直接加 -ed，r 不用重複", "The children ___ after the game yesterday.", ["cheerred", "cheers"]],
+      ["lift", "舉起", "lifted", "直接加 -ed，t 後面的 -ed 唸 [ɪd]", "Uncle Bill ___ a heavy box yesterday.", ["liftd", "lifts"]],
+      ["miss", "想念；錯過", "missed", "直接加 -ed", "Pam ___ his grandma last summer.", ["missd", "misses"]],
+      ["walk", "走路", "walked", "直接加 -ed", "They ___ around the neighborhood last Sunday.", ["walkd", "walks"]],
+      ["start", "開始", "started", "直接加 -ed，t 後面的 -ed 唸 [ɪd]", "It ___ raining an hour ago.", ["startd", "starts"]],
+      ["finish", "完成", "finished", "直接加 -ed", "Becky ___ cleaning her room last night.", ["finishd", "finishes"]]
+    ]}
+  ];
   var R1 = mkReview({
+    pastSets: PAST1, greenN: 4,   // 綠寶箱照舊看第 1～4 顆心
     no: "R1", key: "r1", title: "Review 1（Test 1 複習）", pages: "p.28–29", span: "Unit 1～3",
     lessons: ["2026-12-11", "2026-12-18"],   // 12/11 Unit 3 Lesson 4 上完就開；12/18（五）Class 16 考 Test 1
     plan: [{L: 1, w: "Unit 1～3 單字總複習＋p.29 短文 Typhoons", wb: ["r1-a"], r: "p.29 短文 Tunnels", rb: ["r1-b"], noSay: true}]

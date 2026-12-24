@@ -1007,8 +1007,8 @@ function engChest(uid){
   }
   var tu = thUnitOf(uid);
   if (tu){
-    var sg = (recU(uid) || {}).stages || {}, HS = tu.T.hearts(tu), n1 = Math.min(6, HS.length), ok = function(a, b){ for (var h = a; h <= b; h++) if (!((sg[h] || {}).st >= 4)) return false; return true; };
-    return {green: ok(1, n1), blue: HS.length > n1 && ok(n1 + 1, HS.length), gN: n1, bN: HS.length, th: true};
+    var sg = (recU(uid) || {}).stages || {}, HS = tu.T.hearts(tu), n1 = tu.greenN || Math.min(6, HS.length), ok = function(a, b){ for (var h = a; h <= b; h++) if (!((sg[h] || {}).st >= 4)) return false; return true; };
+    return {green: ok(1, n1), blue: !tu.greenN && HS.length > n1 && ok(n1 + 1, HS.length), gN: n1, bN: HS.length, th: true};
   }
   if (uid.indexOf("eng:U:") === 0){
     var r = recU(uid), mx = (r && r.max) || 5, got = r ? Math.min(r.best || 0, mx) : 0, g1 = Math.ceil(mx * .6);
