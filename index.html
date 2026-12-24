@@ -1485,7 +1485,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/19 第 104 版";
+  const APP_VER = "12/24 第 105 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -8998,18 +8998,50 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
     }
     return r1(local);
   }
+  // ⬆️ 升級獎勵（第 105 版修正：換網頁、重新登入時點數暫時暴增）
+  //  以前：這台還沒拿到雲端經驗值時，先用「這台的紀錄」算等級（比較低），雲端資料一到就以為一口氣升了好幾級，
+  //  把以前別台給過的升級獎勵全部重送一次（雲端靠 ref 擋掉不會真的多記，但送完之前畫面會多算、還會跳升級視窗）。
+  //  現在：有連雲端就等雲端經驗值到了才判斷；第一次看到這個人直接記成目前等級；升級獎勵先問雲端是不是新的，
+  //  只有雲端說「新的」才算進這台的紀錄、跳視窗、放寶箱。連不上雲端才照舊排隊。
   function lvCheck(rid){
+    if (cloudOn() && !cloudEarned) return;
     const nm = nameKey(readerName(rid)), L = lvOf(xpOf(rid));
-    if (!(nm in lvSeen)){ lvSeen[nm] = lvInit ? 1 : L; store.set("lvSeen", lvSeen); if (!lvInit || L <= 1) return; } // 開啟時已經有的等級不補發；之後新加的人從 Lv1 開始算
+    if (!(nm in lvSeen)){ lvSeen[nm] = L; store.set("lvSeen", lvSeen); return; } // 這台第一次看到這個人：目前的等級就當起點，不補發
     if (L <= lvSeen[nm]) return;
     const from = lvSeen[nm]; lvSeen[nm] = L; store.set("lvSeen", lvSeen);
+    const xpNow = xpOf(rid), list = [];
+    for (let n = from + 1; n <= L; n++) list.push({n, a: r1(lvReward(n === L ? xpNow : LV[n - 1][0])), why: "⬆️ 升到 Lv" + n + " " + LV[n - 1][1] + " " + LV[n - 1][2], ref: "lv:" + nm + ":" + n});
+    lvAward(rid, nm, from, L, list);
+  }
+  async function lvAward(rid, nm, from, L, list){
+    let ok = null;   // 雲端確認是新的那幾級
+    if (cloudOn()){
+      try{
+        ok = new Set();
+        for (const x of list){
+          if (!(x.a > 0)){ ok.add(x.n); continue; }
+          if (ptLog.some(e => e.ref === x.ref && e.r === rid)) continue;   // 這台給過了
+          const res = await fetch(ptCloud.url, {method: "POST", body: JSON.stringify({action: "earn", key: ptCloud.key, name: readerName(rid), amt: x.a, why: x.why, ref: x.ref, qid: "q" + Date.now() + Math.random().toString(36).slice(2, 7)})});
+          const j = await res.json();
+          if (!j || j.ok === false) throw new Error((j && j.error) || "連線失敗");
+          if (j.balances) cloudBal = j.balances;
+          if (j.earned && j.xpv >= 2) cloudEarned = j.earned;
+          if (j.added !== false){ ok.add(x.n); ptLog.push({r: rid, t: Date.now(), amt: x.a, why: x.why, ref: x.ref, kind: "earn"}); }
+        }
+        if (ptLog.length > 5000) ptLog = ptLog.slice(-5000);
+        store.set("points", ptLog);
+      }catch(_){ ok = null; }
+    }
     let bonus = 0;
-    const xpNow = xpOf(rid);
-    for (let n = from + 1; n <= L; n++){ const a = lvReward(n === L ? xpNow : LV[n - 1][0]); if (a > 0) bonus = r1(bonus + ptEarn(a, "⬆️ 升到 Lv" + n + " " + LV[n - 1][1] + " " + LV[n - 1][2], "lv:" + nm + ":" + n, true, rid)); }
+    if (ok === null){ list.forEach(x => { if (x.a > 0) bonus = r1(bonus + ptEarn(x.a, x.why, x.ref, true, rid)); }); ok = new Set(list.map(x => x.n)); }   // 連不上雲端：照舊排隊
+    else list.forEach(x => { if (ok.has(x.n) && x.a > 0) bonus = r1(bonus + x.a); });
+    const paid = list.filter(x => x.a > 0), fresh = paid.length ? paid.filter(x => ok.has(x.n)) : list;   // 沒設升級點數就沒辦法問雲端，照舊跳
+    if (!fresh.length && cloudOn()){ try{ ptRender(true); renderReaders(); }catch(_){} return; }   // 都是別台給過的：不跳視窗
     lvPop(rid, from, L, bonus);
     const lc = lvChests(), got = [];
-    for (let n = from + 1; n <= L; n++){ const t = lc[n]; if (!t) continue; if (bagAdd(rid, t, "升到 Lv" + n, "lv:chest:" + nm + ":" + n)) got.push([n, t]); }
+    for (let n = from + 1; n <= L; n++){ const t = lc[n]; if (!t || !ok.has(n)) continue; if (bagAdd(rid, t, "升到 Lv" + n, "lv:chest:" + nm + ":" + n)) got.push([n, t]); }
     got.forEach(([n, t]) => setTimeout(() => bagGot(rid, t, "⬆️ " + readerName(rid) + " 升到 Lv" + n + "！"), 1100));
+    try{ ptRender(true); renderReaders(); }catch(_){}
   }
   // 跳出視窗排隊，簽到和升級不會疊在一起
   var popQ = [], popOn = false;
