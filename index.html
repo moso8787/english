@@ -1424,6 +1424,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     <div class="row"><label for="gkey2">備用 Gemini 金鑰</label><input type="password" id="gkey2" placeholder="（選填）另一個 Google 帳號的金鑰：第一組額度用完或塞車時自動換用" autocomplete="off"><button class="b" id="gtest2">測試</button></div>
     <div class="row"><label for="groqKey">Groq 金鑰</label><input type="password" id="groqKey" placeholder="（免費）console.groq.com 的金鑰：英文對話、口說教練會先用它，回得很快" autocomplete="off"><button class="b" id="groqTest">測試</button></div>
     <div class="row"><label for="dsKey">DeepSeek 金鑰</label><input type="password" id="dsKey" placeholder="（付費，很便宜）platform.deepseek.com 的金鑰：其他 AI 老師都在忙時的最後備胎" autocomplete="off"><button class="b" id="dsTest">測試</button></div>
+    <div class="row"><label for="gkeyPaid">💎 付費 Gemini 金鑰</label><input type="password" id="gkeyPaid" placeholder="（選填）每月贈送 10 美元額度的金鑰：批改難題用，免費 Gemini 用完時也會接手" autocomplete="off"><button class="b" id="gpTest">測試</button><span class="muted" id="gpInfo" role="status" style="font-size:13px;flex-basis:100%"></span></div>
     <div class="row"><label>AI 老師排班</label><span class="muted" id="aiRouteInfo" style="flex:1;min-width:0;font-size:13px"></span><button class="b" id="aiCoolReset">全部老師回來上班</button></div>
     <div class="row" id="gPrefRow"><label>優先用備用金鑰的人</label><span id="gPref"></span><span class="muted" style="font-size:12px;flex-basis:100%">勾起來的小朋友會先用「備用金鑰」，其他人先用第一組；用完或塞車時兩組會互相支援。這樣大家的額度比較不會互搶。</span></div>
     <div class="row"><label for="gmodel">AI 模型</label>
@@ -1457,7 +1458,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
 </div>
 
 <script src="ai-bot.js"></script>
-<script src="ai-router.js?v=8"></script>
+<script src="ai-router.js?v=9"></script>
 <script src="use-time.js"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
@@ -1485,7 +1486,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/24 第 105 版";
+  const APP_VER = "12/25 第 106 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -1504,7 +1505,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     try{
       const o = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
       if (o && o.app === "kousuo" && confirm("要用這組設定嗎？\n（Gemini 金鑰、Azure 金鑰、機器人網址和連線密碼會存到這台）")){
-        ["gkey", "gkey2", "azKey", "azRegion", "ptCloudUrl", "ptCloudKey", "groqKey", "dsKey"].forEach(k => { if (o[k]) store.set(k, o[k]); });
+        ["gkey", "gkey2", "azKey", "azRegion", "ptCloudUrl", "ptCloudKey", "groqKey", "dsKey", "gkeyPaid", "gPaidState"].forEach(k => { if (o[k]) store.set(k, o[k]); });
         if (o.ptPin) store.set("ptPin", o.ptPin);
         store.set("setupJustDone", Date.now());
       }
@@ -1528,7 +1529,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
   $("pause").value = store.get("pause", 1.5);
   $("lang").value = store.get("lang", "en-US");
   $("gkey").value = store.get("gkey", ""); $("gkey2").value = store.get("gkey2", "");
-  $("groqKey").value = store.get("groqKey", ""); $("dsKey").value = store.get("dsKey", "");
+  $("groqKey").value = store.get("groqKey", ""); $("dsKey").value = store.get("dsKey", ""); $("gkeyPaid").value = store.get("gkeyPaid", "");
   $("gmodel").value = store.get("gmodel", "gemini-3.6-flash");
   ["auto","rec","beep","aiAuto"].forEach(k => $(k).checked = store.get(k, true));
   $("sendMode").value = store.get("sendMode", store.get("autoSend", true) === false ? "manual" : "confirm");
@@ -1829,16 +1830,16 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     const g2 = $("gkey2").value.trim(); if ((g2 || byUser === "gkey2") && g2 !== store.get("gkey2", "")) store.set("gkey2", g2);
     if ((a || byUser === "azKey") && a !== store.get("azKey", "")) store.set("azKey", a);
     if (r && r !== store.get("azRegion", "")) store.set("azRegion", r);
-    ["groqKey", "dsKey"].forEach(id => { const v = $(id).value.trim(); if ((v || byUser === id) && v !== store.get(id, "")) store.set(id, v); });
+    ["groqKey", "dsKey", "gkeyPaid"].forEach(id => { const v = $(id).value.trim(); if ((v || byUser === id) && v !== store.get(id, "")){ store.set(id, v); if (id === "gkeyPaid") store.set("gPaidState", ""); } });
   }
   // 輸入框被瀏覽器清空時，把存好的金鑰填回去
   function restoreKeyFields(){
-    [["gkey", ""], ["gkey2", ""], ["azKey", ""], ["azRegion", "eastasia"], ["groqKey", ""], ["dsKey", ""]].forEach(([id, d]) => {
+    [["gkey", ""], ["gkey2", ""], ["azKey", ""], ["azRegion", "eastasia"], ["groqKey", ""], ["dsKey", ""], ["gkeyPaid", ""]].forEach(([id, d]) => {
       const v = store.get(id, d); if (!$(id).value.trim() && v) $(id).value = v;
     });
     try{ bkInfo(); }catch(_){}
   }
-  ["gkey","gkey2","azKey","azRegion","groqKey","dsKey"].forEach(id => { $(id).addEventListener("input", () => { flushKeys(id); try{ bkInfo(); }catch(_){} }); $(id).addEventListener("blur", () => flushKeys()); });
+  ["gkey","gkey2","azKey","azRegion","groqKey","dsKey","gkeyPaid"].forEach(id => { $(id).addEventListener("input", () => { flushKeys(id); try{ bkInfo(); }catch(_){} }); $(id).addEventListener("blur", () => flushKeys()); });
   $("gkey").addEventListener("change", () => refreshModels(true));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushKeys(); else restoreKeyFields(); });
   window.addEventListener("pagehide", () => flushKeys());
@@ -2885,10 +2886,27 @@ ${c.context || ""}
   }
   $("groqTest").onclick = () => oKeyTest("groq", "groqKey", "Groq 金鑰");
   $("dsTest").onclick = () => oKeyTest("ds", "dsKey", "DeepSeek 金鑰");
+  // 💎 2026-12-25 家長：付費 Gemini（每月贈送額度）
+  $("gpTest").onclick = async () => {
+    const k = $("gkeyPaid").value.trim(), out = $("gpInfo"), b = $("gpTest");
+    if (!k){ out.textContent = "❌ 請先貼上付費 Gemini 金鑰"; return; }
+    if ([$("gkey").value.trim(), $("gkey2").value.trim()].includes(k)){ out.textContent = "❌ 這把跟上面的 Gemini 金鑰一樣，請貼新專案的那一把"; return; }
+    b.disabled = true; out.textContent = "測試中…（最多等 1 分鐘）";
+    let msg;
+    try{
+      const r = await AIRouter.testPaid(k);
+      msg = r.state === "paid" ? "✅ 可以用，Gemini Pro 有回答，確定是付費層！" : "⚠️ 金鑰是對的，但這把還是免費層（Gemini Pro 不給用），所以先不排班。要到 AI Studio 幫這個專案設定帳單後再測一次。";
+    }catch(e){ const m = e.message; msg = "❌ 不能用：" + m + (/^401/.test(m) ? "（金鑰貼錯了）" : /^402|credit|prepay|billing/i.test(m) ? "（可能要先儲值或設定帳單）" : /^429/.test(m) ? "（沒有額度：可能還沒設定帳單，或餘額是 0）" : /^403/.test(m) ? "（這把金鑰沒有權限）" : ""); }
+    b.disabled = false; gpMsg = msg; aiRouteShow();
+  };
+  var gpMsg = "";
   function aiRouteShow(){
+    const pi = window.AIRouter && AIRouter.paidInfo ? AIRouter.paidInfo() : null;
+    if (pi && !$("gpTest").disabled) $("gpInfo").textContent = !pi.on ? gpMsg : (gpMsg || (pi.state === "paid" ? "✅ 付費層" : pi.state === "free" ? "⚠️ 還是免費層，沒有排班" : "還沒測試，請按「測試」")) +
+      "　這台估算：今天 $" + pi.today.toFixed(3) + "／上限 $" + pi.cap.toFixed(2) + "，這個月 $" + pi.month.toFixed(2) + "（美元；實際花費以 Google 帳單為準）";
     const box = $("aiRouteInfo"); if (!box || !window.AIRouter) return;
     const st = AIRouter.status();
-    box.textContent = "對話、口說：⚡Groq → ♊Gemini → 🐋DeepSeek；看圖：♊Gemini → 🐼Groq 千問 → 🐋DeepSeek。AI 想太久時畫面下方會出現「🔄 換代課老師」。" +
+    box.textContent = "對話、口說：♊Gemini → ⚡Groq → 🐋DeepSeek → 付費 Gemini；看圖：♊Gemini → 付費 Gemini → 🐋DeepSeek → 🐼Groq 千問；兩位老師看法不同和數學申訴：💎Gemini Pro。AI 想太久時畫面下方會出現「🔄 換代課老師」。" +
       (st.today.length ? "　今天：" + st.today.join("、") + "。" : "") + (st.resting.length ? "　休息中：" + st.resting.join("；") : "");
   }
   aiRouteShow(); setInterval(aiRouteShow, 30000);
@@ -10079,7 +10097,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
     const box = $("setupQRBox");
     if (!box.hidden){ box.hidden = true; box.innerHTML = ""; return; }
     try{ flushKeys(); }catch(_){}
-    const o = {app: "kousuo", gkey: store.get("gkey2", "") || store.get("gkey", ""), gkey2: store.get("gkey2", "") ? store.get("gkey", "") : "", azKey: store.get("azKey", ""), azRegion: store.get("azRegion", ""), ptCloudUrl: ptCloud.url, ptCloudKey: ptCloud.key, ptPin: store.get("ptPin", ""), groqKey: store.get("groqKey", ""), dsKey: store.get("dsKey", "")};
+    const o = {app: "kousuo", gkey: store.get("gkey2", "") || store.get("gkey", ""), gkey2: store.get("gkey2", "") ? store.get("gkey", "") : "", azKey: store.get("azKey", ""), azRegion: store.get("azRegion", ""), ptCloudUrl: ptCloud.url, ptCloudKey: ptCloud.key, ptPin: store.get("ptPin", ""), groqKey: store.get("groqKey", ""), dsKey: store.get("dsKey", ""), gkeyPaid: store.get("gkeyPaid", ""), gPaidState: store.get("gPaidState", "")};
     const code = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(o)))));
     const url = location.origin.startsWith("http") ? location.origin + location.pathname : "https://moso8787.github.io/english/";
     const link = url + "#setup=" + code;
@@ -10103,7 +10121,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
   // ════════════════ 💾 備份與還原 ════════════════
   // 請瀏覽器盡量不要自動清掉這個網站的資料
   try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(ok => { window.__persist = ok; bkInfo(); }); }catch(_){}
-  const BK_SECRET = ["gkey", "gkey2", "azKey", "groqKey", "dsKey"];
+  const BK_SECRET = ["gkey", "gkey2", "azKey", "groqKey", "dsKey", "gkeyPaid"];
   function bkInfo(){
     const box = $("bkInfo"); if (!box) return;
     let ls = []; try{ ls = lessons; }catch(_){}
@@ -10119,7 +10137,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
     const keyState = (id, label) => { const f = $(id).value.trim(), st = store.get(id, ""); return label + (st ? " ✅ 已存" : f ? " ⚠️ 有填但沒存到" : " 未設定"); };
     [["🔖 版本", APP_VER],
      ["🧪 存資料測試", health],
-     ["🔑 金鑰", keyState("gkey", "Gemini") + "・" + keyState("azKey", "Azure") + "・" + keyState("groqKey", "Groq") + "・" + keyState("dsKey", "DeepSeek")],
+     ["🔑 金鑰", keyState("gkey", "Gemini") + "・" + keyState("azKey", "Azure") + "・" + keyState("groqKey", "Groq") + "・" + keyState("dsKey", "DeepSeek") + "・" + keyState("gkeyPaid", "付費 Gemini")],
      ["🌐 目前網址", location.host || "（本機檔案）"],
      ["📱 打開方式", inApp ? "主畫面圖示（跟瀏覽器裡的資料是分開的）" : "瀏覽器分頁（跟主畫面圖示的資料是分開的）"],
      ["📚 這裡的資料", ls.length + " 課・" + log.length + " 筆跟讀紀錄・" + ((readers || []).length) + " 個人・約 " + Math.max(1, Math.round(size / 1024)) + " KB"],

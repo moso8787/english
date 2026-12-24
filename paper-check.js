@@ -4,7 +4,7 @@
  *   95～99.5 分：🟩 綠色寶箱；100 分：🟦 藍色寶箱（放進 🎒 寶箱背包）。寶箱只看這個單元第一次交的分數
  *   訂正後再交：沒有寶箱，訂正到全對給 FIX_PT 點（每個單元一次；2026-12-22 家長）
  * 流程：① 一位 AI 老師看全部照片：對章節、解答是不是同一份、列出每一題的配分和答案（配分加起來要剛好 100）
- *       ② Gemini 和 Groq 一頁一頁各自批改；某一題分數不一樣才請 DeepSeek 看那幾題，取中間的分數；沒有第三位就取高分
+ *       ② 付費 Gemini Pro（沒有就免費 Gemini）和 DeepSeek（沒有就 Groq）一頁一頁各自批改；某一題分數不一樣才請還沒看過的第三位（先找免費 Gemini）看那幾題，取中間的分數；沒有第三位就取高分
  *       ③ 章節不確定、配分湊不到 100、有題目找不到 → 先不給獎勵，等爸媽輸入密碼確認分數
  * 紀錄：subMap[名字][單元].paper = {best, n, d 第一次過 80 分的日期, pend, last:{…}, hist:[{t,d,s,by,sig,ck}]}（sub-sync.js 會合併、同步）
  * 照片只留在記憶體，不存、不上傳（只送給 AI 看）。
@@ -16,7 +16,7 @@
   var FIX_PT = 2, PASS = 80, GREEN = 95, FULL = 100, MAXP = 4;
   // 哪個小朋友的哪些單元有測驗卷。要幫 Howard 開：加一行 howard: /^(m4a|c4k)-\d+$/
   var ON = {yuna: /^(m6a|c6k)-\d+$/};
-  var GEM = "gemini", GROQ = "groq:qwen/qwen3.8-27b", DS = "ds:deepseek-flash";
+  var GEM = "gemini", GROQ = "groq:qwen/qwen3.8-27b", DS = "ds:deepseek-flash", PRO = "gpaid:pro";
   var RULE = "80 分以上圖案會填滿，也算今天有簽到；95～99.5 分得 🟩 綠色寶箱，100 分得 🟦 藍色寶箱（看第一次交的分數）。訂正到全對再交，給 " + FIX_PT + " 點。";
 
   function get(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } }
@@ -69,10 +69,10 @@
   function b64(u){ return u.split(",")[1]; }
 
   // ── AI 老師 ──
-  function keyed(ctx, id){ return id === GEM ? ctx.hasGem() : !!String(get(id === DS ? "dsKey" : "groqKey", "") || "").trim(); }
-  function coolLeft(id){ var c = get("aiCool", {}) || {}, p = id === GEM ? 0 : (c[id === DS ? "ds" : "groq"] || 0); return Math.max(0, Math.max(c[id] || 0, p) - Date.now()); }
+  function keyed(ctx, id){ return id === GEM ? ctx.hasGem() : !!(window.AIRouter && AIRouter.has(id)); }
+  function coolLeft(id){ var c = get("aiCool", {}) || {}, p = id === GEM ? 0 : (c[id.split(":")[0]] || 0); return Math.max(0, Math.max(c[id] || 0, p) - Date.now()); }
   function ask(ctx, ids, text, images, think){
-    return AIRouter.run({kind: "visionThink", order: ids, text: text, images: images, temp: 0.1, think: think, quiet: true, limitMs: 120000, maxTokens: 4096,
+    return AIRouter.run({kind: "visionThink", order: ids, text: text, images: images, temp: 0.1, think: think, quiet: true, limitMs: 120000, maxTokens: ids.indexOf(GROQ) >= 0 && ids.length < 2 ? 4096 : 8192,
       gemini: ctx.hasGem() ? function(){ return ctx.gemini([{text: text}].concat(images.map(function(d){ return {inlineData: {mimeType: "image/jpeg", data: d}}; })), {think: think, temp: 0.1, timeout: 100000, maxTok: 16384}); } : null});
   }
   // 指定一位老師。Groq 免費版每分鐘有上限：等它休息好（90 秒以內）再試一次
@@ -122,7 +122,7 @@
     return {match: /^(yes|no|part|unsure)$/.test(j && j.match) ? j.match : "unsure", unit: String((j && j.paperUnit) || "").slice(0, 60), ansOk: /^(yes|no)$/.test(j && j.answerOk) ? j.answerOk : "unsure", total: +(j && j.total) || 0, qs: qs, sum: r1(qs.reduce(function(a, q){ return a + q.max; }, 0))};
   }
   function makePlan(ctx, paper, ans){
-    var imgs = paper.concat(ans).map(function(p){ return b64(p.big); }), ids = [GEM, DS, GROQ].filter(function(id){ return keyed(ctx, id); });
+    var imgs = paper.concat(ans).map(function(p){ return b64(p.big); }), ids = [GEM, PRO, DS, GROQ].filter(function(id){ return keyed(ctx, id); });
     var go = function(again){ return ask(ctx, ids, planPrompt(ctx, paper.length, ans.length, again), imgs, "medium").then(function(j){ return cleanPlan(j, paper.length); }); };
     return go("").then(function(p){
       if (p.match === "no" || p.ansOk === "no" || (p.qs.length && p.sum === FULL)) return p;
@@ -150,21 +150,23 @@
     paper.forEach(function(page, i){
       var qs = plan.qs.filter(function(q){ return q.pg === i + 1; }); if (!qs.length) return;
       chain = chain.then(function(){
-        stage("第 " + (i + 1) + " 頁：Gemini 和 Groq 老師正在一題一題改…");
-        var none = function(){ return null; };
-        return Promise.all([mark(ctx, GEM, qs, page, ans).catch(none), mark(ctx, GROQ, qs, page, ans).catch(none)]).then(function(v){
-          var ok = v.filter(Boolean);
-          if (ok.length === 2) return ok;
-          return mark(ctx, DS, qs, page, ans).then(function(d){ return ok.concat([d]); }, function(){ return ok; });   // 有人沒連上：DeepSeek 代課
-        }).then(function(v){
+        stage("第 " + (i + 1) + " 頁：兩位 AI 老師正在一題一題改…");
+        // 兩位盡量不同家：Pro（沒有就免費 Gemini）＋DeepSeek（沒有就 Groq）；有人沒連上就換還沒請過的補
+        var left = [PRO, GEM, DS, GROQ].filter(function(id){ return keyed(ctx, id) && coolLeft(id) <= 90000; });
+        var one = function(pref, list){
+          var id = pref.filter(function(x){ return left.indexOf(x) >= 0; })[0]; if (!id) return Promise.resolve(null);
+          left.splice(left.indexOf(id), 1);
+          return mark(ctx, id, list, page, ans).catch(function(){ return one(pref, list); });
+        };
+        return Promise.all([one([PRO, GEM, DS, GROQ], qs), one([DS, GROQ, GEM, PRO], qs)]).then(function(v){ return v.filter(Boolean); }).then(function(v){
           if (!v.length) throw new Error("AI 老師們現在都沒有回應，等一下再按一次");
           if (v.length < 2) solo = true;
           v.forEach(function(x){ used[x.id] = 1; });
           var val = function(x, q){ return x.o[q.id] && x.o[q.id].got != null ? x.o[q.id] : null; };
           var split = qs.filter(function(q){ var a = val(v[0], q), b = v[1] && val(v[1], q); return !a || (v[1] && (!b || a.got !== b.got)); });
-          var more = split.length && !v.some(function(x){ return x.id === DS; }) && keyed(ctx, DS);
+          var more = split.length && v.length === 2 && left.length;
           if (more) stage("第 " + (i + 1) + " 頁：有 " + split.length + " 題看法不一樣，請第三位老師看…");
-          return (more ? mark(ctx, DS, split, page, ans).catch(none) : Promise.resolve(null)).then(function(t){
+          return (more ? one([GEM, PRO, DS, GROQ], split) : Promise.resolve(null)).then(function(t){
             if (t) used[t.id] = 1;
             qs.forEach(function(q){
               var vs = v.concat(t ? [t] : []).map(function(x){ return val(x, q); }).filter(Boolean).sort(function(a, b){ return a.got - b.got; });
@@ -291,7 +293,7 @@
   function grade(J){
     var c = J.ctx, paper = J.paper.slice(), ans = J.ans.slice();
     if (J.busy || !paper.length || !ans.length) return;
-    if (!window.AIRouter || !(keyed(c, GEM) || keyed(c, DS) || keyed(c, GROQ))){ J.err = "這台還沒有 AI 金鑰，請爸媽到英文 App 設定"; paint(J); return; }
+    if (!window.AIRouter || !(keyed(c, GEM) || keyed(c, PRO) || keyed(c, DS) || keyed(c, GROQ))){ J.err = "這台還沒有 AI 金鑰，請爸媽到英文 App 設定"; paint(J); return; }
     var stage = function(t){ J.busy = t; paint(J); };
     J.err = ""; J.got = null; stage("先對章節、看解答和配分…");
     makePlan(c, paper, ans).then(function(plan){

@@ -40,7 +40,7 @@
     try{
       var o = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
       if (o && o.app === "kousuo" && confirm("要用這組設定嗎？\n（Gemini 金鑰、機器人網址和連線密碼會存到這台）")){
-        ["gkey", "gkey2", "azKey", "azRegion", "ptCloudUrl", "ptCloudKey"].forEach(function(k){ if (o[k]) store.set(k, o[k]); });
+        ["gkey", "gkey2", "azKey", "azRegion", "ptCloudUrl", "ptCloudKey", "groqKey", "dsKey", "gkeyPaid", "gPaidState"].forEach(function(k){ if (o[k]) store.set(k, o[k]); });
         if (o.ptPin) store.set("ptPin", o.ptPin);
       }
     }catch(e){ alert("設定碼讀不出來：" + e.message); }

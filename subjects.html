@@ -373,8 +373,8 @@
 
 <script src="ai-bot.js"></script>
 <script src="use-time.js"></script>
-<script src="ai-router.js?v=8"></script>
-<script src="paper-check.js?v=2"></script>
+<script src="ai-router.js?v=9"></script>
+<script src="paper-check.js?v=3"></script>
 <script src="sub-sync.js"></script>
 <script src="chest-bag.js"></script>
 <script src="subj-bank.js"></script>
@@ -4137,7 +4137,7 @@
       "只回傳 JSON：{\"accept\":true或false,\"method\":\"right|slip|wrong|none\",\"errorStep\":\"重新判斷後第一個錯誤，沒有就空字串\",\"keyWrong\":false,\"rightAns\":\"\",\"reply\":\"回覆學生，1～2 句，說明為什麼接受或不接受，語氣溫和、具體\"}\n" +
       "method 定義：right=方法和計算都對；slip=方法對但計算有錯；wrong=方法或列式錯；none=沒有過程。accept=true 代表第一次批改確實有誤。";
     // 2026-12-19：申訴先找「不是第一次改的那位」AI 老師；沒有別的老師才請原來的再看
-    var ps = [{inlineData:{mimeType:"image/jpeg", data: e.img}}, {text: prompt}], o = {think:"high", temp:0.1, timeout:90000}, was = tchOf(e.r);
+    var ps = [{inlineData:{mimeType:"image/jpeg", data: e.img}}, {text: prompt}], o = {think:"high", temp:0.1, timeout:90000, pro:true}, was = tchOf(e.r);
     return (was ? callGemini(ps, Object.assign({skip: [was], limitMs: 60000}, o)).catch(function(){ return callGemini(ps, o); }) : callGemini(ps, o))
       .then(function(j){
         if (!j || typeof j.accept !== "boolean") throw new Error("AI 回覆格式不對，再試一次");
@@ -4250,7 +4250,7 @@
     var text = ps.filter(function(p){ return p.text; }).map(function(p){ return p.text; }).join("\n");
     var only = typeof opt.skip === "string" ? opt.skip : "";   // skip 是字串＝指定這一位老師；陣列＝不要找這幾位
     return AIRouter.run({kind: aiKind(images.length, opt), text: text, images: images, temp: opt.temp, think: opt.think,
-      order: only ? [only] : undefined, skip: only ? undefined : opt.skip, limitMs: opt.skip ? (opt.limitMs || 20000) : undefined, quiet: !!opt.skip,
+      order: only ? [only] : opt.pro ? ["gpaid:pro"].concat(AIRouter.ROUTES[aiKind(images.length, opt)]) : undefined, skip: only ? undefined : opt.skip, limitMs: opt.skip ? (opt.limitMs || 20000) : undefined, quiet: !!opt.skip,
       gemini: hasGem() ? function(){ return callGeminiCore(parts, opt); } : null});
   }
   function hasGem(){ return !!(String(store.get("gkey", "") || "").trim() || String(store.get("gkey2", "") || "").trim()); }
