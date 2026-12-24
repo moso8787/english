@@ -61,7 +61,7 @@
   function keyName(prov){ return prov === "groq" ? "groqKey" : prov === "gpaid" ? "gkeyPaid" : "dsKey"; }
   function keyOf(prov){ return String(get(keyName(prov), "") || "").trim(); }
   // ── 💎 付費 Gemini：花費估算（每台裝置自己算）──
-  var PAID_CAP = 0.3, BUSY_MS = 10000;   // 每天上限（美元）；Google 塞車時付費 Gemini 只等這麼久
+  var PAID_CAP = 1.5, BUSY_MS = 10000;   // 每天上限（美元）；Google 塞車時付費 Gemini 只等這麼久
   function paidUse(){ var p = get("aiPaid", {}), d = day(), m = d.slice(0, 7); return {d: d, usd: p.d === d ? p.usd || 0 : 0, m: m, mon: p.m === m ? p.mon || 0 : 0}; }
   function paidAdd(id, inTok, outTok){ var p = paidUse(), pr = T[id].price(), c = (inTok * pr[0] + outTok * pr[1]) / 1e6; p.usd += c; p.mon += c; put("aiPaid", p); }
   function has(id){   // 這位老師現在有沒有金鑰可以上班（付費的還要看今天的上限）
