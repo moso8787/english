@@ -3,7 +3,7 @@
  * - 某一家 429（額度）、503（塞車）、逾時、金鑰錯 → 記冷卻時間，冷卻中直接跳過，不會再空等。
  * - AI 老師想太久，畫面下方會出現「🔄 換代課老師」，小朋友按了就換下一位。
  * - Groq、DeepSeek 的系統提示一律要求台灣繁體中文、台灣用語、台灣課本的算法。
- * 💎 2026-12-25 家長：付費 Gemini（gkeyPaid，每月贈送 10 美元額度）。Pro 決定難題，Flash 在免費 Gemini 用完時接手看圖；
+ * 💎 2026-12-25 家長：付費 Gemini（gkeyPaid，每月贈送 10 美元額度）。看圖一律先請 Pro，Flash 在免費 Gemini 用完時接手看圖；
  *   每台每天估算花到 PAID_CAP 美元就停用到隔天，改回其他老師。設定頁「測試」發現它其實還是免費層時（gPaidState＝free）不排班。
  * 金鑰：localStorage groqKey、dsKey（英文 App 設定頁輸入），Gemini 照舊由各頁面自己的函式處理（gemini provider）。
  * 用法：AIRouter.run({kind, text, images:[base64 jpeg], gemini: () => Promise, onText, temp, think}) → Promise<JSON 物件>
@@ -32,8 +32,8 @@
     teach:       ["groq:qwen/qwen3.8-27b", "gemini", "groq:openai/gpt-oss-120b", "ds:deepseek-flash", "gpaid:flash"],                                       // 數學／自然／社會講解
     think:       ["gemini", "groq:openai/gpt-oss-120b", "ds:deepseek-flash", "gpaid:flash"],                                                                  // AI 出題、要算對的
     chinese:     ["gemini", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b", "gpaid:flash"],                                                                     // 國語、作文講評、本週檢討
-    vision:      ["gemini", "gpaid:flash", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b"],                                                                     // 手寫辨識（2026-12-25 家長：Groq 看圖比較弱，排最後）
-    visionThink: ["gemini", "gpaid:flash", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b"]                                                                      // 數學算式、申訴、拍照檢查作業
+    vision:      ["gpaid:pro", "gemini", "gpaid:flash", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b"],                                                                     // 手寫辨識（2026-12-25 家長：看圖一律先請 Gemini Pro；Groq 看圖比較弱，排最後）
+    visionThink: ["gpaid:pro", "gemini", "gpaid:flash", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b"]                                                                      // 數學算式、申訴、拍照檢查作業
   };
   // 想多久才出現「換代課老師」（毫秒）
   var SLOW = {fast: 6000, teach: 8000, think: 15000, chinese: 12000, vision: 10000, visionThink: 15000};
@@ -336,15 +336,15 @@
   //   ids：ready() 給的老師順序；ask(id)：請那一位看 → Promise<{sc, tch, …}>；ask()：照一般排班
   //   兩位分數一樣→確定；不一樣→請第三位，取中間的分數；沒有第三位→採用分數高的。有人沒連上就換下一位補。
   //   回傳選中的結果，多了 note（給小朋友看的說明）和 votes
-  //   💎 2026-12-25 家長：看圖時前兩位要不同家（免費 Gemini＋DeepSeek；Gemini 沒空由付費 Flash 補、DeepSeek 沒空由 Groq 補），看法不同時由付費 Gemini Pro 決定
+  //   💎 2026-12-25 家長：看圖時前兩位要不同家（Gemini Pro＋DeepSeek；Pro 沒空由免費 Gemini 補、DeepSeek 沒空由 Groq 補），看法不同時再請免費 Gemini
   function ready(kind, hasImg, hasGemini){
-    var ids = (ROUTES[kind] || ROUTES.fast).concat(hasImg ? ["gpaid:pro"] : []).filter(function(id){
+    var ids = (ROUTES[kind] || ROUTES.fast).filter(function(id){
       var t = T[id]; return t && (!hasImg || t.vision) && (t.prov === "gemini" ? hasGemini : has(id)) && !cooling(id) && !cooling(t.prov);
     });
     ids.img = !!hasImg; return ids;
   }
-  var SLOTS = [["gemini", "gpaid:flash", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b", "gpaid:pro"], ["ds:deepseek-flash", "groq:qwen/qwen3.8-27b", "gemini", "gpaid:flash", "gpaid:pro"],
-               ["gpaid:pro", "gemini", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b", "gpaid:flash"]];
+  var SLOTS = [["gpaid:pro", "gemini", "gpaid:flash", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b"], ["ds:deepseek-flash", "groq:qwen/qwen3.8-27b", "gemini", "gpaid:flash", "gpaid:pro"],
+               ["gemini", "gpaid:pro", "ds:deepseek-flash", "groq:qwen/qwen3.8-27b", "gpaid:flash"]];
   function panel(ids, ask, onStage){
     if (!ids || ids.length < 2) return ask();   // 只有一位老師可以用：照以前的方式
     var left = ids.slice(), votes = [], stage = function(n){ try{ onStage && onStage(n); }catch(_){} };

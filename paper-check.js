@@ -122,7 +122,7 @@
     return {match: /^(yes|no|part|unsure)$/.test(j && j.match) ? j.match : "unsure", unit: String((j && j.paperUnit) || "").slice(0, 60), ansOk: /^(yes|no)$/.test(j && j.answerOk) ? j.answerOk : "unsure", total: +(j && j.total) || 0, qs: qs, sum: r1(qs.reduce(function(a, q){ return a + q.max; }, 0))};
   }
   function makePlan(ctx, paper, ans){
-    var imgs = paper.concat(ans).map(function(p){ return b64(p.big); }), ids = [GEM, PRO, DS, GROQ].filter(function(id){ return keyed(ctx, id); });
+    var imgs = paper.concat(ans).map(function(p){ return b64(p.big); }), ids = [PRO, GEM, DS, GROQ].filter(function(id){ return keyed(ctx, id); });
     var go = function(again){ return ask(ctx, ids, planPrompt(ctx, paper.length, ans.length, again), imgs, "medium").then(function(j){ return cleanPlan(j, paper.length); }); };
     return go("").then(function(p){
       if (p.match === "no" || p.ansOk === "no" || (p.qs.length && p.sum === FULL)) return p;

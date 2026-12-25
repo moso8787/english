@@ -1458,7 +1458,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
 </div>
 
 <script src="ai-bot.js"></script>
-<script src="ai-router.js?v=10"></script>
+<script src="ai-router.js?v=11"></script>
 <script src="use-time.js"></script>
 <script src="chest-bag.js"></script>
 <script src="th9-bank.js"></script>
@@ -1486,7 +1486,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/25 第 107 版";
+  const APP_VER = "12/25 第 108 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -2906,7 +2906,7 @@ ${c.context || ""}
       "　這台估算：今天 $" + pi.today.toFixed(3) + "／上限 $" + pi.cap.toFixed(2) + "，這個月 $" + pi.month.toFixed(2) + "（美元；實際花費以 Google 帳單為準）";
     const box = $("aiRouteInfo"); if (!box || !window.AIRouter) return;
     const st = AIRouter.status();
-    box.textContent = "對話、口說：♊Gemini → ⚡Groq → 🐋DeepSeek → 付費 Gemini；看圖：♊Gemini → 付費 Gemini → 🐋DeepSeek → 🐼Groq 千問；兩位老師看法不同和數學申訴：💎Gemini Pro。AI 想太久時畫面下方會出現「🔄 換代課老師」。" +
+    box.textContent = "對話、口說：♊Gemini → ⚡Groq → 🐋DeepSeek → 付費 Gemini；看圖：💎Gemini Pro → ♊Gemini → 付費 Gemini → 🐋DeepSeek → 🐼Groq 千問。AI 想太久時畫面下方會出現「🔄 換代課老師」。" +
       (st.today.length ? "　今天：" + st.today.join("、") + "。" : "") + (st.resting.length ? "　休息中：" + st.resting.join("；") : "");
   }
   aiRouteShow(); setInterval(aiRouteShow, 30000);
