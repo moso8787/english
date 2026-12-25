@@ -1171,7 +1171,7 @@
       : "還差一點點！要 4 顆星（答對 85%）以上才拿得到這顆心，看看下面錯的題目再來一次 💪";
     var hn = rec.hearts.length, full = hn >= HS.length;
     box.innerHTML = '<div class="center">' + stars + '</div><div class="center" style="font-size:22px;font-weight:800;margin:6px 0">' + msg + '</div><div class="center muted">' + esc(P.title) + " 目前 " + hn + " / " + HS.length + " 顆心" +
-      (P.lsC && P.lsC.rev ? (full ? "　🟦 6 顆心都拿到了，去地圖打開藍寶箱！" : HS.slice(0, 3).every(function(x){ return ((rec.stages[x.h] || {}).st || 0) >= 4; }) ? "　🟩 第 1～3 顆心拿到了，地圖上的綠寶箱可以打開！" : "")
+      (P.lsC && P.lsC.rev ? (full ? "　🟦 6 顆心都拿到了，去地圖打開藍寶箱！" : hn >= 3 ? "　🟩 已經拿到 3 顆心，地圖上的綠寶箱可以打開！" : "")
         : full ? "　🟩 3 顆心都拿到了，去地圖打開綠寶箱！" : "") + "</div>";
   }
   function lsPage(u){
@@ -1185,7 +1185,7 @@
     var sb = $("scopes"); sb.innerHTML = ""; sb.style.display = "block";
     var info = document.createElement("div"); info.className = "note"; info.style.marginBottom = "8px";
     info.innerHTML = (sch === "now" ? "📍 學校正在上" + tk + "。" : sch === "done" ? "🏫 學校已經教過" + tk + "。" : sch === "lock" ? "🔒 學校還沒教到" + tk + (par ? "（家長模式可以先看）" : "，先不能考") + "。" : "") +
-      " 每顆心 4 顆星（答對 85%）以上拿到，答對 90% 以上是黃心 💛。" + (rv ? "第 1～3 顆心都拿到開 🟩 綠寶箱，6 顆心全部拿到開 🟦 藍寶箱。" : "3 顆心都拿到，地圖上" + tk + "的 🟩 綠寶箱就能打開。");
+      " 每顆心 4 顆星（答對 85%）以上拿到，答對 90% 以上是黃心 💛。" + (rv ? "不用照順序，先做哪一顆都可以：拿到任意 3 顆心開 🟩 綠寶箱，6 顆心全部拿到開 🟦 藍寶箱。" : "不用照順序，先做哪一顆都可以。3 顆心都拿到，地圖上" + tk + "的 🟩 綠寶箱就能打開。");
     sb.appendChild(info);
     var btn = function(txt, cls, fn, dis){ var b = document.createElement("button"); b.className = cls; b.style.cssText = "font-size:17px;padding:9px 12px;margin:4px 6px 0 0"; b.textContent = txt; if (dis) b.disabled = true; else b.onclick = fn; return b; };
     HS.forEach(function(H){
@@ -1927,7 +1927,7 @@
         desc:C.unitName[Ls.unit] + "・3 顆心：生詞聽寫、課文理解、字詞運用", topicName:C.topicName, scopes:[{id:"all", name:"整課", topics:Object.keys(C.topicName)}], bank:bank};
       if (C.sixHearts){   // 2026-12-13 晚上家長：Howard 國語跟數學一樣 6 顆心，❤️4～6 綜合挑戰
         lu.lsC = {rev: true, hearts: C.hearts.concat([4, 5, 6].map(function(h){ return {h: h, name: "綜合挑戰 " + (h - 3), desc: "整課混合（課文理解＋字詞運用），錯過的、少看過的先出，每次 20 題", n: 20, mix: true}; }))};
-        lu.desc = C.unitName[Ls.unit] + "・6 顆心：生詞聽寫、課文理解、字詞運用、綜合挑戰 ×3（1～3 開綠寶箱，6 顆開藍寶箱）";
+        lu.desc = C.unitName[Ls.unit] + "・6 顆心：生詞聽寫、課文理解、字詞運用、綜合挑戰 ×3（任意 3 顆開綠寶箱，6 顆開藍寶箱）";
       }
       return lu;
     });
@@ -1953,7 +1953,7 @@
         });
         u.bank = bank; u.ls = {review: true}; u.lsC = {rev: true, hearts: hs}; u.n = 20;
         u.title = x[1] + "：第 " + x[2][0].ls.no + "～" + x[2][x[2].length - 1].ls.no + " 課";
-        u.desc = "6 顆心，每一課一顆：第 1～3 顆心開綠寶箱，6 顆全拿開藍寶箱";
+        u.desc = "6 顆心，每一課一顆：任意 3 顆心開綠寶箱，6 顆全拿開藍寶箱";
         var tp = Object.assign({}, C.topicName); Object.keys(oldU).forEach(function(k){ Object.assign(tp, oldU[k].topicName || {}); });
         u.topicName = tp; u.scopes = [{id: "all", name: "全部", topics: Object.keys(tp)}];
       });
@@ -1987,7 +1987,7 @@
       u.bank = []; x[2].forEach(function(L, i){ L.bank.forEach(function(q){ var c = Object.assign({}, q); c.uid = u.id; c.lh = i + 1; u.bank.push(c); }); });
       u.ls = {review: true}; u.lsC = {rev: true, hearts: hs}; u.n = 20;
       u.title = x[1] + "：" + (C.span ? C.span(x[2][0].ls, x[2][x[2].length - 1].ls) : "第 " + x[2][0].ls.no + "～" + x[2][x[2].length - 1].ls.no + " 課");
-      u.desc = "6 顆心，每" + (C.word ? "個" + C.word : "一課") + "一顆：第 1～3 顆心開綠寶箱，6 顆全拿開藍寶箱";
+      u.desc = "6 顆心，每" + (C.word ? "個" + C.word : "一課") + "一顆：任意 3 顆心開綠寶箱，6 顆全拿開藍寶箱";
       var tp = {}; x[2].forEach(function(L){ Object.assign(tp, L.topicName); }); u.topicName = tp; u.scopes = [{id: "all", name: "全部", topics: Object.keys(tp)}];
     });
     UNITS.forEach(function(v){ if (v.id === C.oldPre + "-all") v.hidden = true; });
@@ -2003,7 +2003,7 @@
     if (hs.length < 3) hs.push({h: 3, name: "單元綜合練習", desc: "整個單元混在一起，每次 10 題", n: 10, pick: 0});
     [4, 5, 6].forEach(function(h){ hs.push({h: h, name: "綜合挑戰 " + (h - 3), desc: "整個單元混在一起，錯過的、少看過的題目先出，每次 10 題", n: 10, pick: 0}); });
     u.ls = {unit: true}; u.lsC = {rev: true, word: "單元", hearts: hs};
-    u.desc = (u.desc ? u.desc + "・" : "") + "6 顆心：第 1～3 顆開綠寶箱，6 顆全拿開藍寶箱";
+    u.desc = (u.desc ? u.desc + "・" : "") + "6 顆心：任意 3 顆開綠寶箱，6 顆全拿開藍寶箱";
   });
   UNITS.forEach(function(u){ if (u.id === "m4a-all") u.hidden = true; });   // 數學 4上學力挑戰（全冊總複習）2026-12-13 晚上家長拿掉
   // ── 📐 Yuna 數學 6上（m6a）也一樣每個單元 6 顆心（2026-12-13 晚上家長：「Yuna 的數學也照這樣子改」）──
@@ -2027,7 +2027,7 @@
     while (hs.length < 3) hs.push({h: hs.length + 1, name: "單元綜合練習", desc: "整個單元混在一起，每次 10 題", n: 10, pick: 0});
     [4, 5, 6].forEach(function(h){ hs.push({h: h, name: "綜合挑戰 " + (h - 3), desc: "整個單元混在一起，錯過的、少看過的題目先出，每次 10 題", n: 10, pick: 0}); });
     u.ls = {unit: true}; u.lsC = {rev: true, word: "單元", hearts: hs};
-    u.desc = (u.desc ? u.desc + "・" : "") + "6 顆心：第 1～3 顆開綠寶箱，6 顆全拿開藍寶箱";
+    u.desc = (u.desc ? u.desc + "・" : "") + "6 顆心：任意 3 顆開綠寶箱，6 顆全拿開藍寶箱";
   });
   UNITS.forEach(function(u){ if (u.id === "m6a-all") u.hidden = true; });   // 數學 6上學力挑戰（全冊總複習）2026-12-13 晚上一起拿掉
   SUBJ_EMOJI.chi = "📖"; SUBJ_EMOJI.soc = "🌏";   // 自然 🔬 原本就有
