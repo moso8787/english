@@ -883,6 +883,19 @@ window.TH_SPIN = (function(){
     var d = day(), L = [];
     (((get("subMap", {})[nk(name)] || {})[uid] || {}).hist || []).forEach(function(h){ if (h && h.d === d && h.n && h.st != null) L.push({st: +h.st, y: h.c ? h.c === "y" : h.s / h.n >= 0.9}); });
     ((get("thSpinHit", {})[nk(name)] || {})[d] || []).forEach(function(h){ if (h.u === uid) L.push({st: +h.st, y: !!h.y}); });
+    // 12/25 當天補算：第 110、111 版考唸只看「第一次就唸對」的字，跟畫面的星星不一樣 → 今天整組考過、畫面 4 星以上的也算（只有這一天）
+    if (d === "2026-12-25"){
+      var ids = {}; (get("readers", []) || []).forEach(function(r){ if (r && nk(r.name) === nk(name)) ids[r.id] = 1; });
+      var cl = get("subEngCloud", {}).vocab || {};
+      (get("vocabSets", []) || []).concat(Object.keys(cl).map(function(k){ return cl[k]; })).forEach(function(v){
+        if (!v || !v.bookId || unitOf(name, v.bookId) !== uid) return;
+        Object.keys(ids).forEach(function(id){ ["say", "spell"].forEach(function(k){
+          var s = (v.scores || {})[id] || {}, n = (v.words || []).length, run = s["runs_" + k]; if (!n || !run || run.d !== d) return;
+          var p = Object.keys(s[k] || {}).filter(function(i){ return s[k][i] === 1; }).length / n;
+          if (p >= 0.85) L.push({st: p >= 1 ? 5 : 4, y: p >= 0.9});
+        }); });
+      });
+    }
     return L.sort(function(a, b){ return (b.y && b.st >= 4) - (a.y && a.st >= 4) || b.st - a.st; })[0] || null;
   }
   // 英文 App 做完一項：回傳 "go"＝可以去轉、"more"＝指定單元但還沒 4 星、""＝跟轉盤無關（沒指定、轉過了）
