@@ -31,6 +31,8 @@ button.kid.on{border-color:#ffdb56;background:rgba(255,255,255,.28)}
 @media (max-width:560px){.acct{flex-wrap:wrap}.acct .kst{order:5;flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 12px;border:0;border-top:1px solid rgba(255,255,255,.25);padding:6px 0 0}}
 .dbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 0}
 .dbar .dch{background:rgba(255,138,61,.18);border:2px solid #ff8a3d;color:#fff;border-radius:14px;padding:6px 12px;font-weight:800;font-size:16px}
+.dbar button.dch{font-family:inherit;text-align:left;line-height:1.45;cursor:pointer}
+.dbar button.dch:active{transform:scale(.97)}
 .dbar .bz{background:#ff8a3d;color:#fff;border:0;border-radius:14px;padding:8px 14px;font-weight:800;font-size:16px;cursor:pointer}
 .acct .kst .ok{color:#8ce99a}.acct .kst .no{color:#ffc078}.acct .kst b{color:#fff}
 .acct .pts{font-size:20px;font-weight:800;color:#ffdb56;white-space:nowrap;text-align:right;line-height:1.2}
@@ -528,9 +530,9 @@ function renderAcct(){
   try{
     var dI = window.SubSync && SubSync.daily ? SubSync.daily(kid.name, kidGrade()) : null;
     h += '<div class="dbar"><span class="dch" id="clockBar" style="background:rgba(77,171,247,.18);border-color:#4dabf7">' + clockTxt() + "</span></div>";
-    h += '<div class="dbar">' + (dI ? '<span class="dch">🔥 今日挑戰：' + dI.zh + (dI.why ? "（" + dI.why + "）" : "") + "　點數 ×" + dI.x + "</span>" : "") +
-      (function(){ var aa = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; if (!aa) return ""; return '<span class="dch" style="background:' + (aa.done ? "rgba(64,192,87,.25);border-color:#40c057" : "rgba(255,212,59,.3);border-color:#fcc419") + '">' + (aa.done ? "📌 指定的「" + aa.title + "」完成了 ✅" + (spinTag(kid.name) || (TH_SPIN.isEng(aa.unit) ? "　🎡 任何一項 4 星以上就能轉轉盤" : "")) : "📌 爸媽指定今天先做：" + aa.title + (aa.off ? "（今天先解除）" : (aa.force ? "（🔒 一定要先做完才能做別的）" : (TH_SPIN.isEng(aa.unit) ? "（考寫、考唸、跟讀、小考任何一項 4 星以上，可以轉 🎡 轉盤！）" : "（第一次考就拿 4 星以上，可以轉 🎡 轉盤！）")))) + "</span>"; })() +
-      (function(){ var hI = window.SubSync && SubSync.hot ? SubSync.hot(kid.name, kidGrade()) : null; return hI && hI.list.length ? '<span class="dch" style="background:rgba(255,146,43,.2);border-color:#ff922b" title="最近 7 天練很多、平均 ' + hI.cfg.stars + ' 顆星以上的科目，點數只有一半，去練別科吧！">📉 ' + hI.list.map(function(c){ return c.zh + "（7 天 " + c.n + " 次、" + c.stars + "★）"; }).join("、") + "練很多了：點數 ×" + hI.x + "</span>" : ""; })() +
+    h += '<div class="dbar">' + (dI ? '<button type="button" class="dch" data-subj="' + dI.subj + '" title="去' + dI.zh + '的地圖">🔥 今日挑戰：' + dI.zh + (dI.why ? "（" + dI.why + "）" : "") + "　點數 ×" + dI.x + " ›</button>" : "") +
+      (function(){ var aa = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; if (!aa) return ""; return '<button type="button" class="dch" id="asgChip" title="去考這個單元" style="background:' + (aa.done ? "rgba(64,192,87,.25);border-color:#40c057" : "rgba(255,212,59,.3);border-color:#fcc419") + '">' + (aa.done ? "📌 指定的「" + aa.title + "」完成了 ✅" + (spinTag(kid.name) || (TH_SPIN.isEng(aa.unit) ? "　🎡 任何一項 4 星以上就能轉轉盤" : "")) : "📌 爸媽指定今天先做：" + aa.title + (aa.off ? "（今天先解除）" : (aa.force ? "（🔒 一定要先做完才能做別的）" : (TH_SPIN.isEng(aa.unit) ? "（考寫、考唸、跟讀、小考任何一項 4 星以上，可以轉 🎡 轉盤！）" : "（第一次考就拿 4 星以上，可以轉 🎡 轉盤！）")))) + " ›</button>"; })() +
+      (function(){ var hI = window.SubSync && SubSync.hot ? SubSync.hot(kid.name, kidGrade()) : null; return hI && hI.list.length ? hI.list.map(function(c){ return '<button type="button" class="dch" data-subj="' + c.subj + '" style="background:rgba(255,146,43,.2);border-color:#ff922b" title="最近 7 天練很多、平均 ' + hI.cfg.stars + ' 顆星以上的科目，點數只有一半。按了去' + c.zh + '的地圖">📉 ' + c.zh + "（7 天 " + c.n + " 次、" + c.stars + "★）練很多了：點數 ×" + hI.x + " ›</button>"; }).join("") : ""; })() +
       '<button class="bz" id="ptBtn" style="background:#e8590c">🎁 點數・簽到・任務</button>' + (window.ChestBag ? '<button class="bz" id="bagBtn" style="background:#7048e8">🎒 寶箱背包' + (function(){ var n = bagCount(); return n ? "（" + n + "）" : ""; })() + "</button>" : "") + "</div>";
   }catch(_){}
   if (kids.length > 1){
@@ -538,6 +540,9 @@ function renderAcct(){
   }
   box.innerHTML = h;
   var asb = $("asgBtn"); if (asb) asb.onclick = function(){ location.href = QUIZ_PAGE + "?parent=1&kid=" + encodeURIComponent(kid.id) + "&back=" + encodeURIComponent(location.pathname.split("/").pop() || "math-map.html"); };
+  // 2026-12-25 家長：上面那幾條直接點 → 科目去那一科的地圖（選好學校正在上的關卡）、指定去那個單元的測驗
+  Array.prototype.forEach.call(box.querySelectorAll(".dch[data-subj]"), function(b){ b.onclick = function(){ gotoSubjMap(b.getAttribute("data-subj")); }; });
+  var asc = $("asgChip"); if (asc) asc.onclick = function(){ var a = asgNow(); if (a) location.href = QUIZ_PAGE + "?unit=" + encodeURIComponent(a.unit) + "&kid=" + encodeURIComponent(kid.id) + "&back=" + encodeURIComponent(location.pathname.split("/").pop() || "math-map.html"); };
   var bgb = $("bagBtn"); if (bgb) bgb.onclick = openBag;
   var ptb = $("ptBtn"); if (ptb) ptb.onclick = function(){ openPoints(); };
   Array.prototype.forEach.call(box.querySelectorAll(".pts"), function(p){ p.title = "看點數、簽到、任務"; p.onclick = function(){ openPoints(); }; });
@@ -1529,6 +1534,19 @@ $("rtip").addEventListener("pointerenter", function(){ clearTimeout(rtipT); });
 $("rtip").addEventListener("pointerleave", function(e){ if (e.pointerType === "mouse") rtipHideSoon(); });
 function hideRtip(){ clearTimeout(rtipT);  $("rtip").style.display = "none"; tipFor = -1; Array.prototype.forEach.call($("radarSvg").querySelectorAll(".vx"), function(v){ v.classList.remove("on"); }); }
 document.addEventListener("pointerdown", function(e){ if (tipFor >= 0 && !e.target.closest("#radar")) hideRtip(); });
+function gotoSubjMap(subj){
+  var pre = {chi: "c", math: "m", sci: "n", soc: "s"}[subj], w2 = -1; if (!pre || flipping) return;
+  WORLDS.forEach(function(w, i){ if (w2 < 0 && !w.eng && (w.levels || []).some(function(l){ return l.uid && l.uid.charAt(0) === pre && /^[a-z]\d[a-z]/.test(l.uid); })) w2 = i; });
+  if (w2 < 0){ toast("🚧 這一科的地圖還在準備中"); return; }
+  $("book").scrollIntoView({behavior: "smooth", block: "start"});
+  var pick = function(){   // 翻完頁才選關卡（翻頁會把選的關卡歸零）
+    if (flipping) return setTimeout(pick, 100);
+    if (wi !== w2) return;
+    var k = -1; world().levels.forEach(function(l, i){ if (k < 0 && l.uid && schoolOf(l.uid, world()) === "now") k = i; });
+    if (k >= 0) cur = k; ui();
+  };
+  if (w2 === wi) pick(); else setTimeout(function(){ flipTo(w2); pick(); }, 250);
+}
 function gotoSubject(i){
   var s = subjStat(SUBJECTS[i]); hideRtip();
   if (s.w < 0) return;
