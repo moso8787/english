@@ -1486,7 +1486,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/25 第 113 版";
+  const APP_VER = "12/25 第 114 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -8927,7 +8927,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
       const res = await fetch(ptCloud.url + (ptCloud.url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(ptCloud.key) + "&_=" + Date.now());
       const j = await res.json();
       if (!j.ok) throw new Error(j.error || "連線失敗");
-      cloudBal = j.balances || {}; cloudRows = j.rows || []; cloudEarned = j.earned && j.xpv >= 2 ? j.earned : null; if (j.ckdays) cloudCk = j.ckdays;
+      cloudBal = j.balances || {}; cloudRows = j.rows || []; cloudEarned = j.earned && j.xpv >= 2 ? j.earned : null; if (j.ckdays){ cloudCk = j.ckdays; store.set("ckDaysLast", cloudCk); }
       try{ choreFromCloud(j); }catch(_){}
       if (j.hw) try{ UseTime.hwSave(j.hw); UseTime.check(); }catch(_){}
       cloudSettings(j); return j;
@@ -9167,8 +9167,14 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
     });
     return box;
   }
-  function ptCheckin(){
-    const rid = curReader, today = dayKey(Date.now()), ref = "ck:" + nameKey(readerName(rid)) + ":" + today; // 用名字當編號：多台 iPad 同一天也只會簽到一次（雲端會擋重複）
+  // 2026-12-25：先抓雲端的簽到日期再算連續天數（考唸、跟讀是獨立頁，沒開過點數頁就沒有雲端資料，會把第 10 天算成第 2 天）
+  function ptCheckin(rid0){
+    const rid = rid0 || curReader;
+    if (cloudOn() && !cloudCk && !rid0){
+      cloudGet().catch(() => { cloudCk = cloudCk || store.get("ckDaysLast", null) || (store.get("subAcctCache", null) || {}).ckdays || null; }).then(() => { try{ ptCheckin(rid); }catch(_){} });
+      return;
+    }
+    const today = dayKey(Date.now()), ref = "ck:" + nameKey(readerName(rid)) + ":" + today; // 用名字當編號：多台 iPad 同一天也只會簽到一次（雲端會擋重複）
     if (ptLog.some(e => e.r === rid && e.ref === ref) || ckDays(rid).has(today)) return; // 今天已經簽到（這台或別台）
     ckBusy = true;
     try{

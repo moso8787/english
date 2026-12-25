@@ -436,7 +436,7 @@ function acctFetch(force){
   acctBusy = true;
   fetch(url + (url.indexOf("?") >= 0 ? "&" : "?") + "key=" + encodeURIComponent(key) + "&_=" + Date.now())
     .then(function(r){ return r.json(); })
-    .then(function(j){ if (j && j.ok){ acctCloud = {at: Date.now(), balances: j.balances || {}, earned: j.earned && j.xpv >= 2 ? j.earned : null, rules: j.settings && j.settings.rules || (acctCloud && acctCloud.rules) || null, ckdays: j.ckdays || null}; store.set("subAcctCache", acctCloud); renderAcct(); } })
+    .then(function(j){ if (j && j.ok){ acctCloud = {at: Date.now(), balances: j.balances || {}, earned: j.earned && j.xpv >= 2 ? j.earned : null, rules: j.settings && j.settings.rules || (acctCloud && acctCloud.rules) || null, ckdays: j.ckdays || null}; store.set("subAcctCache", acctCloud); kids.forEach(function(r){ if (window.ChestBag && ChestBag.streakFix) ChestBag.streakFix(r.name, j.ckdays, acctCloud.rules).then(function(g){ g.forEach(function(x){ toast("🎁 " + r.name + " 連續簽到 " + x.n + " 天，" + x.t + "放進 🎒 寶箱背包了！", 6000); }); }); }); renderAcct(); } })
     .catch(function(){}).then(function(){ acctBusy = false; });
 }
 function findKey(obj, nm){ return obj ? Object.keys(obj).filter(function(x){ return nameKey(x) === nm; })[0] : null; }

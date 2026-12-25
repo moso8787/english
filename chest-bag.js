@@ -162,6 +162,27 @@
     p.querySelector(".x").onclick = function(){ if (running) return; p.remove(); if (opt.onClose) opt.onClose(total); };
   }
 
-  window.ChestBag = {add: add, has: has, pending: pending, mark: mark, show: show, sync: sync, TIER: TIER};
+  // 📅 簽到寶箱補發（2026-12-25）：照雲端的簽到日期重算，連續滿 chestDay 天（最近 3 天內）卻沒拿到寶箱 → 補進背包
+  //   12/25 以前考唸、跟讀頁簽到只看那台自己的紀錄，連續天數會算少。ref 跟正常發的一樣，所以不會發兩個、也不會重複給點
+  function streakFix(name, ckdays, rules){
+    var k = Object.keys(ckdays || {}).filter(function(x){ return nk(x) === nk(name); })[0]; if (!k) return Promise.resolve([]);
+    var R = rules || {}, cd = R.chestDay == null ? 10 : Math.round(+R.chestDay) || 0, days = {}, need = [];
+    if (cd <= 0) return Promise.resolve([]);
+    ckdays[k].forEach(function(d){ days[d] = 1; });
+    var key = function(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
+    for (var i = 0; i < 3; i++){
+      var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); var end = key(d), n = 0;
+      if (end < "2026-12-25") break;
+      while (days[key(d)]){ n++; d.setDate(d.getDate() - 1); }
+      var ref = "chest:" + nk(name) + ":" + end;
+      if (n && n % cd === 0 && !has(name, ref)) need.push({ref: ref, n: n});
+    }
+    if (!need.length) return Promise.resolve([]);
+    return Promise.resolve(sync()).then(function(ok){   // 先收別台的背包，確定真的沒有才補
+      if (!ok) return [];
+      return need.filter(function(x){ return add(name, R.chestTier || "green", "簽到連續 " + x.n + " 天", x.ref, "fix"); }).map(function(x){ return {n: x.n, t: TIER[tierOk(R.chestTier)].name}; });
+    });
+  }
+  window.ChestBag = {streakFix: streakFix, add: add, has: has, pending: pending, mark: mark, show: show, sync: sync, TIER: TIER};
   setTimeout(sync, 1200);
 })();
