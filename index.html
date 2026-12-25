@@ -1486,7 +1486,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/25 第 110 版";
+  const APP_VER = "12/25 第 111 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -2922,6 +2922,14 @@ ${c.context || ""}
   const chatUI = {mic:$("cmic"), status:$("cstatus"), wait:$("cwait"), bar:$("cwaitBar"), heard:$("cheard"), send:$("csendBtn"), redo:$("credoBtn")};
   const readUI = {mic:$("rmic"), status:$("rstatus"), wait:$("rwait"), bar:$("rwaitBar"), heard:$("rheard"), send:$("rsendBtn"), redo:$("rredoBtn")};
   const vocabUI = {mic:$("vmic"), status:$("vstatus"), wait:$("vwait"), bar:$("vwaitBar"), heard:$("vheard"), send:$("vsendBtn"), redo:$("vredoBtn")};
+  // 🎤 2026-12-25 家長：考唸時麥克風變紅、唸半天沒反應 → iPad 同時開「語音辨識」和「自己的錄音」時，辨識有時候收不到聲音，也不會報錯
+  //   變紅後 8 秒完全沒聽到字 → 自動重開一次（只開辨識、不同時錄音）；再沒有就放開麥克風，請小朋友再按一次
+  let micSolo = false, quietTry = 0;
+  // 按了停止但瀏覽器一直沒回報結束 → 自己收尾，免得麥克風一直紅著、按了也沒反應
+  function endSoon(r){
+    const kid = U === readUI || U === vocabUI;
+    setTimeout(() => { if (rec !== r || !listening || r.__dead) return; const f = r.onend; if (f) f(); r.__dead = true; try{ r.abort(); }catch(_){} }, kid ? 2500 : 4000);
+  }
   let redoFn = null; // 錄音中按「重說」：丟掉這次的內容、不送出，重新收音
   [echoUI, chatUI, readUI, vocabUI].forEach(u => { u.redo.onclick = () => { if (redoFn) redoFn(); }; });
   [echoUI, chatUI, readUI, vocabUI].forEach(u => { u.send.onclick = () => { u.send.hidden = true; stop(); }; });
@@ -2970,7 +2978,7 @@ ${c.context || ""}
       const ms = (ui === readUI || ui === vocabUI ? +$("rPause").value : +(ui === chatUI ? $("cpause").value : $("pause").value)) * 1000; // 對話時常要邊想邊講，停頓時間另外設
       startWait(ms);
       silenceTimer = setTimeout(() => {
-        if (sendMode === "auto"){ try{ rec.stop(); }catch(_){} return; }
+        if (sendMode === "auto"){ try{ rec.stop(); }catch(_){} endSoon(rec); return; }
         // 確認模式：跳出「送出」鈕，麥克風繼續收音；你繼續說的話按鈕就收起來
         stopWait(); ui.send.hidden = false;
         ui.status.textContent = "說完了就按「✅ 送出」（空白鍵）；想重來按「🔄 重說」（Esc）；還沒說完就繼續說";
@@ -3002,14 +3010,30 @@ ${c.context || ""}
       if (ui === echoUI){ $("meta").hidden = true; $("marked").hidden = true; }
     };
     // 真正開始收音的那一刻才變紅、發提示音，這時候開口第一個音就不會掉
-    const thisRec = rec;
+    const thisRec = rec, kidUI = ui === readUI || ui === vocabUI;
+    let quietT = null;
+    const nowKey = () => ui === vocabUI ? (voQ && !voQ.answered ? "v" + voQ.k : "") : (lesson && !rFinished ? "r" + lesson.id + "|" + rIdx : "");
+    const armQuiet = () => {
+      clearTimeout(quietT); const key = nowKey();
+      quietT = setTimeout(() => {
+        if (rec !== thisRec || !listening || thisRec.__dead || seen) return;
+        thisRec.__dead = true; try{ thisRec.abort(); }catch(_){}
+        listening = false; clearTimeout(silenceTimer); stopWait(); vadStop(); redoFn = null; ui.send.hidden = ui.redo.hidden = true;
+        ui.mic.classList.remove("on","prep"); ui.mic.setAttribute("aria-label","開始說話");
+        stopMyRecording().then(releaseStream, releaseStream); micSolo = true;
+        const ask = () => { ui.status.textContent = "👆 沒有聽到聲音，請再按一次麥克風再唸（一直不行就重新整理這一頁）"; ui.mic.classList.add("nudge"); };
+        if (quietTry++ > 0){ ask(); return; }
+        ui.status.textContent = "👂 沒有聽到聲音，重新打開麥克風，等一下再唸…";
+        setTimeout(() => { if (listening || !key || nowKey() !== key) return; if (document.hidden || teacherSpeaking()) return ask(); start(); }, 700);
+      }, 8000);
+    };
     rec.onaudiostart = async () => {
       diag.audio = performance.now();
       // 語音辨識拿到麥克風之後，才開自己的錄音和音量分析；都好了才變紅、發提示音
-      const needOwn = wantRec() || !$("noVad").checked;
+      const needOwn = ui === vocabUI ? !micSolo && slv(vocabStrict()) === 5 : wantRec() || (!$("noVad").checked && !(kidUI && micSolo));   // 考唸只有最嚴格那一檔要聽錄音，其他不用同時錄
       if (needOwn){
         await startMyRecording();
-        if (!$("noVad").checked) await vadStart();
+        if (!$("noVad").checked && ui !== vocabUI) await vadStart();
         diag.own = performance.now();
       }
       if (!listening || discardNow() || rec !== thisRec){
@@ -3022,7 +3046,7 @@ ${c.context || ""}
       const prep = (performance.now() - tPress) / 1000; // 從按下到變紅（可以開口）
       prepLog.push(prep); if (prepLog.length > 10) prepLog.shift();
       const slow = prep > 2;
-      if (ui === readUI || ui === vocabUI){ ui.status.textContent = "🔴 換你唸囉！唸完停一下就好"; beep(); return; }
+      if (ui === readUI || ui === vocabUI){ ui.status.textContent = "🔴 換你唸囉！唸完停一下就好"; beep(); if (!seen) armQuiet(); return; }
       ui.status.textContent = (sendMode === "auto" ? "🔴 請說… 講完停一下就會送出" : sendMode === "confirm" ? "🔴 請說… 停頓時會出現「送出」鈕" : "🔴 請說… 講完按麥克風結束")
         + "（準備 " + prep.toFixed(1) + " 秒" + (slow ? "，偏慢" : "") + "）";
       beep();
@@ -3043,7 +3067,7 @@ ${c.context || ""}
       // 只有內容真的變了才重新計時（避免同一句話定稿時又重算）
       const cur = (finals.filter(Boolean).join(" ") + " " + interim).replace(/\s+/g," ").trim();
       if (cur !== seen){
-        seen = cur;
+        seen = cur; if (cur){ clearTimeout(quietT); quietTry = 0; }
         if (!ui.send.hidden){ ui.send.hidden = true; ui.status.textContent = "🔴 請說… 停頓時會出現「送出」鈕"; }
         ui.redo.hidden = !cur;
         armTimer(); // 每聽到新內容就重新計時，所以你還在講的時候不會被打斷
@@ -3055,6 +3079,7 @@ ${c.context || ""}
     };
     rec.onend = () => {
       micOffAt = performance.now();
+      clearTimeout(quietT);
       if (thisRec.__dead) return; // 已經被看門狗收掉了
       clearTimeout(silenceTimer); stopWait(); ui.send.hidden = true; ui.redo.hidden = true; redoFn = null;
       const speechMs = vadStop();
@@ -3111,7 +3136,7 @@ ${c.context || ""}
   let cancelStart = false;
   function stop(){
     if (listening && U.mic.classList.contains("prep") && !rec){ cancelStart = true; return; }
-    if (rec && listening){ clearTimeout(silenceTimer); try{ rec.stop(); }catch(_){} } }
+    if (rec && listening){ clearTimeout(silenceTimer); try{ rec.stop(); }catch(_){} endSoon(rec); } }
   let lastToggle = -1000;
   let startFromTap = false, autoMicBlocked = false;
   function toggle(){
@@ -3129,7 +3154,7 @@ ${c.context || ""}
       if (ui && ui.status) ui.status.textContent = "🔊 先聽老師唸完，才換你唸喔！";
       return;
     }
-    startFromTap = true; U && U.mic.classList.remove("nudge");
+    quietTry = 0; startFromTap = true; U && U.mic.classList.remove("nudge");
     start();
   }
   $("mic").onclick = () => { $("mic").blur(); toggle(); };
@@ -6491,7 +6516,7 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   function vocabStrict(){ try{ const x = readers.find(x => x.id === curReader) || {}; return x.vstrict || "normal"; }catch(_){ return "normal"; } }
   function showVStrict(){ $("voStrict").value = vocabStrict(); $("voStrictWho").textContent = readerName(curReader); $("voStrictNote").textContent = VSTRICT_NOTE[vocabStrict()]; }
   function readerStrict(){ try{ return (readers.find(x => x.id === curReader) || {}).strict || "easy"; }catch(_){ return "easy"; } }
-  function wantRec(){ return $("rec").checked || (mode === "read" && slv(readerStrict()) === 5) || (mode === "vo" && slv(vocabStrict()) === 5); }
+  function wantRec(){ if (micSolo && (mode === "read" || mode === "vo")) return false; return $("rec").checked || (mode === "read" && slv(readerStrict()) === 5) || (mode === "vo" && slv(vocabStrict()) === 5); }
   // 辨識強度五檔（課本跟讀、單字小考分開設定）
   const SLV = {veasy: 1, easy: 2, normal: 3, hard: 4, strict: 5};
   const slv = v => SLV[v] || 2;
