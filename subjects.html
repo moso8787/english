@@ -199,7 +199,7 @@
   <div id="parent" class="hide">
     <div class="card" style="background:#fff8db;border:3px solid #ffd43b">
       <h2>📌 今天（<span id="qpAsgDay"></span>）指定先做的單元</h2>
-      <div class="muted">每個小朋友可以選要不要「🔒 強迫先做」：<b>勾了</b>＝今天要先把那個單元整個測驗做完一次，才能考其他單元、用英文 App（家長密碼可以今天先解除）；<b>沒勾</b>＝只提醒，做了第一次的成績決定 🎡 轉盤。只限今天，明天自動取消。選好後按下面的「📌 儲存指定」才會生效。</div>
+      <div class="muted">每個小朋友可以選要不要「🔒 強迫先做」：<b>勾了</b>＝今天要先把那個單元整個測驗做完一次，才能考其他單元、用英文 App（家長密碼可以今天先解除）；<b>沒勾</b>＝只提醒，🎡 轉盤看第一次考的成績（補習班英文不限第一次，考寫、考唸、跟讀、小考任何一項 4 星以上就能轉）。只限今天，明天自動取消。選好後按下面的「📌 儲存指定」才會生效。</div>
       <div id="qpAsg" style="margin-top:6px"></div>
       <button class="btn" id="asgSave" style="margin-top:8px">📌 儲存指定</button>
       <div class="note" id="asgNote"></div>
@@ -989,7 +989,7 @@
     } else { if (st >= 4 && !had) o.hd = today(); o.st = Math.max(o.st || 0, st); if (st >= 4 && (!o.c || col === "y")) o.c = col; o.d = today(); o.n = (o.n || 0) + 1; rec.stages[s.h] = o; }
     if (paper) o.paper = Math.max(o.paper || 0, paper.got);
     rec.best = Math.max(rec.best || 0, st);
-    rec.hist = (rec.hist || []).concat([{d: today(), st: st, s: sc, n: n, t: Date.now(), sec: Math.round(cur.sec || 0), h: s.h}]).slice(-40);
+    rec.hist = (rec.hist || []).concat([{d: today(), st: st, s: sc, n: n, t: Date.now(), sec: Math.round(cur.sec || 0), h: s.h, c: col}]).slice(-40);
     rec.last = {d: today(), st: st, s: sc, n: n, t: Date.now(), h: s.h};
     m[P.id] = rec; store.set("subMap", all);
     var app = {}; try{ app = P.th9.T.syncApp(cur.kid, kidName())[P.id] || {}; }catch(_){}
@@ -1035,6 +1035,7 @@
   }
   function th9Page(u){   // 單元頁：照補習班每堂課 2 顆心（2026-12-07 家長），最後兩顆是單元小考
     var TB = u.th9.T, app = {};
+    setTimeout(function(){ try{ spinMakeup(); }catch(_){} }, 0);   // 🎡 在英文 App 考唸、跟讀拿到 4 星，回到這一頁就跳轉盤
     try{ var LS0 = store.get("lessons", null); if (window.TH_SPLIT && Array.isArray(LS0) && TH_SPLIT.ensure(LS0, store.get("bookGone", []) || [])) store.set("lessons", LS0.slice(0, 400)); }catch(_){}
     try{ app = TB.syncApp(cur.kid, kidName())[u.id] || {}; TH_PAY_HEARTS(kidName(), send); }catch(_){}
     var rec = th9Rec(u), stg = rec.stages || {}, L = th9Lesson(u), par = !!(window.UseTime && UseTime.parentOn && UseTime.parentOn());
@@ -4379,12 +4380,13 @@
     if (MAP.back) location.href = "subjects.html?unit=" + encodeURIComponent(u.id) + "&kid=" + encodeURIComponent(cur.kid) + "&back=" + encodeURIComponent(MAP.back);
     else { cur.unit = u; cur.scope = "all"; renderUnit(); window.scrollTo(0, 0); }
   }
+  function spinHow(a){ return TH_SPIN.isEng(a.unit) ? "🎡 考寫、考唸、跟讀、小考，任何一項拿到 4 星以上就可以轉綠色轉盤，90% 以上（黃心）轉藍色轉盤！沒過可以再試。" : "🎡 第一次考就拿 4 星以上可以轉綠色轉盤，答對 90% 以上（黃心）轉藍色轉盤！"; }
   function asgCard(){
     var c = $("asgCard"), a = asgNow(); if (!c) return;
     if (!a){ c.classList.add("hide"); return; }
     c.classList.remove("hide");
-    c.innerHTML = a.done ? '<h2 style="margin:0">📌 今天指定的「' + esc(a.title) + '」完成了 ✅</h2>'
-      : '<h2 style="margin:0 0 6px">📌 爸爸媽媽指定今天先做：' + esc(a.title) + '</h2><div class="muted">' + (a.off ? "家長今天先解除了，可以先練別的。" : (a.force ? "🔒 爸爸媽媽說這個一定要先做：沒做完不能練別的單元、不能用英文 App。<br>" : "") + "🎡 第一次考就拿 4 星以上可以轉綠色轉盤，答對 90% 以上（黃心）轉藍色轉盤！") + '</div><button class="btn" id="asgGoBtn" style="margin-top:8px">🚀 現在去做</button>';
+    c.innerHTML = a.done ? '<h2 style="margin:0">📌 今天指定的「' + esc(a.title) + '」完成了 ✅</h2>' + (TH_SPIN.isEng(a.unit) && !TH_SPIN.spun(a.name) ? '<div class="muted" style="margin-top:6px">' + spinHow(a) + "</div>" : "")
+      : '<h2 style="margin:0 0 6px">📌 爸爸媽媽指定今天先做：' + esc(a.title) + '</h2><div class="muted">' + (a.off ? "家長今天先解除了，可以先練別的。" : (a.force ? "🔒 爸爸媽媽說這個一定要先做：沒做完不能練別的單元、不能用英文 App。<br>" : "") + spinHow(a)) + '</div><button class="btn" id="asgGoBtn" style="margin-top:8px">🚀 現在去做</button>';
     var g = $("asgGoBtn"); if (g) g.onclick = function(){ asgGo(a); };
   }
   function asgGate(){
@@ -4394,7 +4396,7 @@
     ov.style.cssText = "position:fixed;inset:0;background:#0007;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
     ov.innerHTML = '<div style="background:#fff;border-radius:22px;max-width:520px;width:100%;padding:22px;box-shadow:0 10px 40px #0005;font-size:19px;line-height:1.6;text-align:center">' +
       '<div style="font-size:44px">📌</div><h2 style="margin:4px 0 10px">先完成爸爸媽媽指定的單元</h2>' +
-      '<div>今天要先把 <b style="color:#e8590c">' + esc(a.title) + '</b> 整個單元的測驗做完一次，才能練其他科目喔！<br>🎡 第一次考就拿 4 星以上可以轉轉盤！</div>' +
+      '<div>今天要先把 <b style="color:#e8590c">' + esc(a.title) + '</b> 整個單元的測驗做完一次，才能練其他科目喔！<br>' + spinHow(a) + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px"><button class="btn" id="asgGo2" style="width:100%;background:#2f9e44">🚀 現在去做</button><button class="btn2" id="asgNo" style="width:100%">知道了</button></div></div>';
     document.body.appendChild(ov);
     $("asgGo2").onclick = function(){ ov.remove(); asgGo(a); };
@@ -4407,6 +4409,7 @@
   //   綠：1、2、1、綠寶箱、1、2、1、3（點數格平均 1.57）；藍：2、3、2、藍寶箱、2、3、2、4（平均 2.57）
   //   紀錄 localStorage subSpin[名字][日期] = {u 單元, w green/blue, slot, amt, chest, at} 或沒達標 {u, miss:1, tok, at}（sub-sync 分類 subSpin）
   //   點數 ref chest:spin:名字:日期、寶箱 ref chest:spinbox:名字:日期（放進寶箱背包）；chest: 開頭＝不算經驗值（網站和雲端機器人本來就排除 chest:）
+  //   2026-12-25 家長：補習班英文單元不限第一次，考寫、小考、考唸、跟讀任何一項 4 星以上就轉（th9-bank.js TH_SPIN）；其他科照舊看第一次
   var SPIN = {
     green: {name: "🟩 綠色轉盤", slots: [1, 2, 1, "chest", 1, 2, 1, 3], cols: ["#d3f9d8", "#8ce99a", "#d3f9d8", "#2f9e44", "#d3f9d8", "#8ce99a", "#d3f9d8", "#f76707"], box: "green", boxName: "綠色寶箱", btn: "#2f9e44"},
     blue: {name: "🟦 藍色轉盤", slots: [2, 3, 2, "chest", 2, 3, 2, 4], cols: ["#d0ebff", "#74c0fc", "#d0ebff", "#1c7ed6", "#d0ebff", "#74c0fc", "#d0ebff", "#f76707"], box: "blue", boxName: "藍色寶箱", btn: "#1c7ed6"}
@@ -4417,9 +4420,9 @@
       var a = asgNow(); if (!a) return;
       var uid = cur.unit.parent ? cur.unit.parent.id : cur.unit.id;
       if (a.unit !== uid && a.unit !== cur.unit.id) return;
-      var name = kidName(), nk = nameKey(name), d = today(); if (!name) return;
+      var name = kidName(), nk = nameKey(name), d = today(), eng = TH_SPIN.isEng(uid); if (!name) return;
       var sp = store.get("subSpin", {}), mine = sp[nk] = sp[nk] || {}, old = mine[d];
-      if (old && old.miss && old.u !== uid) old = null;   // 2026-12-13：家長中途改了指定單元，之前那個單元沒達標不算，新單元重新看第一次
+      if (old && old.miss && (eng || old.u !== uid)) old = null;   // 2026-12-13：家長中途改了指定單元，之前那個單元沒達標不算，新單元重新看第一次
       if (old && !(old.miss && old.tok === cur.token)) return;   // 今天已經轉過，或第一次已經沒達標（只有同一次測驗申訴升星可以重算）
       var ok, yel;
       if (kind === "th"){
@@ -4430,6 +4433,7 @@
         var n = cur.qs.length, sc = Math.round(cur.score * 10) / 10;
         ok = (+stars || 0) >= 4; yel = ok && n > 0 && sc / n >= YELLOW;
       }
+      if (!ok && eng){ setTimeout(function(){ spinToast("📌 還沒到 4 顆星，再試一次！<br>考寫、考唸、跟讀、小考，任何一項 4 星以上就可以轉 🎡"); }, 900); return; }
       if (!ok){
         mine[d] = {u: uid, miss: 1, tok: cur.token, at: Date.now(), v: 2}; store.set("subSpin", sp); syncSoon(1000);
         if (!old) setTimeout(function(){ spinToast("📌 今天第一次考指定單元沒到 4 顆星，今天沒有轉盤。<br>明天第一次就拿 4 星以上吧 💪"); }, 900);
@@ -4454,6 +4458,11 @@
       var a = asgNow(); if (!a) return;
       var name = kidName(), nk = nameKey(name), d = today(); if (!name) return;
       var old = ((store.get("subSpin", {}) || {})[nk] || {})[d];
+      if (TH_SPIN.isEng(a.unit)){   // 補習班英文：今天任何一項 4 星以上、還沒轉過
+        if (old && !old.miss || $("unitPage").classList.contains("hide") && $("home").classList.contains("hide")) return;
+        var bs = TH_SPIN.best(name, a.unit); if (bs && bs.st >= 4) spinGrant(name, a.unit, bs.y, a.title, 600);
+        return;
+      }
       if (!old || !old.miss || (old.u === a.unit && old.v)) return;   // 沒有 v 的是 12/17 以前的舊規則（要拿到心）記的，照新規則重看一次
       var rec = (store.get("subMap", {})[nk] || {})[a.unit] || {};
       var hs = (rec.hist || []).filter(function(h){ return h && h.d === d && h.n; }).sort(function(x, y){ return (x.t || 0) - (y.t || 0); });

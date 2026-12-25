@@ -529,7 +529,7 @@ function renderAcct(){
     var dI = window.SubSync && SubSync.daily ? SubSync.daily(kid.name, kidGrade()) : null;
     h += '<div class="dbar"><span class="dch" id="clockBar" style="background:rgba(77,171,247,.18);border-color:#4dabf7">' + clockTxt() + "</span></div>";
     h += '<div class="dbar">' + (dI ? '<span class="dch">🔥 今日挑戰：' + dI.zh + (dI.why ? "（" + dI.why + "）" : "") + "　點數 ×" + dI.x + "</span>" : "") +
-      (function(){ var aa = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; if (!aa) return ""; return '<span class="dch" style="background:' + (aa.done ? "rgba(64,192,87,.25);border-color:#40c057" : "rgba(255,212,59,.3);border-color:#fcc419") + '">' + (aa.done ? "📌 指定的「" + aa.title + "」完成了 ✅" + spinTag(kid.name) : "📌 爸媽指定今天先做：" + aa.title + (aa.off ? "（今天先解除）" : (aa.force ? "（🔒 一定要先做完才能做別的）" : "（第一次考就拿 4 星以上，可以轉 🎡 轉盤！）"))) + "</span>"; })() +
+      (function(){ var aa = window.UseTime && UseTime.assign ? UseTime.assign(kid.name) : null; if (!aa) return ""; return '<span class="dch" style="background:' + (aa.done ? "rgba(64,192,87,.25);border-color:#40c057" : "rgba(255,212,59,.3);border-color:#fcc419") + '">' + (aa.done ? "📌 指定的「" + aa.title + "」完成了 ✅" + (spinTag(kid.name) || (TH_SPIN.isEng(aa.unit) ? "　🎡 任何一項 4 星以上就能轉轉盤" : "")) : "📌 爸媽指定今天先做：" + aa.title + (aa.off ? "（今天先解除）" : (aa.force ? "（🔒 一定要先做完才能做別的）" : (TH_SPIN.isEng(aa.unit) ? "（考寫、考唸、跟讀、小考任何一項 4 星以上，可以轉 🎡 轉盤！）" : "（第一次考就拿 4 星以上，可以轉 🎡 轉盤！）")))) + "</span>"; })() +
       (function(){ var hI = window.SubSync && SubSync.hot ? SubSync.hot(kid.name, kidGrade()) : null; return hI && hI.list.length ? '<span class="dch" style="background:rgba(255,146,43,.2);border-color:#ff922b" title="最近 7 天練很多、平均 ' + hI.cfg.stars + ' 顆星以上的科目，點數只有一半，去練別科吧！">📉 ' + hI.list.map(function(c){ return c.zh + "（7 天 " + c.n + " 次、" + c.stars + "★）"; }).join("、") + "練很多了：點數 ×" + hI.x + "</span>" : ""; })() +
       '<button class="bz" id="ptBtn" style="background:#e8590c">🎁 點數・簽到・任務</button>' + (window.ChestBag ? '<button class="bz" id="bagBtn" style="background:#7048e8">🎒 寶箱背包' + (function(){ var n = bagCount(); return n ? "（" + n + "）" : ""; })() + "</button>" : "") + "</div>";
   }catch(_){}
@@ -2326,16 +2326,16 @@ requestAnimationFrame(frame);
   try{
     var a = asgNow(); if (!a || !kid) return;
     var nk = String(kid.name).toLowerCase(), d = UseTime.dayKey();
-    var old = ((store.get("subSpin", {}) || {})[nk] || {})[d];
-    if (!old || !old.miss || old.u === a.unit) return;
+    var old = ((store.get("subSpin", {}) || {})[nk] || {})[d], eng = TH_SPIN.isEng(a.unit), bs = eng && TH_SPIN.best(kid.name, a.unit);
+    if (eng ? (old && !old.miss) || !bs || bs.st < 4 : !old || !old.miss || old.u === a.unit) return;
     var hs = ((((store.get("subMap", {}) || {})[nk] || {})[a.unit] || {}).hist || []).filter(function(h){ return h && h.d === d && h.n; }).sort(function(x, y){ return (x.t || 0) - (y.t || 0); });
-    if (!hs.length) return;
-    var f = hs[0], st = f.st != null ? +f.st : (f.s / f.n >= 1 ? 5 : f.s / f.n >= 0.85 ? 4 : 0);
+    if (!eng && !hs.length) return;
+    var f = eng ? {st: bs.st, s: bs.y ? 1 : 0, n: 1} : hs[0], st = f.st != null ? +f.st : (f.s / f.n >= 1 ? 5 : f.s / f.n >= 0.85 ? 4 : 0);
     if (st < 4) return;
     var blue = f.s / f.n >= 0.9, ov = document.createElement("div");
     ov.style.cssText = "position:fixed;inset:0;background:#000a;z-index:400;display:flex;align-items:center;justify-content:center;padding:16px";
     ov.innerHTML = '<div style="background:#fff;color:#333;border-radius:24px;max-width:420px;width:100%;padding:22px 18px;text-align:center;border:5px solid ' + (blue ? "#1c7ed6" : "#37b24d") + ';font-family:system-ui"><div style="font-size:60px">🎡</div>' +
-      '<div style="font-size:22px;font-weight:900;line-height:1.5">' + esc(kid.name) + '，你今天第一次考「' + esc(a.title) + '」就拿到 ' + st + ' 顆星' + (blue ? "，而且答對 90% 以上 💛" : "") + '！<br>剛剛轉盤沒跳出來，現在補給你～</div>' +
+      '<div style="font-size:22px;font-weight:900;line-height:1.5">' + esc(kid.name) + '，你今天' + (eng ? "在" : "第一次考") + '「' + esc(a.title) + '」' + (eng ? "" : "就") + '拿到 ' + st + ' 顆星' + (blue ? "，而且答對 90% 以上 💛" : "") + '！<br>' + (eng ? "可以轉轉盤囉～" : "剛剛轉盤沒跳出來，現在補給你～") + '</div>' +
       '<button id="smGo" style="margin-top:14px;width:100%;font-size:24px;font-weight:900;padding:14px;border:0;border-radius:16px;color:#fff;background:' + (blue ? "#1c7ed6" : "#37b24d") + '">🎡 去轉' + (blue ? "藍色" : "綠色") + '轉盤！</button></div>';
     document.body.appendChild(ov);
     document.getElementById("smGo").onclick = function(){ location.href = QUIZ_PAGE + "?kid=" + encodeURIComponent(kid.id) + "&back=" + encodeURIComponent(location.pathname.split("/").pop() || "math-map.html"); };

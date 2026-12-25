@@ -112,12 +112,17 @@
     var mp = get("subMap", {}) || {}, mk = Object.keys(mp).filter(function(k){ return k.toLowerCase() === nm; })[0], rec = mk ? (mp[mk] || {})[a.unit] : null;
     var done = !!(rec && (rec.hist || []).some(function(h){ return h && h.d === dk(); }));
     var runs = (get("subRuns", {}) || {})[nm + "|" + a.unit]; if (runs && runs.d === dk() && +runs.n > 0) done = true;
+    // 2026-12-25：補習班英文的考唸、跟讀 4 星（thSpinHit，th9-bank.js），或今天已經用這個單元轉過轉盤，也算做完
+    if (((get("thSpinHit", {}) || {})[nm] || {})[dk()] && get("thSpinHit", {})[nm][dk()].some(function(h){ return h.u === a.unit; })) done = true;
+    var sp = ((get("subSpin", {}) || {})[nm] || {})[dk()]; if (sp && !sp.miss && sp.u === a.unit) done = true;
     var off = (get("assignUnlock", {}) || {})[nm] === dk();
     return {name: nm, unit: a.unit, title: a.title || a.unit, done: done, off: off, force: !!a.force, parent: parentOn(), pending: !!a.force && !done && !off && !parentOn()};   // 2026-12-17 家長：每次指定可以選「🔒 強迫先做」（a.force）；強迫的沒做完就擋英文 App 和別的單元，不強迫的照 12/12 只決定 🎡 轉盤
   }
   function assignOff(name){ var u = get("assignUnlock", {}) || {}; u[String(name).toLowerCase()] = dk(); put("assignUnlock", u); }
   var SUBPAGE = /(subjects|math-map|stats|points)\.html/i.test(location.pathname);
-  function assignBlock(){ if (SUBPAGE) return null; var a = assign(); return a && a.pending ? a : null; }
+  function assignBlock(){ if (SUBPAGE) return null; var a = assign(); return a && a.pending && !asgBook(a) ? a : null; }
+  // 強迫先做時，指定單元自己的考唸、跟讀頁（index.html?only=book&back=subjects.html?unit=…）不鎖
+  function asgBook(a){ try{ var q = new URLSearchParams(location.search); return q.get("only") === "book" && new URLSearchParams(String(q.get("back") || "").split("?")[1] || "").get("unit") === a.unit; }catch(_){ return false; } }
 
   var box = null, mode = "";
   function base(){

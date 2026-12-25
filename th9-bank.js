@@ -855,6 +855,48 @@ TH_SETUP(window.TH9);
 //  send(obj)：各頁自己的 send。回傳這次給了幾顆心。
 // ════════════════════════════════════════════════════════════════
 var HEART_PT = 3, HEART_PT_FROM = "2026-12-07";
+// ════════════════════════════════════════════════════════════════
+//  🎡 補習班英文單元的指定轉盤（2026-12-25 家長）：今天在指定的單元裡，考寫、小考、考唸、跟讀任何一項拿到 4 星以上就可以轉，不限第一次
+//  考寫、小考看 subMap 的 hist；英文 App 的考唸、考寫、跟讀做完由 hit() 記在 thSpinHit[名字][日期]（只存這台，只留今天）
+// ════════════════════════════════════════════════════════════════
+window.TH_SPIN = (function(){
+  var get = function(k, d){ try{ var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(_){ return d; } };
+  var nk = function(n){ return String(n || "").trim().toLowerCase(); };
+  var day = function(){ var t = new Date(); return t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2); };
+  var books = function(name){ return [window.TH9, window.TH5].filter(function(T){ return T && T.kid === nk(name); }); };
+  function isEng(uid){ return [window.TH9, window.TH5].some(function(T){ return T && T.units.some(function(u){ return u.id === uid; }); }); }
+  // 單字本 u3-L1-voc 或跟讀課文的 bookId（拆成跟讀 1、2 的傳 splitOf）→ 單元 id
+  function unitOf(name, bookId){
+    var hit = ""; if (!bookId) return hit;
+    books(name).forEach(function(T){ T.units.forEach(function(u){
+      T.hearts(u).forEach(function(H){
+        if (H.kind !== "w" && H.kind !== "r") return;
+        var ks = H.bids && H.bids.length ? H.bids : [T.bid + "-" + u.key + "-L" + H.L + "-" + H.kind];
+        if (bookId === u.key + "-L" + H.L + "-voc" || ks.indexOf(bookId) >= 0) hit = hit || u.id;
+      });
+    }); });
+    return hit;
+  }
+  function spun(name){ var r = (get("subSpin", {})[nk(name)] || {})[day()]; return !!(r && !r.miss); }
+  // 今天這個單元最好的一次：{st, y 黃心}；沒做過 → null
+  function best(name, uid){
+    var d = day(), L = [];
+    (((get("subMap", {})[nk(name)] || {})[uid] || {}).hist || []).forEach(function(h){ if (h && h.d === d && h.n && h.st != null) L.push({st: +h.st, y: h.c ? h.c === "y" : h.s / h.n >= 0.9}); });
+    ((get("thSpinHit", {})[nk(name)] || {})[d] || []).forEach(function(h){ if (h.u === uid) L.push({st: +h.st, y: !!h.y}); });
+    return L.sort(function(a, b){ return (b.y && b.st >= 4) - (a.y && a.st >= 4) || b.st - a.st; })[0] || null;
+  }
+  // 英文 App 做完一項：回傳 "go"＝可以去轉、"more"＝指定單元但還沒 4 星、""＝跟轉盤無關（沒指定、轉過了）
+  function hit(name, bookId, st, y, kind){
+    var uid = unitOf(name, bookId); if (!uid) return {s: ""};
+    if (st >= 4){
+      var all = get("thSpinHit", {}), k = nk(name), d = day(), o = {}; o[d] = ((all[k] || {})[d] || []).concat([{u: uid, st: st, y: y ? 1 : 0, k: kind, t: Date.now()}]).slice(-30);
+      all[k] = o; try{ localStorage.setItem("thSpinHit", JSON.stringify(all)); }catch(_){}
+    }
+    var a = window.UseTime && UseTime.assign ? UseTime.assign(name) : null;
+    return {u: uid, s: !a || a.unit !== uid || spun(name) ? "" : st >= 4 ? "go" : "more"};
+  }
+  return {isEng: isEng, unitOf: unitOf, spun: spun, best: best, hit: hit};
+})();
 function TH_PAY_HEARTS(kidName, send){
   var k = String(kidName || "").trim().toLowerCase(), n = 0;
   var all = {}, paid = {};

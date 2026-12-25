@@ -1486,7 +1486,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/25 第 109 版";
+  const APP_VER = "12/25 第 110 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -6688,6 +6688,16 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
       rAutoTimer = setTimeout(() => { if (lesson && rIdx === idx && !listening) goNext(); }, 1800);
     }
   }
+  // 🎡 補習班英文指定單元（2026-12-25 家長）：考唸、考寫、跟讀 4 星以上 → 記下來，顯示「去轉轉盤」（轉盤在學科測驗頁）
+  function thSpinNote(box, bookId, st, y, kind){
+    try{
+      const r = window.TH_SPIN && TH_SPIN.hit(readerName(curReader), bookId, st, y, kind); if (!r || !r.s) return;
+      if (r.s === "more"){ box.appendChild(el("p", null, "🎡 拿到 4 顆星以上就可以轉轉盤，再試一次！")); return; }
+      const b = el("button","b big primary","🎡 去轉轉盤！"); b.id = "thSpinGo"; b.style.cssText = "display:block;margin:10px auto;font-size:24px";
+      b.onclick = () => { try{ stopAll(); }catch(_){} location.href = BOOK_BACK || "subjects.html?unit=" + encodeURIComponent(r.u) + "&kid=" + encodeURIComponent(curReader); };
+      box.appendChild(b);
+    }catch(_){}
+  }
   function rFinish(){
     if (!lesson) return;
     clearTimeout(rAutoTimer); rCancelListen(); stopAll();
@@ -6717,6 +6727,11 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     box.appendChild(el("h2", null, readerName(curReader) + "，這課唸完了！"));
     box.appendChild(el("p", null, "平均 ⭐ " + fmtAvg(avg) + " 顆星（滿分 5 顆）・唸過 " + done + " / " + n + " 句"));
     const row = el("div","btns"); row.style.justifyContent = "center";
+    { // 沒唸的句子算 0 星；今天至少要唸過一半的句子（以前唸過的課文只補最後一句不算）
+      const d0 = new Date().setHours(0, 0, 0, 0), td = new Set(rLog.filter(e => e.r === curReader && e.l === lesson.id && e.i != null && e.t >= d0).map(e => e.i)).size;
+      const a0 = lesson.items.reduce((a, _, i) => a + (+me.stars[i] || 0), 0) / n;
+      if (td * 2 >= n) thSpinNote(box, lesson.splitOf || lesson.bookId, Math.floor(a0 + 1e-9), a0 >= 4.5, "read");
+    }
     if (weak.length){
       const w = el("button","b big primary","🔁 練還沒到 4 顆星的 " + weak.length + " 句");
       w.onclick = () => { rQueue = weak.map(x => x.i); rGo(rQueue[0], true); };
@@ -8838,6 +8853,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
     else if (r === n){ celebrate(5); if (voQ.order.length === voSet.words.length) ptEarn(ptRules.allword, "單字「" + voSet.title + "」" + (voQ.kind === "say" ? "唸" : "寫") + "全對 🏆", "allword:" + voSet.id + ":" + voQ.kind); }
     const gotV = ptSince(curReader, voStartAt);
     box.appendChild(el("p", null, "🎁 這次得到 " + gotV + " 點，目前共 " + ptBal(curReader) + " 點"));
+    if (voQ.whole && voQ.kind !== "sent"){ const p = r / n; thSpinNote(box, voSet.bookId, p >= 1 ? 5 : p >= 0.85 ? 4 : p >= 0.7 ? 3 : 1, p >= 0.9, voQ.kind); }   // 整組考才算，只考錯的不算
     if (voQ.cards && voQ.cards.length){
       const nNew = voQ.cards.filter(c => c[1] === 0).length, nUp = voQ.cards.length - nNew;
       box.appendChild(el("p", null, "🃏 " + (nNew ? "收集到 " + nNew + " 張新卡片" : "") + (nNew && nUp ? "，" : "") + (nUp ? nUp + " 張卡片升級了" : "") + "！"));
