@@ -300,6 +300,7 @@
       return callPaid(id, {text: '只輸出 JSON：{"ok":true}', temp: 0}, ctl).then(function(x){ clearTimeout(tm); return x; }, function(e){ clearTimeout(tm); throw e; }); };
     var bad = function(e){ return new Error(e && e.msg ? (e.status ? e.status + " " : "") + e.msg : e && e.name === "AbortError" ? "等太久沒有回應，再試一次" : "連不上"); };
     return go("gpaid:pro").then(function(){ put("gPaidState", "paid"); return {state: "paid"}; }, function(e){
+      if (e && e.status === 429 && /free.?tier/i.test(e.msg)){ put("gPaidState", "free"); return {state: "free", msg: e.msg}; }   // Google 直接說是免費層
       if (!e || (e.status !== 429 && e.status !== 403)) throw bad(e);
       return go("gpaid:flash").then(function(){ put("gPaidState", "free"); return {state: "free", msg: e.msg}; }, function(){ throw bad(e); });
     });
