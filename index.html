@@ -1235,7 +1235,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
         <div class="row"><label for="ptCkDay">📅 補簽到</label><span class="muted">（給上面選的人）</span><input type="date" id="ptCkDay" style="max-width:170px"><button class="b" id="ptCkFix">補簽這一天</button><span class="muted" id="ptCkNote"></span></div>
         <div id="choreAdmin"></div>
         <details class="ptrules"><summary>⚙️ 給點規則</summary>
-          <div class="row"><label>課本跟讀：每句拿到的星星</label><span>每顆星</span><input type="number" id="ptR_star" min="0" step="0.1" style="max-width:80px"><span>點（只算比以前多的星星）</span></div>
+          <div class="row"><label>課本跟讀：一句唸到 4 顆星以上</label><span>每句</span><input type="number" id="ptR_star" min="0" step="0.1" style="max-width:80px"><span>點（每句只給一次，不到 4 顆星沒有）</span></div>
           <div class="row"><label>完成一課，看平均星星</label><span>⭐3 以上</span><input type="number" id="ptR_ls3" min="0" step="0.1" style="max-width:70px"><span>⭐4 以上</span><input type="number" id="ptR_ls4" min="0" step="0.1" style="max-width:70px"><span>全部 ⭐5</span><input type="number" id="ptR_ls5" min="0" step="0.1" style="max-width:70px"><span>點（重唸拿到更高級，只補差額）</span></div>
           <div class="row"><label>單字小考：答對一個新字</label><input type="number" id="ptR_word" min="0" step="0.1" style="max-width:80px"><span>點（唸和寫分開算，每個字一次）</span></div>
           <div class="row"><label>單字小考：全部答對</label><input type="number" id="ptR_allword" min="0" step="0.1" style="max-width:80px"><span>點（每本、每種考法一次）</span></div>
@@ -1486,7 +1486,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/25 第 112 版";
+  const APP_VER = "12/25 第 113 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -6657,7 +6657,8 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     const me = sc(lesson); me.tries = (me.tries || 0) + 1; me.at = Date.now();
     rLogAdd({r: curReader, t: Date.now(), l: lesson.id, lt: lesson.title, i: rIdx, en: it.en, s: stars});
     const prev = me.stars[rIdx] || 0;
-    if (stars > prev){ me.stars[rIdx] = stars; ptEarn((stars - prev) * ptRules.star, "跟讀「" + lesson.title + "」第 " + (rIdx + 1) + " 句 ⭐" + stars); }
+    // 2026-12-25 家長：跟讀每句 4 顆星以上才給一次點數（以前是每顆星都給，一句最多 0.5）
+    if (stars > prev){ me.stars[rIdx] = stars; if (stars >= 4 && prev < 4) ptEarn(ptRules.star, "跟讀「" + lesson.title + "」第 " + (rIdx + 1) + " 句 ⭐" + stars); }
     saveLessons();
     renderDots();
     rTriesHere++;
@@ -8912,7 +8913,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
 
   // ════════════════ 🎁 點數 ════════════════
   var ptLog = store.get("points", []), ptUnlocked = false;
-  const PT_DEF = {star: 1, lesson: 10, word: 2, allword: 10, hw: 5, chatLine: 0.2, chatDone: 2, dayMax: 2};
+  const PT_DEF = {star: 0.1, lesson: 10, word: 2, allword: 10, hw: 5, chatLine: 0.2, chatDone: 2, dayMax: 2};
   const r1 = n => Math.round((+n || 0) * 10) / 10; // 點數最小單位 0.1
   var ptRules = Object.assign({}, PT_DEF, store.get("ptRules", {}));
   if (ptRules.ls3 == null){ ptRules.ls3 = ptRules.lesson == null ? 1 : +ptRules.lesson; ptRules.ls4 = ptRules.ls3 * 2; ptRules.ls5 = ptRules.ls3 * 3; } const LV_RULE_DEF = {lvA: 2, lvB: 20, lvC: -40, lvK: 0.01, lvD: 2}; Object.keys(LV_RULE_DEF).forEach(k => { if (ptRules[k] == null || !isFinite(+ptRules[k])) ptRules[k] = LV_RULE_DEF[k]; });
