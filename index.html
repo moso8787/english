@@ -1486,7 +1486,7 @@ html.bookonly header, html.bookonly nav.tabs, html.bookonly #whoBar, html.bookon
     if (ios) return "麥克風被擋了：按網址列左邊的「aA」（或頁面選單）→「網站設定」→「麥克風」改成「允許」，再重新整理網頁。";
     return "麥克風被封鎖了，請按網址列左邊的圖示，把麥克風改成「允許」，再重新整理網頁。";
   }
-  const APP_VER = "12/25 第 114 版";
+  const APP_VER = "12/26 第 115 版";
   let storeErr = null;
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -5302,8 +5302,15 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   if (!readers.some(x => x.id === curReader)) curReader = readers[0].id;
   // 網址帶 ?kid=<id>（從學習大冒險、學科測驗連過來）→ 直接用這個小朋友，並寫回 "reader"
   try{ const qk = String(new URLSearchParams(location.search).get("kid") || "").toLowerCase(), r = qk && readers.find(x => String(x.id).toLowerCase() === qk || String(x.name).toLowerCase() === qk); if (r) curReader = r.id; }catch(_){}
+  // 2026-12-26 家長：英文口說練習現在只有 Richard 在用 → 直接打開這頁（網址沒帶 kid、only，也不是從地圖連來的單元）預設是 Richard、💬 對話練習
+  //   預設的 Richard 不寫回共用的 "reader"，學習大冒險、學科測驗才不會跟著變成 Richard；自己點別人才會寫
+  const OWN_PAGE = (() => { try{ const q = new URLSearchParams(location.search); return !q.get("only") && !q.get("kid") && !/^#(lesson|vocab|hw|scan|unit|picimport|pt|chat)\b/.test(location.hash); }catch(_){ return false; } })();
+  const ownReader = () => OWN_PAGE ? readers.find(x => String(x.name).trim().toLowerCase() === "richard") : null;
+  const isOwn = () => { const o = ownReader(); return !!o && o.id === curReader; };
+  let ownWait = OWN_PAGE && !ownReader();   // 這台還沒有 Richard：等雲端同步拿到名單再換
+  if (ownReader()) curReader = ownReader().id;
   try{ kidAcctMark(true); renderCats(); shuffleTopics(); }catch(_){}   // 對話練習：知道是誰之後，只列他的對話、最近的單元排前面
-  const saveReaders = () => { store.set("readers", readers); store.set("reader", curReader); };
+  const saveReaders = () => { store.set("readers", readers); if (!isOwn()) store.set("reader", curReader); };
   saveReaders();
   const readerName = id => (readers.find(x => x.id === id) || {}).name || "？";
   const AV_COLORS = ["#ff8787","#ffa94d","#ffd43b","#69db7c","#4dabf7","#9775fa","#f783ac","#38d9a9"];
@@ -5743,11 +5750,11 @@ ${pending.map((x, i) => i + ". " + x.t).join("\n")}
   }
   // 🔗 三個 App 同一個小朋友：學習大冒險、學科測驗換人時會寫 localStorage "reader"，回到這頁就跟著換
   // 🗺️ 連回學習大冒險（帶目前的小朋友）
-  function goMap(e){ if (e) e.preventDefault(); try{ saveReaders(); }catch(_){} location.href = BOOK_BACK || "math-map.html?kid=" + encodeURIComponent(curReader); }
+  function goMap(e){ if (e) e.preventDefault(); try{ saveReaders(); }catch(_){} location.href = BOOK_BACK || "math-map.html" + (isOwn() ? "" : "?kid=" + encodeURIComponent(curReader)); }
   try{ $("mapLink").onclick = goMap; }catch(_){}
   function readerFollow(){
     let rd; try{ rd = JSON.parse(localStorage.getItem("reader")); }catch(_){ return; }
-    if (!rd || rd === curReader) return;
+    if (!rd || rd === curReader || isOwn()) return;
     const r = readers.find(x => x.id === rd); if (!r) return;
     curReader = rd; onReaderChange();
     if (lesson){ rQueue = null; try{ if (rFinished) rFinish(); else rGo(rIdx, false); }catch(_){} }
@@ -8220,7 +8227,7 @@ tip_zh：最重要的一個改進建議（15 個字以內，給小朋友聽的�
     if (q.uk || q.ut){ const pp = String(q.pp || "").split("-").map(Number); bookUnitF = {k: q.uk || "", tag: q.ut || "", p0: pp[0] || 0, p1: pp[1] || pp[0] || 0}; }
     else bookUnitF = null;
     try{ renderLessons(); voRenderSets(); }catch(_){}
-    try{ history.replaceState(null, "", location.pathname + location.search); }catch(_){}
+    try{ history.replaceState(null, "", location.pathname + (new URLSearchParams(location.search).get("kid") ? location.search : (location.search ? location.search + "&" : "?") + "kid=" + encodeURIComponent(curReader))); }catch(_){}   // 帶著 kid：重新整理還是同一個小朋友
     if (m[1] === "unit"){ setTab(q.tab === "vo" ? "vo" : "read"); return; }
     try{
       if (m[1] === "lesson"){ let l = lessons.find(x => String(x.id) === v); setTab("read");
@@ -10082,6 +10089,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
     // 別台已經有人了，這台沒用過的預設「小朋友」就拿掉
     if (readers.some(x => !readerIsBlank(x))) readers = readers.filter(x => !readerIsBlank(x));
     if (!readers.some(x => x.id === curReader)) curReader = readers[0].id;
+    if (ownWait && ownReader()){ ownWait = false; curReader = ownReader().id; setTimeout(onReaderChange, 0); }
     rLog.sort((a, b) => a.t - b.t); voLog.sort((a, b) => a.t - b.t);
     hwHist.sort((a, b) => (b.at || 0) - (a.at || 0)); chHist.sort((a, b) => (b.at || 0) - (a.at || 0));
     lessons.sort((a, b) => (b.at || 0) - (a.at || 0)); voSets.sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -10400,7 +10408,7 @@ img＝第幾張照片（從 0 開始），box＝[ymin, xmin, ymax, xmax]，用 0
   $("tabBtnHw").onclick = () => setTab("hw");
   $("tabBtnVo").onclick = () => setTab("vo");
   $("tabBtnPt").onclick = () => setTab("pt");
-  { const H = document.documentElement.classList; setTab(H.contains("ptonly") ? "pt" : H.contains("chatonly") ? "chat" : (t => t === "chat" && H.contains("kidacct") ? "echo" : t)(store.get("tab", "echo"))); }
+  { const H = document.documentElement.classList; setTab(H.contains("ptonly") ? "pt" : H.contains("chatonly") || (OWN_PAGE && !H.contains("kidacct")) ? "chat" : (t => t === "chat" && H.contains("kidacct") ? "echo" : t)(store.get("tab", "echo"))); }
 
   renderLog();
 })();
